@@ -96,19 +96,32 @@ func (r *Runner) Sent() map[string]int {
 	return out
 }
 
-// Trouble says what is wrong with each agent, for the bell and the settings page.
-func (r *Runner) Trouble() map[string]string {
+// Resume lets an agent send again after it was paused at a limit.
+func (r *Runner) Resume(ctx context.Context, agent string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := map[string]string{}
+	if a := r.desk.Agents[agent]; a != nil {
+		a.PausedUntil, a.Why, a.Trouble = time.Time{}, "", ""
+		a.Sent = nil // or the same limit would pause it again at once
+		r.save(ctx)
+	}
+}
+
+// Trouble says what is wrong with each agent, for the bell and the settings page, and
+// which of them are paused at a limit.
+func (r *Runner) Trouble() (out map[string]string, held map[string]bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out, held = map[string]string{}, map[string]bool{}
 	for id, a := range r.desk.Agents {
+		held[id] = a.PausedUntil.After(time.Now())
 		if a.Trouble != "" {
 			out[id] = a.Trouble
-		} else if a.PausedUntil.After(time.Now()) {
+		} else if held[id] {
 			out[id] = "Paused until " + clock(a.PausedUntil, r.settings()) + ": " + a.Why
 		}
 	}
-	return out
+	return out, held
 }
 
 // Run sends messages until ctx ends.

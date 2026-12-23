@@ -2,6 +2,7 @@
 
 .dash-top,
 .looking-back,
+.maintenance,
 .latest,
 .offline,
 .timeline,
@@ -358,6 +359,17 @@
 
 .legend i.none {
   background: var(--none);
+}
+
+.maintenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
 }
 
 .looking-back {

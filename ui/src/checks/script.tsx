@@ -59,7 +59,7 @@ export function ScriptBox(p: { label: string; hint: string; value: string; set: 
         </button>
         {out && <span class={out.ok ? 'note good' : 'note bad'}>{out.why}</span>}
       </div>
-      {out?.output && <pre>{out.output}</pre>}
+      {out?.output && <pre class="said">{out.output}</pre>}
     </div>
   );
 }

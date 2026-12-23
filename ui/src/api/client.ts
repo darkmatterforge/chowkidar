@@ -49,6 +49,8 @@ export const api = {
   act: (host: string, app: string, action: string) => post('/api/act', { host, app, action }),
   pauseApp: (host: string, app: string, on: boolean) => post('/api/pause', { host, app, on }),
   pauseCheck: (check: string, on: boolean) => post('/api/pause', { check, on }),
+  /** Pauses an agent until a moment, or resumes it. Answers with the bell. */
+  pauseAgent: (agent: string, until: Date | null) => post<Alert[]>('/api/pause', { agent, until }),
   look: () => post('/api/look'),
   update: (host: string, app: string, image: string) => post('/api/update', { host, app, image }),
   updateBack: (host: string, app: string, back: number) => post('/api/update', { host, app, back }),

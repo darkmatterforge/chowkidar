@@ -3,13 +3,13 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api/client';
-import { activity, apps, clock, loaded, lookSoon, now, problem, updated, waiting } from '../lib/live';
+import { activity, apps, checkNames, clock, hostName, loaded, lookSoon, now, openWindows, problem, updated, waiting } from '../lib/live';
 import { narrow, phone } from '../lib/screen';
 import { saved } from '../lib/settings';
 import { ago, plural } from '../lib/time';
 import { PERIODS } from '../lib/uptime';
 import { attempt, Choice } from '../parts/controls';
-import { Again, Back } from '../parts/icons';
+import { Again, Back, Pause } from '../parts/icons';
 import { link } from '../lib/router';
 import { Detail } from './detail';
 import { Feed } from './feed';
@@ -42,6 +42,7 @@ export function Dashboard(): JSX.Element {
           {problem.value} What you see is from {clock.value.when(updated.value, Date.now())}.
         </p>
       )}
+      <Maintenance />
       <div class="dash-top">
         <States />
         <div class="dash-tools">
@@ -161,6 +162,29 @@ function CheckNow(): JSX.Element {
       <Again class={busy ? 'spin' : ''} />
       <span class="desk">{words}</span>
     </button>
+  );
+}
+
+/** Names the maintenance windows that are on, so a quiet dashboard is no surprise. */
+function Maintenance(): JSX.Element {
+  const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+  return (
+    <>
+      {openWindows.value.map((w) => {
+        const what = w.all ? 'Everything' : and([...(w.hosts ?? []).map(hostName), ...(w.checks ?? []).map((c) => checkNames.value[c] ?? c)]);
+        return (
+          <div key={w.id} class="maintenance" role="status">
+            <Pause />
+            <p class="grow">
+              <strong>{w.name} is on.</strong> {what ?? 'Nothing'} is left alone until it ends.
+            </p>
+            <a class="button" {...link('/settings/maintenance')}>
+              Open maintenance
+            </a>
+          </div>
+        );
+      })}
+    </>
   );
 }
 

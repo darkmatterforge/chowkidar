@@ -20,8 +20,8 @@ import (
 // dockerOnly does what Docker can do, and has no health scripts.
 type dockerOnly struct{ h *Host }
 
-func (d dockerOnly) Do(ctx context.Context, a rules.App, _ rules.Facts, _ watch.Check, action string) error {
-	return d.h.Act(ctx, a.Name, action)
+func (d dockerOnly) Do(ctx context.Context, a rules.App, _ rules.Facts, _ watch.Check, action string) (string, error) {
+	return "", d.h.Act(ctx, a.Name, action)
 }
 
 func (dockerOnly) Judge(context.Context, rules.App, rules.Facts, watch.Check) rules.Reading {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"chowkidar/internal/maintenance"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/settings"
@@ -94,7 +95,25 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		v.Doing = doing != nil && doing.App == a.App
 		out = append(out, v)
 	}
-	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "trouble": s.parts.Voice.Trouble(), "sent": s.parts.Voice.Sent()})
+	trouble, _ := s.parts.Voice.Trouble()
+	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "sent": s.parts.Voice.Sent()})
+}
+
+type windowView struct {
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	All    bool     `json:"all"`
+	Hosts  []string `json:"hosts"`
+	Checks []string `json:"checks"`
+}
+
+// windowsNow lists the maintenance windows that are open, for the banner.
+func windowsNow(set settings.Settings, now time.Time) []windowView {
+	out := []windowView{}
+	for _, w := range maintenance.Open(set.Windows, now) {
+		out = append(out, windowView{w.ID, w.Title, w.Everything, w.DockerHostIDs, w.JobIDs})
+	}
+	return out
 }
 
 // uptime answers with [host, app, since, until, mood] rows, which stay small.
@@ -124,6 +143,7 @@ type entryView struct {
 	Action string     `json:"action"`
 	Try    int        `json:"try"`
 	Why    string     `json:"why"`
+	Said   string     `json:"said"`
 }
 
 func (s *Server) history(w http.ResponseWriter, r *http.Request) error {
@@ -143,7 +163,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := make([]entryView, len(list))
 	for i, e := range list {
-		out[i] = entryView{e.ID, e.At, e.App.Host, e.App.Name, e.Check, e.Kind, e.Action, e.Try, e.Why}
+		out[i] = entryView{e.ID, e.At, e.App.Host, e.App.Name, e.Check, e.Kind, e.Action, e.Try, e.Why, e.Said}
 	}
 	return answer(w, out)
 }
@@ -224,15 +244,20 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) error {
 	return answer(w, map[string]bool{"ok": true})
 }
 
-// pause holds or releases one app, or a whole check.
+// pause holds or releases one app, a whole check, or an agent until some time.
 func (s *Server) pause(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		target
 		Check string
+		Agent string
+		Until *time.Time // for an agent; none resumes it
 		On    bool
 	}
 	if err := read(r, &in); err != nil {
 		return err
+	}
+	if in.Agent != "" {
+		return s.pauseAgent(w, r, in.Agent, in.Until)
 	}
 	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
 		if in.Check != "" {
@@ -255,6 +280,24 @@ func (s *Server) pause(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.parts.Watcher.LookNow()
 	return answer(w, map[string]bool{"ok": true})
+}
+
+func (s *Server) pauseAgent(w http.ResponseWriter, r *http.Request, id string, until *time.Time) error {
+	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
+		i := slices.IndexFunc(n.Agents, func(a settings.Agent) bool { return a.ID == id })
+		if i < 0 {
+			return refuse(http.StatusNotFound, "That agent isn't there any more.")
+		}
+		n.Agents[i].PausedUntil = until
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if until == nil {
+		s.parts.Voice.Resume(r.Context(), id)
+	}
+	return s.alerts(w, r)
 }
 
 func (s *Server) look(w http.ResponseWriter, _ *http.Request) error {

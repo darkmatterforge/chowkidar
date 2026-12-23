@@ -17,6 +17,7 @@ export interface Happening {
   sort: Sort;
   title: string;
   text: string;
+  said: string; // what the fix scripts printed, one try after another
 }
 
 const ACTIONS: Record<string, [string, string]> = { restart: ['Restarted', 'Restarting it'], start: ['Started', 'Starting it'], stop: ['Stopped', 'Stopping it'], script: ['Ran the script', 'Running the script'] };
@@ -37,7 +38,7 @@ export function happenings(entries: readonly Entry[]): Happening[] {
   for (const e of [...entries].sort((a, b) => a.id - b.id)) {
     const key = keyOf(e.host, e.app), at = Date.parse(e.at), now = open.get(key);
     const add = (sort: Sort, title: string, text: string, going = false): Happening => {
-      const h: Happening = { id: e.id, at, end: going ? null : at, host: e.host, app: e.app, sort, title, text };
+      const h: Happening = { id: e.id, at, end: going ? null : at, host: e.host, app: e.app, sort, title, text, said: '' };
       out.push(h);
       return h;
     };
@@ -47,6 +48,7 @@ export function happenings(entries: readonly Entry[]): Happening[] {
       now.happening.text = text;
       open.delete(key);
     };
+    const last = out.length;
     switch (e.kind) {
       case 'failing':
         if (!now) open.set(key, { happening: add('problem', wrong(e.why), 'Looking into it', true), tries: 0, action: '', asked: '' });
@@ -94,6 +96,10 @@ export function happenings(entries: readonly Entry[]): Happening[] {
       case 'went-back':
         add('update', 'An update was undone', capital(e.why));
         break;
+    }
+    if (e.said) {
+      const h = open.get(key)?.happening ?? out[last];
+      if (h) h.said += (h.said && '\n\n') + e.said;
     }
   }
   for (const h of out) if (h.sort === 'problem' && h.end !== null && h.end > h.at) h.text += `, after ${brief(h.end - h.at)}`;

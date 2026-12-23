@@ -41,13 +41,13 @@ func (h *host) Pace() (time.Duration, time.Duration) { return time.Second, time.
 // doer does what it is told on the stand-in hosts.
 type doer []*host
 
-func (d doer) Do(_ context.Context, a rules.App, _ rules.Facts, _ Check, action string) error {
+func (d doer) Do(_ context.Context, a rules.App, _ rules.Facts, _ Check, action string) (string, error) {
 	for _, h := range d {
 		if h.name == a.Host {
-			return h.act(a.Name, action)
+			return "it ran", h.act(a.Name, action)
 		}
 	}
-	return errors.New("no such host")
+	return "", errors.New("no such host")
 }
 
 func (d doer) Judge(_ context.Context, a rules.App, _ rules.Facts, c Check) rules.Reading {

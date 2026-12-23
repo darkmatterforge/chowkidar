@@ -30,6 +30,7 @@ var steps = []string{
 	 CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, doc TEXT NOT NULL);`,
 	`CREATE TABLE metric (host TEXT NOT NULL, app TEXT NOT NULL, at INTEGER NOT NULL, first REAL NOT NULL, second REAL NOT NULL,
 	   PRIMARY KEY (host, app, at)) WITHOUT ROWID;`,
+	`ALTER TABLE decision ADD COLUMN said TEXT NOT NULL DEFAULT ''`,
 }
 
 // Entry is one decision, as history and logs show it.
@@ -135,8 +136,8 @@ func (s *Store) Save(ctx context.Context, a rules.App, r rules.Record, made []En
 }
 
 func addDecision(ctx context.Context, tx *sql.Tx, e Entry) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO decision (at, host, app, chk, kind, action, try, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.At.UnixMilli(), e.App.Host, e.App.Name, e.Check, string(e.Kind), e.Action, e.Try, e.Why)
+	_, err := tx.ExecContext(ctx, `INSERT INTO decision (at, host, app, chk, kind, action, try, why, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.At.UnixMilli(), e.App.Host, e.App.Name, e.Check, string(e.Kind), e.Action, e.Try, e.Why, e.Said)
 	return err
 }
 
@@ -163,7 +164,7 @@ func (s *Store) History(ctx context.Context, p Page) ([]Entry, error) {
 	if p.Before > 0 {
 		where, args = append(where, `id < ?`), append(args, p.Before)
 	}
-	q := `SELECT id, at, host, app, chk, kind, action, try, why FROM decision`
+	q := `SELECT id, at, host, app, chk, kind, action, try, why, said FROM decision`
 	if len(where) > 0 {
 		q += ` WHERE ` + strings.Join(where, ` AND `)
 	}
@@ -176,7 +177,7 @@ func (s *Store) History(ctx context.Context, p Page) ([]Entry, error) {
 	for rows.Next() {
 		var e Entry
 		var at int64
-		if err := rows.Scan(&e.ID, &at, &e.App.Host, &e.App.Name, &e.Check, &e.Kind, &e.Action, &e.Try, &e.Why); err != nil {
+		if err := rows.Scan(&e.ID, &at, &e.App.Host, &e.App.Name, &e.Check, &e.Kind, &e.Action, &e.Try, &e.Why, &e.Said); err != nil {
 			return nil, err
 		}
 		e.At = time.UnixMilli(at).UTC()

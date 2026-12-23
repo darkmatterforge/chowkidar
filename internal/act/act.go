@@ -22,24 +22,26 @@ type Docker interface {
 // Doer finds the host for each action.
 type Doer struct{ Hosts map[string]Docker }
 
+const saved = 4 << 10 // of what a script printed, in the history
+
 // Do runs one action. For something outside Docker, a restart is of the container its
 // check names.
-func (d Doer) Do(ctx context.Context, a rules.App, f rules.Facts, c watch.Check, action string) error {
+func (d Doer) Do(ctx context.Context, a rules.App, f rules.Facts, c watch.Check, action string) (said string, err error) {
 	if action == "script" {
 		r, err := d.run(ctx, c.Script, a, f)
 		if err == nil && r.Code != 0 {
 			err = errors.New("the script ended with code " + strconv.Itoa(r.Code) + ": " + r.Last())
 		}
-		return err
+		return r.Tail(saved), err
 	}
 	if c.FixApp.Name != "" {
 		a = c.FixApp
 	}
 	h := d.Hosts[a.Host]
 	if h == nil {
-		return fmt.Errorf("there is no Docker host to %s it on", action)
+		return "", fmt.Errorf("there is no Docker host to %s it on", action)
 	}
-	return h.Act(ctx, a.Name, action)
+	return "", h.Act(ctx, a.Name, action)
 }
 
 // Judge runs a health script: code 0 is healthy. A script that can't run says nothing

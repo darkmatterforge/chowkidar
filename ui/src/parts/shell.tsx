@@ -4,11 +4,13 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { api } from '../api/client';
 import type { Alert } from '../api/types';
-import { alerts, clock, forget, hello, now } from '../lib/live';
+import { alerts, clock, forget, hello, lookSoon, now } from '../lib/live';
 import { appPath, go, link } from '../lib/router';
 import { flipTheme } from '../lib/screen';
+import { loadSettings } from '../lib/settings';
+import { DAY } from '../lib/time';
 import { attempt } from './controls';
-import { Back, Bell, Cog, Cross, Leave, Mark, Theme } from './icons';
+import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Theme } from './icons';
 
 export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentChildren }): JSX.Element {
   const [open, setOpen] = useState(false);
@@ -59,6 +61,36 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
   );
 }
 
+/** Pauses an agent that is in trouble, or lets it go on, without leaving the bell. */
+function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
+  const until = (d: Date | null, words: string) => attempt(async () => {
+    alerts.value = await api.pauseAgent(a.agent, d);
+    await loadSettings();
+  }, words).then(lookSoon);
+  const t = new Date();
+  return (
+    <div class="alert-actions">
+      {a.paused ? (
+        <button type="button" class="button" onClick={() => until(null, 'It can send again.')}>
+          <Play />
+          Resume
+        </button>
+      ) : (
+        <>
+          <button type="button" class="button" onClick={() => until(new Date(t.getTime() + DAY), 'Paused for 24 hours.')}>
+            <Pause />
+            24 hours
+          </button>
+          <button type="button" class="button" onClick={() => until(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1), 'Paused until midnight.')}>
+            <Pause />
+            Until midnight
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Alerts(p: { close: () => void }): JSX.Element {
   const list = alerts.value;
   const did = (what: { gone?: string[]; read?: string[] }) => attempt(async () => (alerts.value = await api.bell(what)));
@@ -89,6 +121,7 @@ function Alerts(p: { close: () => void }): JSX.Element {
           <button type="button" class="tool" aria-label={`Dismiss: ${a.title}`} onClick={() => did({ gone: [a.id] })}>
             <Cross />
           </button>
+          {a.agent && <AgentPause alert={a} />}
         </div>
       ))}
     </section>

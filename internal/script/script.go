@@ -25,6 +25,9 @@ func (r Result) Last() string {
 	return out[strings.LastIndex(out, "\n")+1:]
 }
 
+// Tail returns the end of what it printed, at most n bytes of it.
+func (r Result) Tail(n int) string { return tail(strings.TrimSpace(r.Output), n) }
+
 const keep = 16 << 10
 
 // Run runs a script with the given arguments. A script that ends with any code is not
@@ -49,7 +52,7 @@ func Run(ctx context.Context, text string, env []string, args ...string) (Result
 	cmd.Stdout, cmd.Stderr = &out, &out
 	began := time.Now()
 	err = cmd.Run()
-	r := Result{Code: cmd.ProcessState.ExitCode(), Output: tail(out.String()), Took: time.Since(began)}
+	r := Result{Code: cmd.ProcessState.ExitCode(), Output: tail(out.String(), keep), Took: time.Since(began)}
 	var ended *exec.ExitError
 	switch {
 	case ctx.Err() != nil:
@@ -71,9 +74,9 @@ func shell(text string) string {
 	return "/bin/sh"
 }
 
-func tail(s string) string {
-	if len(s) > keep {
-		return "…" + s[len(s)-keep:]
+func tail(s string, n int) string {
+	if len(s) > n {
+		return "…" + strings.ToValidUTF8(s[len(s)-n:], "")
 	}
 	return s
 }

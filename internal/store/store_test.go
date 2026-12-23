@@ -18,7 +18,7 @@ func TestEverythingSurvivesAReopen(t *testing.T) {
 	at := time.Date(2027, 1, 1, 3, 0, 0, 0, time.UTC)
 	want := rules.Record{State: rules.Settling, Tries: 2, WaitUntil: at.Add(time.Minute), FailingSince: at}
 	for i := range 5 {
-		e := Entry{At: at.Add(time.Duration(i) * time.Minute), Check: "Media", Event: rules.Event{Kind: rules.Fix, Action: "restart", Try: i, Why: "unhealthy"}}
+		e := Entry{At: at.Add(time.Duration(i) * time.Minute), Check: "Media", Event: rules.Event{Kind: rules.Fix, Action: "restart", Try: i, Why: "unhealthy", Said: "line one\ntwo"}}
 		if err := s.Save(ctx, tower, want, []Entry{e}); err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +39,7 @@ func TestEverythingSurvivesAReopen(t *testing.T) {
 		t.Fatalf("records: %+v %v", got, err)
 	}
 	first, err := s.History(ctx, Page{App: tower, Limit: 2})
-	if err != nil || len(first) != 2 || first[0].Try != 4 || first[0].Why != "unhealthy" || first[0].App != tower {
+	if err != nil || len(first) != 2 || first[0].Try != 4 || first[0].Why != "unhealthy" || first[0].Said != "line one\ntwo" || first[0].App != tower {
 		t.Fatalf("history: %+v %v", first, err)
 	}
 	rest, _ := s.History(ctx, Page{App: tower, Before: first[1].ID, Limit: 10})

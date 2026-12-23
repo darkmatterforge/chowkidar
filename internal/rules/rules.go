@@ -123,6 +123,7 @@ type Event struct {
 	Action string
 	Try    int
 	Until  time.Time
+	Said   string // what a fix script printed
 }
 
 // ErrBusy means a fix is already running on the app.
@@ -294,13 +295,13 @@ func back(r Record) Record {
 }
 
 // Done records the end of an action. The wait follows whether it worked or not.
-func Done(r Record, err error, p Policy, now time.Time) (Record, []Event) {
+func Done(r Record, said string, err error, p Policy, now time.Time) (Record, []Event) {
 	why := "the action finished"
 	if err != nil {
 		why = "the action failed: " + err.Error()
 	}
 	r.State, r.Why, r.Bad, r.Good, r.WaitUntil = Settling, why, 0, 0, now.Add(p.Wait)
-	return r, []Event{{Kind: Waiting, Why: why, Try: r.Tries, Until: r.WaitUntil}}
+	return r, []Event{{Kind: Waiting, Why: why, Try: r.Tries, Until: r.WaitUntil, Said: said}}
 }
 
 // Press starts an action someone asked for. It counts from zero again and never

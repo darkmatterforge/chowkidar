@@ -215,6 +215,11 @@ function Overview({ app }: { app: App }): JSX.Element {
                   <span class="mute small">{c.when(h.at, end)}</span>
                 </div>
                 <div class={h.end === null ? 'say bad' : 'say'}>{h.text}</div>
+                {h.said && (
+                  <pre class="said" aria-label="What the script printed">
+                    {h.said}
+                  </pre>
+                )}
               </div>
             </div>
           ))}

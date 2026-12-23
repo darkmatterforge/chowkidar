@@ -43,9 +43,9 @@ func (fakeHost) Look(context.Context) (map[string]watch.Seen, error) {
 
 type fakeDoer struct{ did chan string }
 
-func (d fakeDoer) Do(_ context.Context, a rules.App, _ rules.Facts, _ watch.Check, action string) error {
+func (d fakeDoer) Do(_ context.Context, a rules.App, _ rules.Facts, _ watch.Check, action string) (string, error) {
 	d.did <- action + " " + a.Name
-	return nil
+	return "", nil
 }
 func (fakeDoer) Judge(context.Context, rules.App, rules.Facts, watch.Check) rules.Reading {
 	return rules.Reading{}
@@ -249,6 +249,29 @@ func TestActionsAndPauses(t *testing.T) {
 		t.Errorf("%v", s.PausedApps)
 	}
 	r.want(200, `"alone":true`, "GET", "/api/apps", "")
+}
+
+func TestTheBellPausesAnAgentAndABannerNamesTheWindow(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	err := r.keep.Change(t.Context(), func(s *settings.Settings) error {
+		s.Agents = []settings.Agent{{ID: "tg", Name: "Telegram", Service: "telegram"}}
+		s.Windows = []maintenance.Window{{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(time.Hour).Format(time.RFC3339)
+	r.want(200, `"agent":"tg","paused":true`, "POST", "/api/pause", `{"agent":"tg","until":"`+until+`"}`)
+	if r.keep.Get().Agents[0].PausedUntil == nil {
+		t.Error("the pause is not saved")
+	}
+	if text := r.want(200, "", "POST", "/api/pause", `{"agent":"tg","until":null}`); strings.Contains(text, `"agent":"tg"`) || r.keep.Get().Agents[0].PausedUntil != nil {
+		t.Error("it is still paused:", text)
+	}
+	r.want(404, "isn't there", "POST", "/api/pause", `{"agent":"gone"}`)
+	r.want(200, `"windows":[{"id":"w","name":"Backup","all":true`, "GET", "/api/apps", "")
 }
 
 func TestAHeartbeatComesIn(t *testing.T) {

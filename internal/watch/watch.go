@@ -52,7 +52,8 @@ type Check struct {
 
 // Doer carries out one action. The watcher decides, it does.
 type Doer interface {
-	Do(ctx context.Context, a rules.App, f rules.Facts, c Check, action string) error
+	// Do returns what a script printed, also when it failed.
+	Do(ctx context.Context, a rules.App, f rules.Facts, c Check, action string) (said string, err error)
 	// Judge runs a check's health script on an app.
 	Judge(ctx context.Context, a rules.App, f rules.Facts, c Check) rules.Reading
 }
@@ -316,12 +317,12 @@ func (w *Watcher) act(ctx context.Context, a rules.App, f rules.Facts, c Check, 
 	actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
 	defer cancel()
 	go w.stopForMaintenance(actCtx, cancel, a, c)
-	err := w.Doer.Do(actCtx, a, f, c, action)
+	said, err := w.Doer.Do(actCtx, a, f, c, action)
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now, st := w.Now(), w.apps[a]
-	next, made := rules.Done(st.record, err, c.Policy, now)
+	next, made := rules.Done(st.record, said, err, c.Policy, now)
 	w.keep(ctx, a, c, st, next, made, now)
 }
 
@@ -395,7 +396,7 @@ func (w *Watcher) pressSpare(ctx context.Context, a rules.App, action, who strin
 	w.running.Go(func() {
 		actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
 		defer cancel()
-		if err := w.Doer.Do(actCtx, a, in.Facts, c, action); err != nil {
+		if _, err := w.Doer.Do(actCtx, a, in.Facts, c, action); err != nil {
 			note(rules.Waiting, "the action failed: "+err.Error())
 		}
 	})

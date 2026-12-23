@@ -25,7 +25,7 @@ func (s *sim) note(ev []Event) {
 		s.got[e.Kind]++
 		if e.Kind == Fix {
 			var more []Event
-			s.r, more = Done(s.r, s.err, s.p, s.now)
+			s.r, more = Done(s.r, "", s.err, s.p, s.now)
 			s.note(more)
 		}
 	}

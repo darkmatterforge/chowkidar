@@ -20,7 +20,10 @@ func (h *host) Environment() []string { return []string{"DOCKER_HOST=tcp://edge:
 func TestDo(t *testing.T) {
 	edge := &host{}
 	d, web, f := Doer{map[string]Docker{"edge": edge}}, rules.App{Host: "edge", Name: "web"}, rules.Facts{ID: "abc"}
-	do := func(a rules.App, c watch.Check, action string) error { return d.Do(t.Context(), a, f, c, action) }
+	do := func(a rules.App, c watch.Check, action string) error {
+		_, err := d.Do(t.Context(), a, f, c, action)
+		return err
+	}
 	if err := do(web, watch.Check{}, "restart"); err != nil {
 		t.Error(err)
 	}
@@ -38,6 +41,15 @@ func TestDo(t *testing.T) {
 	}
 	if err := do(web, watch.Check{Script: "echo no space; exit 4"}, "script"); err == nil || !strings.Contains(err.Error(), "code 4: no space") {
 		t.Error(err)
+	}
+}
+
+func TestWhatAScriptPrintsIsKept(t *testing.T) {
+	d := Doer{}
+	for script, want := range map[string]string{"echo cleaned; echo done": "cleaned\ndone", "echo no space; exit 4": "no space"} {
+		if said, _ := d.Do(t.Context(), rules.App{Name: "web"}, rules.Facts{}, watch.Check{Script: script}, "script"); said != want {
+			t.Errorf("%q said %q", script, said)
+		}
 	}
 }
 

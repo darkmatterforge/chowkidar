@@ -61,13 +61,17 @@ describe('uptime', () => {
 
 describe('activity', () => {
   let id = 0;
-  const e = (kind: string, minute: number, more: Partial<Entry> = {}): Entry => ({ id: ++id, at: new Date(minute * 60_000).toISOString(), host: 'local', app: 'sonarr', check: '', kind, action: '', try: 0, why: '', ...more });
+  const e = (kind: string, minute: number, more: Partial<Entry> = {}): Entry => ({ id: ++id, at: new Date(minute * 60_000).toISOString(), host: 'local', app: 'sonarr', said: '', check: '', kind, action: '', try: 0, why: '', ...more });
   const say = (list: Entry[]) => happenings(list).map((h) => `${h.title} | ${h.text}${h.end === null ? ' …' : ''}`);
   it('tells a problem as one thing', () => {
     const list = [e('failing', 0, { why: 'unhealthy' }), e('fix', 1, { action: 'restart', try: 1 }), e('waiting', 2, { try: 1 }), e('fix', 5, { action: 'restart', try: 2 })];
     expect(say(list)).toEqual(['Health check failing | Restarting it, try 2 …']);
     expect(say([...list, e('recovered', 12)])).toEqual(['Health check failing | Restarted twice, recovered, after 12 min']);
     expect(say([...list, e('gave-up', 12, { why: '3 tries didn’t help' })])).toEqual(['Health check failing | Needs you: 3 tries didn’t help …']);
+  });
+  it('keeps what every try of a script printed with its problem', () => {
+    const list = [e('failing', 0), e('fix', 1, { action: 'script', try: 1 }), e('waiting', 2, { said: 'one' }), e('fix', 5, { action: 'script', try: 2 }), e('waiting', 6, { said: 'two' }), e('recovered', 9)];
+    expect(happenings(list).map((h) => h.said)).toEqual(['one\n\ntwo']);
   });
   it('names who asked, and keeps updates apart', () => {
     expect(say([e('fix', 0, { action: 'restart', why: 'asked for by ashish' }), e('recovered', 1), e('updated', 3, { why: 'ghcr.io/a/web:1.0 to ghcr.io/a/web:1.1' })])).toEqual([

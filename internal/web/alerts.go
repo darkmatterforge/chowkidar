@@ -29,6 +29,9 @@ type alert struct {
 	App  string     `json:"app"`
 	Read bool       `json:"read"`
 	Page string     `json:"page"` // where to put it right
+	// The ID of the agent it is about, which can be paused and resumed from the bell.
+	Agent  string `json:"agent"`
+	Paused bool   `json:"paused"`
 }
 
 // bell is what someone did with the alerts. It is shared by every browser.
@@ -51,11 +54,15 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 		return nil, err
 	}
 	var all []alert
-	for id, why := range s.parts.Voice.Trouble() {
-		for _, a := range set.Agents {
-			if a.ID == id {
-				all = append(all, alert{ID: "agent " + id + " " + why, Bad: true, Say: a.Name + " isn’t getting messages", More: why, Page: "/settings/notifications"})
-			}
+	trouble, held := s.parts.Voice.Trouble()
+	for _, a := range set.Agents {
+		page := "/settings/notifications/" + a.ID
+		switch by := a.PausedUntil; {
+		case a.Off:
+		case by != nil && time.Now().Before(*by):
+			all = append(all, alert{ID: "paused " + a.ID + " " + by.Format(time.RFC3339), Say: a.Name + " is paused", More: "Nothing is sent to it until then.", At: by, Page: page, Agent: a.ID, Paused: true})
+		case trouble[a.ID] != "":
+			all = append(all, alert{ID: "agent " + a.ID + " " + trouble[a.ID], Bad: true, Say: a.Name + " isn’t getting messages", More: trouble[a.ID], Page: page, Agent: a.ID, Paused: held[a.ID]})
 		}
 	}
 	if v := s.parts.Newer(); v != "" {

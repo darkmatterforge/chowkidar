@@ -84,6 +84,19 @@ pre {
   margin: 0;
 }
 
+/* What a script printed */
+.said {
+  max-height: 200px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--well);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 h3 {
   font-size: 16px;
 }

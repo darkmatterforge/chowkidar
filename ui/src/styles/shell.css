@@ -104,6 +104,7 @@ a.tool:hover,
 
 .alert {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   border-top: 1px solid var(--line);
@@ -133,6 +134,13 @@ a.tool:hover,
 .alert .tool {
   margin-top: 4px;
   color: var(--mute);
+}
+
+.alert-actions {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+  padding: 0 0 12px 22px;
 }
 
 .bottom {

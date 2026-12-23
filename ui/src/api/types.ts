@@ -60,6 +60,16 @@ export interface Apps {
   begins: string | null;
   trouble: Record<string, string>;
   sent: Record<string, number>;
+  windows: OpenWindow[];
+}
+
+/** A maintenance window that is open now, and what it covers. */
+export interface OpenWindow {
+  id: string;
+  name: string;
+  all: boolean;
+  hosts: string[] | null;
+  checks: string[] | null;
 }
 
 /** host, app, since, until, mood: 0 not measured, 1 up, 2 down */
@@ -75,6 +85,7 @@ export interface Entry {
   action: string;
   try: number;
   why: string;
+  said: string;
 }
 
 export interface Alert {
@@ -87,6 +98,8 @@ export interface Alert {
   app: string;
   read: boolean;
   page: string;
+  agent: string;
+  paused: boolean;
 }
 
 export interface Hello {

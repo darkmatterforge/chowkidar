@@ -2,7 +2,6 @@ package tell
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -368,7 +367,8 @@ func TestRunnerCarriesOnAfterARestart(t *testing.T) {
 	if err := second.Test(t.Context(), c.s.Agents[0]); err != nil || svc.got[3] != "new: Test from Chowkidar" {
 		t.Error(err, svc.got)
 	}
-	if raw, _ := json.Marshal(second.Trouble()); string(raw) != "{}" {
-		t.Error(string(raw))
+	if trouble, _ := second.Trouble(); len(trouble) != 0 {
+		raw := trouble
+		t.Error(raw)
 	}
 }

@@ -26,6 +26,7 @@ type oldEntry struct {
 	Attempt       int       `json:"attempt"`
 	Status        string    `json:"status"`
 	Error         string    `json:"error"`
+	Output        string    `json:"output"`
 }
 
 // gap is the longest silence between two old entries that still counts as measured.
@@ -33,7 +34,7 @@ const gap = 15 * time.Minute
 
 // History moves the old event file into the new store: each action becomes a
 // decision, and the health checks between them become uptime. The old file never
-// said which host an app was on, so it all goes to this machine.
+// said which host an app was on, so it all goes to the local one.
 func History(dir string, to store.Filler) (moved, broken int, err error) {
 	f, err := os.Open(filepath.Join(dir, "data", "action-history.json")) // #nosec G304 -- a fixed name
 	if errors.Is(err, fs.ErrNotExist) {
@@ -111,9 +112,9 @@ func add(e oldEntry, open map[string]store.Span, to store.Filler) error {
 func decision(e oldEntry) (rules.Event, bool) {
 	switch e.Status {
 	case "success":
-		return rules.Event{Kind: rules.Fix, Action: e.Action, Try: e.Attempt, Why: e.Reason}, true
+		return rules.Event{Kind: rules.Fix, Action: e.Action, Try: e.Attempt, Why: e.Reason, Said: e.Output}, true
 	case "failed":
-		return rules.Event{Kind: rules.Waiting, Action: e.Action, Try: e.Attempt, Why: "the action failed: " + e.Error}, true
+		return rules.Event{Kind: rules.Waiting, Action: e.Action, Try: e.Attempt, Why: "the action failed: " + e.Error, Said: e.Output}, true
 	case "exhausted":
 		return rules.Event{Kind: rules.GaveUp, Try: e.Attempt, Why: e.Reason + ", and every try was used"}, true
 	case "recovered":

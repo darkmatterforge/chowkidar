@@ -2,7 +2,7 @@
 
 import { computed, signal } from '@preact/signals';
 import { api } from '../api/client';
-import type { Alert, App, Entry, Hello, Look } from '../api/types';
+import type { Alert, App, Entry, Hello, Look, OpenWindow } from '../api/types';
 import { happenings } from './activity';
 import { Clock, DAY, fromSpan, HOUR } from './time';
 import { merge, type Uptime } from './uptime';
@@ -14,6 +14,7 @@ export const hello = signal<Hello | null>(null);
 export const apps = signal<App[]>([]);
 export const lost = signal<Record<string, boolean>>({});
 export const looked = signal<string | null>(null);
+export const openWindows = signal<OpenWindow[]>([]);
 /** Seconds until the first look, for someone who asked for a wait after starting up. */
 export const waiting = signal(0);
 export const trouble = signal<Record<string, string>>({});
@@ -48,6 +49,7 @@ export async function refresh(): Promise<void> {
     lost.value = a.lost;
     looked.value = a.looked;
     waiting.value = a.begins ? Math.max(0, Math.ceil((Date.parse(a.begins) - Date.parse(a.now)) / 1000)) : 0;
+    openWindows.value = a.windows;
     trouble.value = a.trouble;
     sent.value = a.sent;
     uptime.value = merge(uptime.value, spans);
