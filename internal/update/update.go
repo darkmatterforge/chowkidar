@@ -38,6 +38,7 @@ type Host interface {
 	Replace(ctx context.Context, app, image string, copyData bool) error
 	Keep(ctx context.Context, app string) error
 	Undo(ctx context.Context, app string) error
+	Tag(ctx context.Context, id, image string) error
 	Clean(ctx context.Context, before time.Time, images []string) error
 }
 
@@ -121,8 +122,52 @@ func (u *Updater) Install(a rules.App, image string) error {
 	if k == nil {
 		return errors.New("nothing is known about that app's image yet")
 	}
-	k.Approved = image
+	k.Approved, k.UseID = image, ""
 	u.poke()
+	return nil
+}
+
+// Back asks for an app to run again what a change replaced, and leaves the version it
+// has now alone from then on. n counts from the latest change.
+func (u *Updater) Back(ctx context.Context, a rules.App, n int) error {
+	h := u.hosts[a.Host]
+	if h == nil {
+		return errors.New("its host isn't connected")
+	}
+	run, err := h.Image(ctx, a.Name)
+	if err != nil {
+		return err
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	k := u.state.Apps[key(a)]
+	if k == nil || n < 0 || n >= len(k.Past) {
+		return errors.New("that version isn't known any more")
+	}
+	k.Approved, k.UseID = k.Past[n].From, ""
+	if k.Past[n].From == run.Name {
+		k.UseID = k.Past[n].OldID // the same tag means something else by now
+	}
+	k.Skipped = append(k.Skipped, run.Digests...)
+	u.poke()
+	return nil
+}
+
+// Skip leaves the versions that were found alone, until there is another.
+func (u *Updater) Skip(ctx context.Context, a rules.App) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	k := u.state.Apps[key(a)]
+	if k == nil {
+		return errors.New("nothing is known about that app's image yet")
+	}
+	for _, v := range []string{k.Digest, k.Bigger} {
+		if v != "" {
+			k.Skipped = append(k.Skipped, v)
+		}
+	}
+	k.New, k.Digest, k.Bigger = "", "", ""
+	u.save(ctx)
 	return nil
 }
 
@@ -289,7 +334,10 @@ func (u *Updater) learn(k string, run docker.Running, n registry.Newest, err err
 	if n.Bigger != "" {
 		a.Bigger, _ = registry.With(run.Name, n.Bigger)
 	}
-	if slices.Contains(run.Digests, n.Digest) {
+	if slices.Contains(a.Skipped, a.Bigger) {
+		a.Bigger = ""
+	}
+	if slices.Contains(run.Digests, n.Digest) || slices.Contains(a.Skipped, n.Digest) {
 		a.New, a.Digest = "", ""
 		return
 	}
@@ -315,7 +363,11 @@ func (u *Updater) due(s settings.Settings, now time.Time) (out []Doing) {
 	for _, k := range slices.Sorted(maps.Keys(u.state.Apps)) {
 		a := u.state.Apps[k]
 		if to := a.next(k, s.Updates, scheduled, now); to != "" && u.hosts[appOf(k).Host] != nil {
-			out = append(out, Doing{App: appOf(k), From: a.Image, To: to})
+			d := Doing{App: appOf(k), From: a.Image, To: to}
+			if to == a.Approved {
+				d.UseID = a.UseID
+			}
+			out = append(out, d)
 		}
 	}
 	if scheduled {
@@ -339,7 +391,7 @@ func (u *Updater) install(ctx context.Context, d Doing, s settings.Settings) {
 	h := u.hosts[d.App.Host]
 	u.mu.Lock()
 	if a := u.state.Apps[key(d.App)]; a != nil {
-		a.Approved = "" // once is enough, whatever comes of it
+		a.Approved, a.UseID = "", "" // once is enough, whatever comes of it
 	}
 	u.mu.Unlock()
 	run, err := h.Image(ctx, d.App.Name)
@@ -348,11 +400,7 @@ func (u *Updater) install(ctx context.Context, d Doing, s settings.Settings) {
 		return
 	}
 	d.OldID, d.Since = run.ID, time.Now()
-	l := login(d.To, s)
-	pull, cancel := context.WithTimeout(ctx, pullLimit)
-	err = h.Pull(pull, d.To, l.User, l.Password)
-	cancel()
-	if err != nil {
+	if err := u.fetch(ctx, h, d, s); err != nil {
 		u.failed(ctx, d, fmt.Errorf("the new image couldn't be fetched: %w", err), true)
 		return
 	}
@@ -366,6 +414,17 @@ func (u *Updater) install(ctx context.Context, d Doing, s settings.Settings) {
 		return // stopping: Doing stays, so the next start undoes it
 	}
 	u.finish(ctx, d, err)
+}
+
+// fetch gets the new image onto the host.
+func (u *Updater) fetch(ctx context.Context, h Host, d Doing, s settings.Settings) error {
+	if d.UseID != "" {
+		return h.Tag(ctx, d.UseID, d.To)
+	}
+	ctx, cancel := context.WithTimeout(ctx, pullLimit)
+	defer cancel()
+	l := login(d.To, s)
+	return h.Pull(ctx, d.To, l.User, l.Password)
 }
 
 // settle waits until the new container has been healthy a few times in a row.
@@ -409,7 +468,7 @@ func (u *Updater) finish(ctx context.Context, d Doing, broke error) {
 		if err := h.Keep(ctx, d.App.Name); err != nil {
 			u.log.Warn("the old container is still there", "app", d.App.Name, "err", err)
 		}
-		u.done(ctx, d, Change{From: d.From, To: d.To, At: time.Now()})
+		u.done(ctx, d, Change{From: d.From, To: d.To, OldID: d.OldID, At: time.Now()})
 		return
 	}
 	if err := h.Undo(ctx, d.App.Name); err != nil {

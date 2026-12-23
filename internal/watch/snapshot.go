@@ -3,6 +3,7 @@ package watch
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	"chowkidar/internal/rules"
 )
@@ -15,6 +16,17 @@ type Shown struct {
 	Reading rules.Reading
 	Check   string // the ID of the check that looks after it, or empty
 	Held    string // why it is paused, or empty
+}
+
+// Again makes the check of an app due now, or of every app when it has no name.
+func (w *Watcher) Again(a rules.App) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for k, st := range w.apps {
+		if a.Name == "" || k == a {
+			st.next = time.Time{}
+		}
+	}
 }
 
 // Snapshot lists every app on every host, also those no check covers.

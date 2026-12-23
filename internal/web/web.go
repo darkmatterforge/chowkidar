@@ -112,6 +112,7 @@ func (s *Server) Handler() http.Handler {
 	closed("POST /api/try/script", s.tryScript)
 	closed("POST /api/try/registry", s.tryRegistry)
 	closed("DELETE /api/history", s.clearHistory)
+	closed("GET /api/backup", s.backup)
 	mux.HandleFunc("GET /", s.page)
 	return guard(mux)
 }

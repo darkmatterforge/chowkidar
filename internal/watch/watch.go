@@ -341,6 +341,23 @@ func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) er
 	return nil
 }
 
+// Resume starts fixing an app again after it was given up on.
+func (w *Watcher) Resume(ctx context.Context, a rules.App, who string) error {
+	setup := w.Setup()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := w.apps[a]
+	if st == nil {
+		return ErrNoApp
+	}
+	c, _ := setup.owner(a, st.facts)
+	now := w.Now()
+	next, made := rules.Resume(st.record, who, now)
+	st.next = time.Time{}
+	w.keep(ctx, a, c, st, next, made, now)
+	return nil
+}
+
 // pressSpare runs an action on an app no check covers: once, noted, and with no follow-up.
 func (w *Watcher) pressSpare(ctx context.Context, a rules.App, action, who string, setup Setup) error {
 	in, ok := w.spare[a.Host][a.Name]

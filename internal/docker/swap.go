@@ -320,3 +320,9 @@ func (h *Host) Clean(ctx context.Context, before time.Time, images []string) err
 	}
 	return nil
 }
+
+// Tag gives an image that is already here a name.
+func (h *Host) Tag(ctx context.Context, id, image string) error {
+	_, err := h.api.ImageTag(ctx, client.ImageTagOptions{Source: id, Target: image})
+	return err
+}

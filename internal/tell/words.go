@@ -26,7 +26,7 @@ func (d *Desk) write(a settings.Agent, t *Thread, s settings.Settings, now time.
 	if len(list) == 1 {
 		p := list[0]
 		m.Title, m.Text = one(p, s)
-		own(&m, a, p)
+		own(&m, a, p, s)
 		if m.Link != "" && p.App.Name != "" {
 			m.Link = strings.TrimRight(m.Link, "/") + "/apps/" + url.PathEscape(p.App.Host) + "/" + url.PathEscape(p.App.Name)
 		}
@@ -118,14 +118,19 @@ type facts struct {
 }
 
 // own replaces the words with the agent's own, for the kinds that have some.
-func own(m *send.Message, a settings.Agent, p *Problem) {
+func own(m *send.Message, a settings.Agent, p *Problem, s settings.Settings) {
 	kinds := map[Phase][]string{Trying: {"unhealthyDetected"}, Needs: {"retryLimit", "actionFailed"}, Fixed: {"containerRecovered"}}[p.Phase]
 	if p.Phase == Trying && p.Tries > 0 {
 		kinds = []string{"retrying", "unhealthyDetected"}
 	}
 	for _, k := range kinds {
 		if w, ok := a.Wording[k]; ok {
-			f := facts{ContainerName: p.App.Name, Action: "restart", Reason: p.Why, Cycle: p.Tries}
+			f := facts{ContainerName: p.App.Name, Reason: p.Why, Cycle: p.Tries}
+			for _, c := range s.Checks {
+				if c.ID == p.Check {
+					f.RuleName, f.Action, f.MaxRetries, f.Cooldown = c.Name, c.Action, c.MaxTries, int(time.Duration(c.Wait).Seconds())
+				}
+			}
 			m.Title, m.Text = cmp.Or(fill(w.Title, f), m.Title), cmp.Or(fill(w.Text, f), m.Text)
 			return
 		}

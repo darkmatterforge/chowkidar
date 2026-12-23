@@ -113,8 +113,8 @@ func hasEnv(env []string, want string) bool {
 	return slices.ContainsFunc(env, func(e string) bool { return strings.Contains(e, want) })
 }
 
-// GroupOf names the group an app shows under: where it was placed, or else its
-// check's group, its labels, and last the first word of its name.
+// GroupOf names the group an app shows under: where it was placed, or else its check's
+// group, and then its labels or the first word of its name, as the settings say.
 func (s Settings) GroupOf(a rules.App, f rules.Facts, checkID string) string {
 	if g := s.Groups.Placed[a.Host+"/"+a.Name]; g != "" {
 		return g
@@ -124,9 +124,14 @@ func (s Settings) GroupOf(a rules.App, f rules.Facts, checkID string) string {
 			return c.Group
 		}
 	}
-	for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace"} {
-		if g := f.Labels[l]; g != "" {
-			return g
+	if s.Groups.By == "none" {
+		return ""
+	}
+	if s.Groups.By == "label" {
+		for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace"} {
+			if g := f.Labels[l]; g != "" {
+				return g
+			}
 		}
 	}
 	word, _, _ := strings.Cut(strings.ReplaceAll(a.Name, "_", "-"), "-")

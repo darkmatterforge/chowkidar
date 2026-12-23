@@ -305,3 +305,13 @@ func TestTheBell(t *testing.T) {
 	note("sonarr", rules.GaveUp, 0)
 	r.want(200, "sonarr needs you", "GET", "/api/alerts", "") // again is a new alert
 }
+
+func TestABackupHoldsEverythingButNoPlainSecret(t *testing.T) {
+	r := newRig(t)
+	r.want(401, "", "GET", "/api/backup", "")
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	text := r.want(200, "SQLite format 3", "GET", "/api/backup", "")
+	if strings.Contains(text, "hush") || !strings.Contains(text, "enc:v1:") {
+		t.Error("the settings must stay sealed")
+	}
+}

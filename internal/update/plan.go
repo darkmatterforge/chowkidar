@@ -25,6 +25,8 @@ type App struct {
 	NoLogin  string    `json:"noLogin"`  // the registry that wants a login
 	Failed   string    `json:"failed"`   // a digest that was tried and undone, so it isn't tried again
 	Approved string    `json:"approved"` // the image someone asked for
+	UseID    string    `json:"-"`        // go back to this very image, which is still here
+	Skipped  []string  `json:"skipped"`  // digests, and bigger versions, nobody wants
 	Past     []Change  `json:"past"`
 }
 
@@ -32,6 +34,7 @@ type App struct {
 type Change struct {
 	From  string    `json:"from"`
 	To    string    `json:"to"`
+	OldID string    `json:"oldID"` // the image that was replaced
 	At    time.Time `json:"at"`
 	Back  bool      `json:"back"`  // it was undone
 	Again bool      `json:"again"` // it never got as far as changing anything
@@ -52,6 +55,7 @@ type Doing struct {
 	App      rules.App
 	From, To string
 	OldID    string
+	UseID    string // instead of fetching To
 	Since    time.Time
 }
 

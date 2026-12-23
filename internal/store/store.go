@@ -203,3 +203,9 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 	})
 	return gone, err
 }
+
+// Copy writes everything to a new file, complete at one moment.
+func (s *Store) Copy(ctx context.Context, path string) error {
+	_, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, path)
+	return err
+}

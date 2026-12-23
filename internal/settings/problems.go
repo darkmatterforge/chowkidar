@@ -34,6 +34,7 @@ func (s Settings) Problems() []string {
 	say(err != nil, "The time zone for schedules, %q, isn't one I know.", s.Server.ScheduleZone)
 	say(s.Server.SideBySide < 1, "At least one fix must be able to run at a time.")
 	oneOf("The graph type", s.Look.Graph, "cards", "table", "grid")
+	oneOf("How new apps join a group", s.Groups.By, "label", "word", "none")
 	oneOf("The theme", s.Look.Theme, "auto", "light", "dark")
 	say(s.Look.RefreshEvery < Span(5*time.Second), "The dashboard can refresh every 5 seconds at most.")
 	say(!s.SignIn.Off && s.SignIn.User != "" && s.SignIn.Hash == "", "The sign-in needs a password.")

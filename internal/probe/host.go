@@ -126,11 +126,13 @@ func (o *Outside) Answers() map[string]Answer {
 	return out
 }
 
-// Again makes a check look at once.
+// Again makes a check look at once, or all of them when no name is given.
 func (o *Outside) Again(name string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if r := o.runs[name]; r != nil {
-		r.next = time.Time{}
+	for n, r := range o.runs {
+		if name == "" || n == name {
+			r.next = time.Time{}
+		}
 	}
 }

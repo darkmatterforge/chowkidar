@@ -316,6 +316,16 @@ func Press(r Record, action, who string, now time.Time) (Record, []Event, error)
 	return r, []Event{{Kind: Fix, Why: "asked for by " + who, Action: action}}, nil
 }
 
+// Resume gives an app that was given up on a fresh set of tries. Anything else stays
+// as it is.
+func Resume(r Record, who string, now time.Time) (Record, []Event) {
+	if r.State != NeedsYou {
+		return r, nil
+	}
+	r = Record{State: Failing, Why: r.Why, FailingSince: now}
+	return r, []Event{{Kind: Released, Why: "asked for by " + who}}
+}
+
 // Wake prepares a record read back after Chowkidar itself restarted. An action
 // that was running has an unknown end, so the app gets its wait and is judged again.
 func Wake(r Record, p Policy, now time.Time) Record {

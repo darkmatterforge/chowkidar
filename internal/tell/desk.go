@@ -26,6 +26,7 @@ const (
 // Problem is one app in trouble, or one host that can't be reached.
 type Problem struct {
 	App    rules.App // no name: the host itself
+	Check  string    // the ID of its check
 	Agents []string  // who may hear about it
 	Phase  Phase
 	Why    string
@@ -97,7 +98,7 @@ func (d *Desk) Hear(e store.Entry, checkID string, s settings.Settings) {
 	}
 	start := func(phase Phase, wait settings.Span) {
 		if p == nil {
-			p = &Problem{App: e.App, Since: e.At, Agents: listeners(e.App, checkID, s)}
+			p = &Problem{App: e.App, Check: checkID, Since: e.At, Agents: listeners(e.App, checkID, s)}
 			d.Problems[k] = p
 		}
 		p.Phase, p.Why, p.Speak = phase, e.Why, e.At.Add(time.Duration(wait))

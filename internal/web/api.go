@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -200,14 +202,22 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) error {
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	if in.Action == "check" {
+	who := or(s.settings.Get().SignIn.User, "someone")
+	if in.Action == "resume" {
+		if err := s.parts.Watcher.Resume(r.Context(), rules.App{Host: in.Host, Name: in.App}, who); err != nil {
+			return err
+		}
+		return answer(w, map[string]bool{"ok": true})
+	}
+	if in.Action == "check" { // no app means all of them
 		s.parts.Outside.Again(in.App)
+		s.parts.Watcher.Again(rules.App{Host: in.Host, Name: in.App})
 		return answer(w, map[string]bool{"ok": true})
 	}
 	if !slices.Contains([]string{"restart", "start", "stop"}, in.Action) || in.Host == settings.Outside {
 		return refuse(http.StatusBadRequest, "That can't be done to it.")
 	}
-	if err := s.parts.Watcher.Press(r.Context(), rules.App{Host: in.Host, Name: in.App}, in.Action, or(s.settings.Get().SignIn.User, "someone")); err != nil {
+	if err := s.parts.Watcher.Press(r.Context(), rules.App{Host: in.Host, Name: in.App}, in.Action, who); err != nil {
 		return err
 	}
 	return answer(w, map[string]bool{"ok": true})
@@ -254,11 +264,22 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		target
 		Image string
+		Back  *int // go back to before this change, counted from the latest
+		Skip  bool
 	}
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	if err := s.parts.Updates.Install(rules.App{Host: in.Host, Name: in.App}, in.Image); err != nil {
+	a, err := rules.App{Host: in.Host, Name: in.App}, error(nil)
+	switch up := s.parts.Updates; {
+	case in.Skip:
+		err = up.Skip(r.Context(), a)
+	case in.Back != nil:
+		err = up.Back(r.Context(), a, *in.Back)
+	default:
+		err = up.Install(a, in.Image)
+	}
+	if err != nil {
 		return refuse(http.StatusNotFound, sentence(err))
 	}
 	return answer(w, map[string]bool{"ok": true})
@@ -294,4 +315,21 @@ func (s *Server) beat(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	return refuse(http.StatusNotFound, "No heartbeat has this address.")
+}
+
+// backup sends a copy of the whole file: settings, still sealed, and history.
+func (s *Server) backup(w http.ResponseWriter, r *http.Request) error {
+	dir, err := os.MkdirTemp("", "chowkidar-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	name := filepath.Join(dir, "chowkidar.db")
+	if err := s.file.Copy(r.Context(), name); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="chowkidar-`+time.Now().Format(time.DateOnly)+`.db"`)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	http.ServeFile(w, r, name)
+	return nil
 }

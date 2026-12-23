@@ -206,3 +206,14 @@ func TestWakeAfterARestart(t *testing.T) {
 		t.Errorf("a pause must survive: %+v", r)
 	}
 }
+
+func TestResumeGivesFreshTries(t *testing.T) {
+	now := time.Now()
+	r, ev := Resume(Record{State: NeedsYou, Tries: 3, FailingSince: now.Add(-time.Hour)}, "ashish", now)
+	if r.State != Failing || r.Tries != 0 || !r.FailingSince.Equal(now) || len(ev) != 1 || ev[0].Kind != Released {
+		t.Errorf("%+v %+v", r, ev)
+	}
+	if r, ev := Resume(Record{State: Healthy, Tries: 1}, "ashish", now); r.Tries != 1 || ev != nil {
+		t.Error("only an app that was given up on")
+	}
+}

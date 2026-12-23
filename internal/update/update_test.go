@@ -70,6 +70,10 @@ func (h *host) Undo(_ context.Context, app string) error {
 	}
 	return nil
 }
+func (h *host) Tag(_ context.Context, id, image string) error {
+	h.did = append(h.did, "tag "+id+" as "+image)
+	return nil
+}
 func (h *host) Clean(_ context.Context, _ time.Time, images []string) error {
 	h.did = append(h.did, "clean "+strings.Join(images, ","))
 	return nil
@@ -228,6 +232,46 @@ func TestNewVersionsWaitUntilTheyAreOldEnough(t *testing.T) {
 	r.did("")
 	r.at("03:01", 4)
 	r.did("pull web:1.1; replace web; keep web")
+}
+
+func TestGoingBackAndSkipping(t *testing.T) {
+	web := rules.App{Host: "tower", Name: "web"}
+	r := newRig(t, map[string]string{"web": "web:1.0"})
+	r.at("12:00", 0)
+	r.at("03:01", 1)
+	r.did("pull web:1.1; replace web; keep web")
+	if err := r.Back(t.Context(), web, 0); err != nil {
+		t.Fatal(err)
+	}
+	r.at("12:00", 1)
+	r.did("pull web:1.0; replace web; keep web")
+	r.LookNow()
+	r.at("13:00", 1)
+	r.at("03:01", 2)
+	r.did("") // it doesn't come straight back
+	if apps, _, _ := r.Apps(); apps["tower/web"].New != "" || apps["tower/web"].Bigger != "web:2.0" {
+		t.Errorf("%+v", apps["tower/web"])
+	}
+	if err := r.Skip(t.Context(), web); err != nil {
+		t.Fatal(err)
+	}
+	r.LookNow()
+	r.at("12:00", 2)
+	if apps, _, _ := r.Apps(); apps["tower/web"].Bigger != "" {
+		t.Error("a skipped version must stay away")
+	}
+	if r.Back(t.Context(), web, 9) == nil {
+		t.Error("there aren't that many")
+	}
+
+	same := newRig(t, map[string]string{"web": "web:latest"})
+	same.at("12:00", 0)
+	same.state.Apps["tower/web"].Past = []Change{{From: "web:latest", To: "web:latest", OldID: "sha256:old"}}
+	if err := same.Back(t.Context(), web, 0); err != nil {
+		t.Fatal(err)
+	}
+	same.at("12:01", 0)
+	same.did("tag sha256:old as web:latest; replace web; keep web")
 }
 
 func TestRound(t *testing.T) {
