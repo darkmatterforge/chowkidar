@@ -27,8 +27,12 @@ func daemon(t *testing.T, list []map[string]any, inspect map[string]any) (*Host,
 		case path == "json":
 			_ = json.NewEncoder(w).Encode(list)
 		case strings.HasSuffix(path, "/json"):
-			full, ok := inspect[strings.TrimSuffix(path, "/json")]
+			id := strings.TrimSuffix(path, "/json")
+			full, ok := inspect[id]
 			if !ok {
+				full = map[string]any{"Id": id}
+			}
+			if id == "gone" {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = io.WriteString(w, `{"message":"no such container"}`)
 				return
@@ -69,7 +73,7 @@ func TestLook(t *testing.T) {
 		c("going", "removing", "Removal In Progress"),
 		c("selfish", "running", "Up 2 hours (unhealthy)"),
 	}, map[string]any{
-		"slow":   map[string]any{"Config": map[string]any{"Healthcheck": map[string]any{"StartPeriod": int64(3 * time.Minute)}}},
+		"slow":   map[string]any{"Config": map[string]any{"Env": []string{"MODE=fast"}, "Healthcheck": map[string]any{"StartPeriod": int64(3 * time.Minute)}}},
 		"killed": map[string]any{"State": map[string]any{"OOMKilled": false}},
 		"oom":    map[string]any{"State": map[string]any{"OOMKilled": true}},
 	})
@@ -80,7 +84,7 @@ func TestLook(t *testing.T) {
 	want := map[string]rules.Result{
 		"ok": rules.Good, "plain": rules.Good, "ill": rules.Bad, "slow": rules.Starting, "loop": rules.Restarting,
 		"done": rules.StoppedClean, "stopped": rules.StoppedClean, "killed": rules.StoppedClean, "oom": rules.Bad,
-		"gone": rules.StoppedClean, "crash": rules.Bad, "new": rules.StoppedClean, "held": rules.StoppedClean,
+		"crash": rules.Bad, "new": rules.StoppedClean, "held": rules.StoppedClean,
 	}
 	for name, res := range want {
 		if got[name].Result != res {
@@ -88,9 +92,9 @@ func TestLook(t *testing.T) {
 		}
 	}
 	if len(got) != len(want) {
-		t.Errorf("saw %d containers, want %d: Chowkidar itself and one being removed don't count", len(got), len(want))
+		t.Errorf("saw %d containers, want %d: Chowkidar itself and the two being removed don't count", len(got), len(want))
 	}
-	if got["slow"].Grace != 3*time.Minute || got["crash"].Why != "crashed with code 2" {
+	if got["slow"].Grace != 3*time.Minute || got["slow"].Env[0] != "MODE=fast" || got["crash"].Why != "crashed with code 2" {
 		t.Errorf("%+v %+v", got["slow"], got["crash"])
 	}
 }

@@ -12,29 +12,42 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
 	"chowkidar/internal/rules"
+	"chowkidar/internal/watch"
 )
 
 // Config says how to reach a host.
 type Config struct {
-	Name       string
+	ID         string // how records name the host
+	Name       string // how people do
 	Address    string // a socket path, or tcp://host:port
 	CA         string // certificates and key as PEM text
 	Cert       string
 	Key        string
 	SkipVerify bool
 	SelfID     string // Chowkidar's own container, which it never touches
+	Every      time.Duration
+	Timeout    time.Duration
 }
 
 // Host is one Docker host.
 type Host struct {
-	name, selfID string
-	api          *client.Client
+	id, selfID     string
+	every, timeout time.Duration
+	api            *client.Client
+	known          map[string]known // by container ID
+}
+
+// known is what never changes while a container exists, so it is read once.
+type known struct {
+	env   []string
+	grace time.Duration
 }
 
 // New returns a host. It connects on first use, so an offline host is not an error.
@@ -51,7 +64,7 @@ func New(c Config) (*Host, error) {
 	if err != nil {
 		return nil, fmt.Errorf("address of %s: %w", c.Name, err)
 	}
-	return &Host{name: c.Name, selfID: c.SelfID, api: api}, nil
+	return &Host{id: c.ID, selfID: c.SelfID, every: c.Every, timeout: c.Timeout, api: api}, nil
 }
 
 func address(a string) string {
@@ -85,36 +98,64 @@ func (c Config) tls() (*tls.Config, error) {
 	return out, nil
 }
 
-// Name returns the host's name.
-func (h *Host) Name() string { return h.name }
+// ID returns the host's ID.
+func (h *Host) ID() string { return h.id }
+
+// Pace says how often to look, and how long to wait for an answer.
+func (h *Host) Pace() (every, timeout time.Duration) { return h.every, h.timeout }
 
 // Close ends the connection.
 func (h *Host) Close() error { return h.api.Close() }
 
-// Look reads the state of every container.
-func (h *Host) Look(ctx context.Context) (map[string]rules.Reading, error) {
+// Look reads the state of every container. Only one Look may run at a time.
+func (h *Host) Look(ctx context.Context) (map[string]watch.Seen, error) {
 	list, err := h.api.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]rules.Reading, len(list.Items))
+	out := make(map[string]watch.Seen, len(list.Items))
+	still := make(map[string]known, len(list.Items))
 	for _, c := range list.Items {
 		if len(c.Names) == 0 || c.State == container.StateRemoving || (h.selfID != "" && strings.HasPrefix(c.ID, h.selfID)) {
 			continue
 		}
-		in, err := h.read(ctx, c)
+		k, ok := h.known[c.ID]
+		if !ok {
+			full, gone, err := h.inspect(ctx, c.ID)
+			if err != nil {
+				return nil, err
+			}
+			if gone {
+				continue
+			}
+			k = learn(full)
+		}
+		still[c.ID] = k
+		in, err := h.read(ctx, c, k)
 		if err != nil {
 			return nil, err
 		}
-		out[strings.TrimPrefix(c.Names[0], "/")] = in
+		out[strings.TrimPrefix(c.Names[0], "/")] = watch.Seen{Reading: in, Facts: rules.Facts{Image: c.Image, Labels: c.Labels, Env: k.env}}
 	}
+	h.known = still
 	return out, nil
 }
 
-func (h *Host) read(ctx context.Context, c container.Summary) (rules.Reading, error) {
+func learn(full container.InspectResponse) known {
+	if full.Config == nil {
+		return known{}
+	}
+	k := known{env: full.Config.Env}
+	if full.Config.Healthcheck != nil {
+		k.grace = full.Config.Healthcheck.StartPeriod
+	}
+	return k
+}
+
+func (h *Host) read(ctx context.Context, c container.Summary, k known) (rules.Reading, error) {
 	switch c.State {
 	case container.StateRunning:
-		return h.running(ctx, c)
+		return running(c, k), nil
 	case container.StateRestarting:
 		return rules.Reading{Result: rules.Restarting, Why: strings.ToLower(c.Status)}, nil
 	case container.StateExited, container.StateDead:
@@ -126,24 +167,16 @@ func (h *Host) read(ctx context.Context, c container.Summary) (rules.Reading, er
 }
 
 // running reads health from the status text, which every Docker version fills in.
-func (h *Host) running(ctx context.Context, c container.Summary) (rules.Reading, error) {
+func running(c container.Summary, k known) rules.Reading {
 	switch {
 	case strings.Contains(c.Status, "(unhealthy)"):
-		return rules.Reading{Result: rules.Bad, Why: "unhealthy"}, nil
+		return rules.Reading{Result: rules.Bad, Why: "unhealthy"}
 	case strings.Contains(c.Status, "(healthy)"):
-		return rules.Reading{Result: rules.Good, Why: "healthy"}, nil
-	case !strings.Contains(c.Status, "(health: starting)"):
-		return rules.Reading{Result: rules.Good, Why: "running, with no health check"}, nil
+		return rules.Reading{Result: rules.Good, Why: "healthy"}
+	case strings.Contains(c.Status, "(health: starting)"):
+		return rules.Reading{Result: rules.Starting, Why: "starting", Grace: k.grace}
 	}
-	in := rules.Reading{Result: rules.Starting, Why: "starting"}
-	full, gone, err := h.inspect(ctx, c.ID)
-	if err != nil || gone {
-		return in, err
-	}
-	if full.Config != nil && full.Config.Healthcheck != nil {
-		in.Grace = full.Config.Healthcheck.StartPeriod
-	}
-	return in, nil
+	return rules.Reading{Result: rules.Good, Why: "running, with no health check"}
 }
 
 var exitCode = regexp.MustCompile(`\((\d+)\)`)

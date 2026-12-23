@@ -1,0 +1,13 @@
+profiles:
+    - id: docker-host-1
+      name: Edge
+      type: https
+      endpoint: https://edge:2376
+      enabled: true
+      tls_ca_cert: enc:v1:sC6O5++7GYsaz4BvuJY1r+6ZixgjIzldE/p2fZVlj9m6RA==
+      tls_cert: enc:v1:kioomYpmxKIHjzEjkgaxQ0vkFZXbylx6qOL5Nz2dW8i5R1yo
+      tls_key: enc:v1:IqXgwL3cyqL9mAINamSM9f+roogfY2gCt7HbW2naNXjY52Nv7wUz
+      notifications:
+        - tg
+      downTemplate: gone
+      monitorIntervalSeconds: 30

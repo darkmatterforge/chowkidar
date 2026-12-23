@@ -1,0 +1,17 @@
+version: 1
+windows:
+    - id: m1
+      title: Backup
+      active: true
+      dockerHostIDs:
+        - local
+      strategy: recur-day-of-week
+      onStart: allow-finish
+      recurWeekly:
+        weekdays:
+            - 0
+        timeOfDay: "02:00"
+        durationMinutes: 90
+      timezone: Pacific/Auckland
+      createdAt: 2026-06-01T00:00:00Z
+      updatedAt: 0001-01-01T00:00:00Z

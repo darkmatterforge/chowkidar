@@ -1,0 +1,89 @@
+package settings
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"chowkidar/internal/maintenance"
+	"chowkidar/internal/rules"
+	"chowkidar/internal/watch"
+)
+
+// Watch turns the settings into what the watcher follows at this moment.
+func (s Settings) Watch(now time.Time) watch.Setup {
+	out := watch.Setup{HostNames: map[string]string{}}
+	for _, h := range s.Hosts {
+		out.HostNames[h.ID] = h.Name
+	}
+	for _, c := range s.Checks {
+		out.Checks = append(out.Checks, watch.Check{
+			Check: rules.Check{ID: c.ID, Name: c.Name, Off: c.Off, Paused: c.Paused, Match: c.fit},
+			Policy: rules.Policy{
+				Action: c.Action, BadChecks: c.BadChecks, GoodChecks: c.GoodChecks, MaxTries: c.MaxTries,
+				GiveUpAfter: time.Duration(c.GiveUpAfter), Wait: time.Duration(c.Wait), ForgetAfter: time.Duration(c.ForgetAfter),
+				StuckAfter: time.Duration(c.StuckAfter), StartStopped: c.StartStopped,
+			},
+			Every: time.Duration(c.Every), Timeout: time.Duration(c.Timeout),
+		})
+	}
+	for _, a := range s.PausedApps {
+		out.PausedApps = append(out.PausedApps, rules.App(a))
+	}
+	for _, w := range maintenance.Open(s.Windows, now) {
+		out.Windows = append(out.Windows, rules.Window{Name: w.Title, All: w.Everything, Hosts: w.DockerHostIDs, Checks: w.JobIDs})
+	}
+	return out
+}
+
+// fit says whether the check covers an app. One full name and nothing else makes it
+// that app's own check.
+func (c Check) fit(a rules.App, f rules.Facts) rules.Fit {
+	m := c.Match
+	if m.empty() || len(c.Hosts) > 0 && !slices.Contains(c.Hosts, a.Host) {
+		return rules.No
+	}
+	if len(m.Names) > 0 && !slices.ContainsFunc(m.Names, func(n string) bool { return strings.Contains(a.Name, n) }) {
+		return rules.No
+	}
+	if m.Label != "" && !hasLabel(f.Labels, m.Label) || m.Env != "" && !hasEnv(f.Env, m.Env) {
+		return rules.No
+	}
+	if len(m.Names) == 1 && m.Names[0] == a.Name && m.Label == "" && m.Env == "" {
+		return rules.Own
+	}
+	return rules.Covers
+}
+
+func hasLabel(labels map[string]string, want string) bool {
+	for k, v := range labels {
+		if strings.Contains(k+"="+v, want) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasEnv(env []string, want string) bool {
+	return slices.ContainsFunc(env, func(e string) bool { return strings.Contains(e, want) })
+}
+
+// GroupOf names the group an app shows under: where it was placed, or else its
+// check's group, its labels, and last the first word of its name.
+func (s Settings) GroupOf(a rules.App, f rules.Facts, checkID string) string {
+	if g := s.Groups.Placed[a.Host+"/"+a.Name]; g != "" {
+		return g
+	}
+	for _, c := range s.Checks {
+		if c.ID == checkID && c.Group != "" {
+			return c.Group
+		}
+	}
+	for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace"} {
+		if g := f.Labels[l]; g != "" {
+			return g
+		}
+	}
+	word, _, _ := strings.Cut(strings.ReplaceAll(a.Name, "_", "-"), "-")
+	return word
+}

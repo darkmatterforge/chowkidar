@@ -1,0 +1,10 @@
+{"timestamp":"2026-06-01T00:00:00Z","containerId":"a","containerName":"plex","reason":"health check","action":"healthy","attempt":0,"status":"healthy","durationMs":0}
+{"timestamp":"2026-06-01T00:01:00Z","containerId":"a","containerName":"plex","reason":"health check","action":"healthy","attempt":0,"status":"healthy","durationMs":0}
+{"timestamp":"2026-06-01T00:02:00Z","containerId":"a","containerName":"plex","reason":"unhealthy","action":"restart","attempt":1,"status":"success","durationMs":900}
+{"timestamp":"2026-06-01T00:03:00Z","containerId":"a","containerName":"plex","reason":"unhealthy","action":"restart","attempt":0,"status":"skipped","error":"cooldown active","durationMs":0}
+this line was cut short by a crash
+{"timestamp":"2026-06-01T00:04:00Z","containerId":"a","containerName":"plex","reason":"unhealthy","action":"restart","attempt":2,"status":"failed","error":"timeout","durationMs":900}
+{"timestamp":"2026-06-01T00:05:00Z","containerId":"a","containerName":"/plex","reason":"container recovered","action":"recovered","attempt":0,"status":"recovered","durationMs":0}
+{"timestamp":"2026-06-01T00:06:00Z","containerId":"a","containerName":"plex","reason":"health check","action":"healthy","attempt":0,"status":"healthy","durationMs":0}
+{"timestamp":"2026-06-01T09:00:00Z","containerId":"a","containerName":"plex","reason":"health check","action":"healthy","attempt":0,"status":"healthy","durationMs":0}
+{"timestamp":"2026-06-01T09:01:00Z","containerId":"b","containerName":"sonarr","reason":"unhealthy","action":"restart","attempt":3,"status":"exhausted","error":"monitoring paused","durationMs":0}

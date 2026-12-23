@@ -1,0 +1,31 @@
+port: "8080"
+action: restart
+workerCount: 4
+queueSize: 64
+httpClientTimeoutSeconds: 15
+httpMaxIdleConns: 20
+httpMaxIdleConnsPerHost: 10
+httpIdleConnTimeoutSeconds: 90
+dockerPingTimeoutSeconds: 5
+dockerClientRetryCount: 1
+dockerClientRetryDelaySeconds: 2
+dockerSocketPath: /var/run/docker.sock
+externalHostname: tower
+notificationCooldownSeconds: 3600
+startupDelaySeconds: 20
+startExited: false
+runScriptPath: ""
+bootNotification: true
+bootNotificationProfiles:
+    - tg
+actionTimeoutSeconds: 20
+requireFilterForExited: true
+displayTimezone: Pacific/Auckland
+serverTimezone: Pacific/Auckland
+primaryBaseURL: https://chowkidar.example.com
+logLevel: info
+logToFile: true
+logRetentionDays: 14
+dashboardLayout: grid
+dashboardRefreshSeconds: 30
+theme: dark

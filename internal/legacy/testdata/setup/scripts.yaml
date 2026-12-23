@@ -1,0 +1,5 @@
+scripts:
+    - id: s1
+      name: heal
+      path: /config/scripts/heal.sh
+      enabled: true

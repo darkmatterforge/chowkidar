@@ -44,7 +44,7 @@ func TestAgainstRealDocker(t *testing.T) {
 	}
 	run("stop", "ck-stopped")
 
-	h, err := New(Config{Name: "here", Address: "/var/run/docker.sock"})
+	h, err := New(Config{ID: "here", Name: "here", Address: "/var/run/docker.sock", Every: time.Second, Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,12 @@ func TestAgainstRealDocker(t *testing.T) {
 	p.BadChecks, p.GoodChecks, p.Wait, p.StuckAfter = 2, 2, 4*time.Second, 6*time.Second
 	setup := watch.Setup{
 		Checks: []watch.Check{{
-			Check:  rules.Check{ID: "t", Name: "Test", Match: func(a rules.App) bool { return strings.HasPrefix(a.Name, "ck-") }},
+			Check: rules.Check{ID: "t", Name: "Test", Match: func(a rules.App, _ rules.Facts) rules.Fit {
+				if strings.HasPrefix(a.Name, "ck-") {
+					return rules.Covers
+				}
+				return rules.No
+			}},
 			Policy: p, Every: time.Second, Timeout: 20 * time.Second,
 		}},
 		PausedApps: []rules.App{{Host: "here", Name: "ck-held"}},
@@ -66,7 +71,7 @@ func TestAgainstRealDocker(t *testing.T) {
 	w := watch.New(file, func() watch.Setup { return setup }, slog.New(slog.NewTextHandler(&log, nil)), func(store.Entry) {}, 2, h)
 	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
 	defer cancel()
-	w.Run(ctx, time.Second, 5*time.Second)
+	w.Run(ctx)
 	t.Log("\n" + log.String())
 
 	got, err := file.Records(t.Context())

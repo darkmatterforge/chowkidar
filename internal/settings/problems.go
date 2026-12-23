@@ -1,0 +1,102 @@
+package settings
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/adhocore/gronx"
+
+	"chowkidar/internal/maintenance"
+)
+
+// Problems lists everything that is wrong, each as a sentence saying what to change.
+func (s Settings) Problems() []string {
+	var out []string
+	say := func(wrong bool, format string, args ...any) {
+		if wrong {
+			out = append(out, fmt.Sprintf(format, args...))
+		}
+	}
+	oneOf := func(what, v string, of ...string) {
+		say(!slices.Contains(of, v), "%s can be %s, not %q.", what, strings.Join(of, ", "), v)
+	}
+	clock := func(what, v string) {
+		_, err := time.Parse("15:04", v)
+		say(err != nil, "%s needs a time like 03:00, not %q.", what, v)
+	}
+
+	_, err := time.LoadLocation(s.Server.ScheduleZone)
+	say(err != nil, "The time zone for schedules, %q, isn't one I know.", s.Server.ScheduleZone)
+	say(s.Server.SideBySide < 1, "At least one fix must be able to run at a time.")
+	oneOf("The graph type", s.Look.Graph, "cards", "table", "grid")
+	oneOf("The theme", s.Look.Theme, "auto", "light", "dark")
+	say(s.Look.RefreshEvery < Span(5*time.Second), "The dashboard can refresh every 5 seconds at most.")
+	say(!s.SignIn.Off && s.SignIn.User != "" && s.SignIn.Hash == "", "The sign-in needs a password.")
+
+	hosts, agents := map[string]bool{}, map[string]bool{}
+	for _, h := range s.Hosts {
+		say(h.Name == "", "Give every Docker host a name.")
+		say(h.Address == "", "%s needs an address.", h.Name)
+		say(hosts[h.ID] || h.ID == "", "Two Docker hosts share the ID %q.", h.ID)
+		say((h.Cert == "") != (h.Key == ""), "%s needs both its client certificate and its key, or neither.", h.Name)
+		say(h.LookEvery < Span(time.Second) || h.LookTimeout < Span(time.Second), "%s needs times of at least a second.", h.Name)
+		hosts[h.ID] = true
+	}
+	for _, a := range s.Agents {
+		say(a.Name == "", "Give every agent a name.")
+		say(agents[a.ID] || a.ID == "", "Two agents share the ID %q.", a.ID)
+		if a.Level != "" {
+			oneOf("What "+a.Name+" gets", string(a.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything))
+		}
+		agents[a.ID] = true
+	}
+	checks := map[string]bool{}
+	for _, c := range s.Checks {
+		say(c.Name == "", "Give every check a name.")
+		say(checks[c.ID] || c.ID == "", "Two checks share the ID %q.", c.ID)
+		say(!c.Off && c.Match.empty(), "%s must say which containers it covers.", c.Name)
+		oneOf("The fix of "+c.Name, c.Action, "", "restart", "start", "stop", "script")
+		say(!c.Off && c.Action == "script" && strings.TrimSpace(c.Script) == "", "%s runs a script, but there is none.", c.Name)
+		say(c.Every < Span(5*time.Second), "%s can check every 5 seconds at most.", c.Name)
+		say(c.BadChecks < 1 || c.GoodChecks < 1, "%s needs at least one bad and one good check to decide.", c.Name)
+		say(c.MaxTries < 0 || c.GiveUpAfter < 0 || c.Wait < 0 || c.ForgetAfter < 0, "%s has a negative number.", c.Name)
+		say(c.Timeout < Span(time.Second), "%s needs a time limit of at least a second.", c.Name)
+		for _, id := range c.Hosts {
+			say(!hosts[id], "%s is for a Docker host that isn't there any more.", c.Name)
+		}
+		for _, id := range c.Tell {
+			say(!agents[id], "%s tells an agent that isn't there any more.", c.Name)
+		}
+		checks[c.ID] = true
+	}
+	for _, w := range s.Windows {
+		_, err := maintenance.Normalize(w)
+		say(err != nil, "The maintenance window %s isn't right: %v.", w.Title, err)
+	}
+	for _, r := range s.Registries {
+		say(r.Address == "", "The registry %s needs an address.", r.Name)
+	}
+
+	oneOf("When to message you", string(s.Messages.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything))
+	if s.Messages.Quiet {
+		clock("The start of the quiet time", s.Messages.QuietFrom)
+		clock("The end of the quiet time", s.Messages.QuietTo)
+	}
+	if s.Messages.Summary {
+		clock("The daily summary", s.Messages.SummaryAt)
+	}
+	oneOf("What to do with a new version", s.Updates.Do, "install", "ask", "tell")
+	oneOf("How often to install updates", s.Updates.Install, "day", "week", "month", "cron")
+	if s.Updates.Install == "cron" {
+		say(!gronx.IsValid(s.Updates.Cron), "The cron schedule for updates, %q, can't be read.", s.Updates.Cron)
+	} else {
+		clock("Installing updates", s.Updates.At)
+	}
+	say(s.Data.KeepHistory < day, "History is kept for at least a day.")
+	oneOf("The log detail", s.Data.LogLevel, "debug", "info", "warn", "error")
+	return out
+}
+
+func (m Match) empty() bool { return len(m.Names) == 0 && m.Label == "" && m.Env == "" }

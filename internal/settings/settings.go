@@ -1,0 +1,254 @@
+// Package settings holds everything a person can set, its defaults, and what is
+// wrong with it in plain words.
+package settings
+
+import (
+	"time"
+
+	"chowkidar/internal/maintenance"
+	"chowkidar/internal/secret"
+)
+
+// Span is a length of time, written like 30s or 5m.
+type Span time.Duration
+
+// MarshalText writes 5m0s style text.
+func (s Span) MarshalText() ([]byte, error) { return []byte(time.Duration(s).String()), nil }
+
+// UnmarshalText reads it back.
+func (s *Span) UnmarshalText(b []byte) error {
+	d, err := time.ParseDuration(string(b))
+	*s = Span(d)
+	return err
+}
+
+// Settings is the whole of it, saved sealed as one document.
+type Settings struct {
+	Server     Server               `json:"server"`
+	Look       Look                 `json:"look"`
+	SignIn     SignIn               `json:"signIn"`
+	Hosts      []Host               `json:"hosts"`
+	Checks     []Check              `json:"checks"`
+	Groups     Groups               `json:"groups"`
+	PausedApps []App                `json:"pausedApps"`
+	Scripts    []Script             `json:"scripts"`
+	Agents     []Agent              `json:"agents"`
+	Messages   Messages             `json:"messages"`
+	Windows    []maintenance.Window `json:"windows"`
+	Registries []Registry           `json:"registries"`
+	Updates    Updates              `json:"updates"`
+	Data       Data                 `json:"data"`
+}
+
+// App names a container on a host, by host ID.
+type App struct {
+	Host string `json:"host"`
+	Name string `json:"name"`
+}
+
+// Server is about this Chowkidar itself.
+type Server struct {
+	WebAddress   string `json:"webAddress"`
+	Name         string `json:"name"` // used in messages
+	ScheduleZone string `json:"scheduleZone"`
+	StartDelay   Span   `json:"startDelay"`
+	SideBySide   int    `json:"sideBySide"` // fixes at once
+	WebTimeout   Span   `json:"webTimeout"`
+	IdleConns    int    `json:"idleConns"`
+	IdlePerHost  int    `json:"idlePerHost"`
+	IdleFor      Span   `json:"idleFor"`
+}
+
+// Look is what the dashboard looks like when it opens.
+type Look struct {
+	Graph        string `json:"graph"` // cards, table, grid
+	Theme        string `json:"theme"` // auto, light, dark
+	Period       string `json:"period"`
+	GroupBy      string `json:"groupBy"`
+	OpenHealthy  bool   `json:"openHealthy"`
+	RefreshEvery Span   `json:"refreshEvery"`
+	Zone         string `json:"zone"` // empty: the viewer's own
+}
+
+// SignIn guards the web page.
+type SignIn struct {
+	Off  bool        `json:"off"`
+	User string      `json:"user"`
+	Hash secret.Text `json:"-"` // bcrypt
+}
+
+// Host is a Docker host.
+type Host struct {
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	Off          bool        `json:"off"`
+	Address      string      `json:"address"`
+	CA           secret.Text `json:"ca"`
+	Cert         secret.Text `json:"cert"`
+	Key          secret.Text `json:"key"`
+	SkipVerify   bool        `json:"skipVerify"`
+	LookEvery    Span        `json:"lookEvery"`
+	LookTimeout  Span        `json:"lookTimeout"`
+	OfflineAfter Span        `json:"offlineAfter"`
+	Tell         []string    `json:"tell"` // agent IDs; empty: whoever its checks tell
+	DownText     string      `json:"downText"`
+	BackText     string      `json:"backText"`
+}
+
+// Check says what to watch and what to do about it.
+type Check struct {
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Off          bool     `json:"off"`
+	Paused       bool     `json:"paused"`
+	Group        string   `json:"group"`
+	Hosts        []string `json:"hosts"` // empty: every host
+	Match        Match    `json:"match"`
+	HealthScript string   `json:"healthScript"` // empty: Docker's own health
+	Action       string   `json:"action"`       // restart, start, stop, script, or empty to only tell
+	Script       string   `json:"script"`
+	Tell         []string `json:"tell"`
+	Every        Span     `json:"every"`
+	BadChecks    int      `json:"badChecks"`
+	GoodChecks   int      `json:"goodChecks"`
+	MaxTries     int      `json:"maxTries"`
+	GiveUpAfter  Span     `json:"giveUpAfter"`
+	Wait         Span     `json:"wait"`
+	Timeout      Span     `json:"timeout"`
+	ForgetAfter  Span     `json:"forgetAfter"`
+	StuckAfter   Span     `json:"stuckAfter"`
+	StartStopped bool     `json:"startStopped"`
+}
+
+// Match picks containers. Every part that is filled in must fit.
+type Match struct {
+	Names []string `json:"names"` // part of the name; any of them
+	Label string   `json:"label"` // part of key=value
+	Env   string   `json:"env"`   // part of NAME=value
+}
+
+// Groups gathers apps on the dashboard. What is placed here wins over any label.
+type Groups struct {
+	Order  []string          `json:"order"`
+	Placed map[string]string `json:"placed"` // host/app to group
+}
+
+// Script is a file that checks and fixes may run.
+type Script struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Path string `json:"path"`
+	Off  bool   `json:"off"`
+}
+
+// Agent is somewhere messages go.
+type Agent struct {
+	ID          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	Service     string                 `json:"service"`
+	Details     map[string]secret.Text `json:"details"`
+	Off         bool                   `json:"off"`
+	EveryCheck  bool                   `json:"everyCheck"`
+	Level       Level                  `json:"level"` // empty: as in Messages
+	BurstLimit  int                    `json:"burstLimit"`
+	BurstWindow Span                   `json:"burstWindow"`
+	DailyLimit  int                    `json:"dailyLimit"`
+	DropQuietly bool                   `json:"dropQuietly"` // at a limit, instead of pausing
+	PauseOnFull bool                   `json:"pauseOnFull"` // when the service says it had too many
+	PausedUntil *time.Time             `json:"pausedUntil"`
+	Wording     map[string]Words       `json:"wording"`
+}
+
+// Words are a person's own title and text for one kind of message.
+type Words struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// Level is how much someone wants to hear.
+type Level string
+
+const (
+	OnlyWhenNeeded Level = "needed"
+	EveryProblem   Level = "problems"
+	Everything     Level = "everything"
+)
+
+// Messages are the rules shared by all agents.
+type Messages struct {
+	Level       Level    `json:"level"`
+	Quiet       bool     `json:"quiet"`
+	QuietFrom   string   `json:"quietFrom"`
+	QuietTo     string   `json:"quietTo"`
+	Summary     bool     `json:"summary"`
+	SummaryAt   string   `json:"summaryAt"`
+	Separate    bool     `json:"separate"` // one message per app even when a host goes down
+	WaitFirst   Span     `json:"waitFirst"`
+	RemindEvery Span     `json:"remindEvery"`
+	SayStart    bool     `json:"sayStart"`
+	StartTell   []string `json:"startTell"` // empty: every agent
+}
+
+// Registry is a place images come from that needs a login.
+type Registry struct {
+	ID         string      `json:"id"`
+	Name       string      `json:"name"`
+	Address    string      `json:"address"`
+	User       string      `json:"user"`
+	Password   secret.Text `json:"password"`
+	SkipVerify bool        `json:"skipVerify"`
+}
+
+// Updates is how newer images are found and installed.
+type Updates struct {
+	LookEvery  Span   `json:"lookEvery"` // 0: only when asked
+	Do         string `json:"do"`        // install, ask, tell
+	Install    string `json:"install"`   // day, week, month, cron
+	At         string `json:"at"`
+	Day        int    `json:"day"` // of the week from Sunday 0, or of the month
+	Cron       string `json:"cron"`
+	Databases  bool   `json:"databases"`
+	Major      bool   `json:"major"`
+	SameTag    bool   `json:"sameTag"`
+	MinAge     Span   `json:"minAge"`
+	KeepBroken bool   `json:"keepBroken"` // don't go back from an unhealthy one
+	KeepOld    Span   `json:"keepOld"`
+}
+
+// Data is how long things are kept.
+type Data struct {
+	KeepHistory Span   `json:"keepHistory"`
+	LogLevel    string `json:"logLevel"`
+	LogToFile   bool   `json:"logToFile"`
+	KeepLogs    Span   `json:"keepLogs"`
+}
+
+const day = Span(24 * time.Hour)
+
+// Local is the ID of the machine Chowkidar runs on.
+const Local = "local"
+
+// Defaults are the settings of a new install.
+func Defaults() Settings {
+	return Settings{
+		Server:   Server{ScheduleZone: "UTC", SideBySide: 2, WebTimeout: Span(15 * time.Second), IdleConns: 20, IdlePerHost: 10, IdleFor: Span(90 * time.Second)},
+		Look:     Look{Graph: "cards", Theme: "auto", Period: "7d", GroupBy: "app", RefreshEvery: Span(30 * time.Second)},
+		Hosts:    []Host{NewHost(Local, "This machine", "/var/run/docker.sock")},
+		Messages: Messages{Level: OnlyWhenNeeded, Quiet: true, QuietFrom: "22:00", QuietTo: "07:00", Summary: true, SummaryAt: "08:00", WaitFirst: Span(30 * time.Second), RemindEvery: Span(4 * time.Hour)},
+		Updates:  Updates{LookEvery: Span(4 * time.Hour), Do: "install", Install: "day", At: "03:00", MinAge: 3 * day, KeepOld: 7 * day},
+		Data:     Data{KeepHistory: 90 * day, LogLevel: "info", LogToFile: true, KeepLogs: 7 * day},
+	}
+}
+
+// NewHost returns a host with the default timings.
+func NewHost(id, name, address string) Host {
+	return Host{ID: id, Name: name, Address: address, LookEvery: Span(10 * time.Second), LookTimeout: Span(5 * time.Second), OfflineAfter: Span(30 * time.Second)}
+}
+
+// NewCheck returns a check with the default timings.
+func NewCheck(id, name string) Check {
+	return Check{
+		ID: id, Name: name, Action: "restart", Every: Span(time.Minute), BadChecks: 3, GoodChecks: 3, MaxTries: 3,
+		Wait: Span(time.Minute), Timeout: Span(20 * time.Second), ForgetAfter: Span(30 * time.Minute), StuckAfter: Span(5 * time.Minute),
+	}
+}

@@ -23,7 +23,10 @@ var steps = []string{
 	 CREATE TABLE decision (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, host TEXT NOT NULL, app TEXT NOT NULL,
 	   chk TEXT NOT NULL, kind TEXT NOT NULL, action TEXT NOT NULL, try INTEGER NOT NULL, why TEXT NOT NULL);
 	 CREATE INDEX decision_app ON decision (host, app, id);
-	 CREATE INDEX decision_at ON decision (at);`,
+	 CREATE INDEX decision_at ON decision (at);
+	 CREATE TABLE span (host TEXT NOT NULL, app TEXT NOT NULL, since INTEGER NOT NULL, until INTEGER NOT NULL, mood INTEGER NOT NULL,
+	   PRIMARY KEY (host, app, since)) WITHOUT ROWID;
+	 CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, doc TEXT NOT NULL);`,
 }
 
 // Entry is one decision, as history and logs show it.
@@ -119,13 +122,19 @@ func (s *Store) Save(ctx context.Context, a rules.App, r rules.Record, made []En
 			return err
 		}
 		for _, e := range made {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO decision (at, host, app, chk, kind, action, try, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				e.At.UnixMilli(), a.Host, a.Name, e.Check, string(e.Kind), e.Action, e.Try, e.Why); err != nil {
+			e.App = a
+			if err := addDecision(ctx, tx, e); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+func addDecision(ctx context.Context, tx *sql.Tx, e Entry) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO decision (at, host, app, chk, kind, action, try, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.At.UnixMilli(), e.App.Host, e.App.Name, e.Check, string(e.Kind), e.Action, e.Try, e.Why)
+	return err
 }
 
 // Forget drops the record of an app that no longer exists. Its history stays.
@@ -173,11 +182,19 @@ func (s *Store) History(ctx context.Context, p Page) ([]Entry, error) {
 	return out, rows.Err()
 }
 
-// Prune removes decisions older than the given time and says how many went.
+// Prune removes decisions and uptime older than the given time, and says how many decisions went.
 func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM decision WHERE at < ?`, before.UnixMilli())
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	var gone int64
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM span WHERE until < ?`, before.UnixMilli()); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM decision WHERE at < ?`, before.UnixMilli())
+		if err != nil {
+			return err
+		}
+		gone, err = res.RowsAffected()
+		return err
+	})
+	return gone, err
 }

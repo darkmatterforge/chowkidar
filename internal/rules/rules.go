@@ -77,6 +77,27 @@ type Record struct {
 	StuckSince   time.Time `json:"stuckSince,omitzero"`
 }
 
+// Mood is what the uptime bars show: up, down, or not measured.
+type Mood int
+
+const (
+	Unmeasured Mood = iota
+	Up
+	Down
+)
+
+// Mood returns the mood of the app. Bad checks that are still being counted
+// don't make it down yet.
+func (r Record) Mood() Mood {
+	switch {
+	case r.State == Paused || r.State == Unknown || r.State == Stopped:
+		return Unmeasured
+	case r.FailingSince.IsZero():
+		return Up
+	}
+	return Down
+}
+
 // Kind names a decision. Each one becomes a log line and a history entry.
 type Kind string
 

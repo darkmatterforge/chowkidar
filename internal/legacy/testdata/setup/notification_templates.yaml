@@ -1,0 +1,6 @@
+version: 1
+templates:
+    tg:
+        titles:
+            unhealthyDetected: Ill
+        unhealthyDetected: '{{NAME}} is ill'

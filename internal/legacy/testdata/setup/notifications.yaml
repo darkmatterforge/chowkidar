@@ -1,0 +1,25 @@
+version: 1
+profiles:
+    - id: tg
+      name: Telegram ops
+      provider: telegram
+      details:
+        bottoken: enc:v1:iaXME0ozELIbMQ6aQvTgIqwClSXLZ1lQZqAILwoOiMXRauhDYcvL
+        chatid: "-1001"
+      service: enc:v1:xRi+zRRQsIITy9uvXeIAmmTJWNcAgWGA1PzoIenx0MXi/nmckBBUA4uP0yOaXw6vCrHvcwM=
+      enabled: true
+      is_default: true
+      burstLimit: 5
+      burstWindowMinutes: 10
+      dailyLimit: 50
+      onLimitAction: drop
+      autoSuspendOnError: true
+    - id: mail
+      name: Email
+      provider: mailto
+      details:
+        host: smtp.example.com
+        password: enc:v1:03F58s6aNJDrq1Ez94hA3MCce5OyRbh3hBnSmjNTYagBAKg=
+        to: me@example.com
+      service: enc:v1:b1/pa9nb87B1xiKK49GBi07MT3W9RshOyqIdX0/g3Dzl34XbHv7IRJYrygLvDkkNueGPs8+w5cbCfi0n1g9sRkxbZfs=
+      enabled: false

@@ -24,17 +24,19 @@ type host struct {
 	hold chan struct{} // when set, actions wait for it
 }
 
-func (h *host) Name() string { return h.name }
+func (h *host) ID() string { return h.name }
 
-func (h *host) Look(context.Context) (map[string]rules.Reading, error) {
+func (h *host) Look(context.Context) (map[string]Seen, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := map[string]rules.Reading{}
+	out := map[string]Seen{}
 	for n, r := range h.apps {
-		out[n] = rules.Reading{Result: r, Why: string(r)}
+		out[n] = Seen{Reading: rules.Reading{Result: r, Why: string(r)}}
 	}
 	return out, h.down
 }
+
+func (h *host) Pace() (time.Duration, time.Duration) { return time.Second, time.Second }
 
 func (h *host) Act(_ context.Context, app, action string) error {
 	if h.hold != nil {
@@ -64,7 +66,8 @@ func newRig(t *testing.T, path string, hosts ...*host) *rig {
 	}
 	t.Cleanup(func() { _ = file.Close() })
 	r := &rig{t: t, now: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), file: file, hosts: hosts}
-	r.setup.Checks = []Check{{Check: rules.Check{ID: "all", Name: "Everything", Match: func(rules.App) bool { return true }}, Policy: rules.Defaults(), Every: time.Minute, Timeout: time.Second}}
+	r.setup.Checks = []Check{{Check: rules.Check{ID: "all", Name: "Everything", Match: func(rules.App, rules.Facts) rules.Fit { return rules.Covers }}, Policy: rules.Defaults(), Every: time.Minute, Timeout: time.Second}}
+	r.setup.HostNames = map[string]string{"edge": "Edge box"}
 	list := make([]Host, len(hosts))
 	for i, h := range hosts {
 		list[i] = h
@@ -95,7 +98,7 @@ func TestFixesGoToTheRightHost(t *testing.T) {
 	if len(tower.did) != 0 || len(edge.did) != 3 {
 		t.Errorf("tower did %v, edge did %v", tower.did, edge.did)
 	}
-	for _, want := range []string{`msg=FAILING`, `msg=FIX app=web host=edge check=Everything why=bad action=restart try=1 of=3`, `msg=WAITING`, `next=00:03:00`, `msg=GAVE-UP`} {
+	for _, want := range []string{`msg=FAILING`, `msg=FIX app=web host="Edge box" check=Everything why=bad action=restart try=1 of=3`, `msg=WAITING`, `next=00:03:00`, `msg=GAVE-UP`} {
 		if !strings.Contains(r.log.String(), want) {
 			t.Errorf("log has no %q:\n%s", want, r.log.String())
 		}
@@ -108,6 +111,9 @@ func TestAnOfflineHostIsNotJudged(t *testing.T) {
 	r.minutes(3)
 	h.down = errors.New("no route")
 	r.minutes(60)
+	if spans, _ := r.file.Spans(t.Context(), time.Time{}); len(spans) != 3 || spans[1].Mood != rules.Down || spans[2].Mood != rules.Unmeasured {
+		t.Errorf("time out of sight must not be measured: %+v", spans)
+	}
 	got, _ := r.file.Records(t.Context())
 	if a := (rules.App{Host: "edge", Name: "web"}); got[a].State != rules.Unknown || got[a].Tries != 1 || len(h.did) != 1 {
 		t.Errorf("%+v did=%v", got[a], h.did)

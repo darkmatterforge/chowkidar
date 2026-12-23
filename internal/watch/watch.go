@@ -6,6 +6,7 @@ package watch
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -14,11 +15,18 @@ import (
 	"chowkidar/internal/store"
 )
 
+// Seen is one app as a host shows it.
+type Seen struct {
+	rules.Reading
+	rules.Facts
+}
+
 // Host is one machine with apps on it.
 type Host interface {
-	Name() string
-	Look(ctx context.Context) (map[string]rules.Reading, error) // by app name
+	ID() string
+	Look(ctx context.Context) (map[string]Seen, error) // by app name
 	Act(ctx context.Context, app, action string) error
+	Pace() (every, timeout time.Duration) // how often to look, and how long to wait
 }
 
 // Check is a check with everything the watcher needs to follow it.
@@ -34,6 +42,7 @@ type Setup struct {
 	Checks     []Check
 	PausedApps []rules.App
 	Windows    []rules.Window
+	HostNames  map[string]string // by host ID, for the logs
 }
 
 // Memory is where records and decisions are kept.
@@ -41,7 +50,15 @@ type Memory interface {
 	Records(ctx context.Context) (map[rules.App]rules.Record, error)
 	Save(ctx context.Context, a rules.App, r rules.Record, made []store.Entry) error
 	Forget(ctx context.Context, a rules.App) error
+	Mark(ctx context.Context, host string, now time.Time, moods map[string]rules.Mood, gap time.Duration) error
 }
+
+// How often uptime is written when nothing changes, and the longest silence that
+// still counts as measured.
+const (
+	markEvery = 30 * time.Second
+	markGap   = 3 * time.Minute
+)
 
 // Watcher follows the apps of all its hosts.
 type Watcher struct {
@@ -55,21 +72,30 @@ type Watcher struct {
 	slots   chan struct{} // how many fixes may run side by side
 	running sync.WaitGroup
 
-	mu   sync.Mutex
-	apps map[rules.App]*app
+	mu     sync.Mutex
+	apps   map[rules.App]*app
+	marked map[string]marks // by host
+	lost   map[string]bool  // hosts that did not answer last time
+}
+
+type marks struct {
+	at    time.Time
+	moods map[string]rules.Mood
 }
 
 type app struct {
 	record rules.Record
+	facts  rules.Facts
 	next   time.Time // when its check is due
 	seen   time.Time
+	forget time.Duration // how long to remember it once it is gone
 }
 
 // New returns a watcher that runs at most `fixes` actions at a time.
 func New(m Memory, setup func() Setup, log *slog.Logger, tell func(store.Entry), fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}}
+	w := &Watcher{Memory: m, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}}
 	for _, h := range hosts {
-		w.hosts[h.Name()] = h
+		w.hosts[h.ID()] = h
 	}
 	return w
 }
@@ -82,21 +108,22 @@ func (w *Watcher) Load(ctx context.Context) error {
 	}
 	setup, now := w.Setup(), w.Now()
 	for a, r := range records {
-		c, _ := setup.owner(a)
+		c, _ := setup.owner(a, rules.Facts{})
 		w.apps[a] = &app{record: rules.Wake(r, c.Policy, now), seen: now}
 	}
 	return nil
 }
 
 // Run watches until ctx ends, then waits for running actions to finish.
-func (w *Watcher) Run(ctx context.Context, tick, lookTimeout time.Duration) {
+func (w *Watcher) Run(ctx context.Context) {
 	var hosts sync.WaitGroup
 	for _, h := range w.hosts {
 		hosts.Go(func() {
-			t := time.NewTicker(tick)
+			every, timeout := h.Pace()
+			t := time.NewTicker(every)
 			defer t.Stop()
 			for {
-				w.Pass(ctx, h, lookTimeout)
+				w.Pass(ctx, h, timeout)
 				select {
 				case <-ctx.Done():
 					return
@@ -121,37 +148,47 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.Now()
+	if lost := err != nil; lost != w.lost[h.ID()] {
+		w.lost[h.ID()] = lost
+		if lost {
+			w.Log.Warn("HOST LOST", "host", setup.hostName(h.ID()), "why", err)
+		} else {
+			w.Log.Info("HOST BACK", "host", setup.hostName(h.ID()))
+		}
+	}
 	if err != nil {
-		seen = map[string]rules.Reading{}
-		for a := range w.apps {
-			if a.Host == h.Name() {
-				seen[a.Name] = rules.Reading{Result: rules.CantTell, Why: h.Name() + " can't be reached: " + err.Error()}
+		seen = map[string]Seen{}
+		for a, st := range w.apps {
+			if a.Host == h.ID() {
+				seen[a.Name] = Seen{rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " can't be reached: " + err.Error()}, st.facts}
 			}
 		}
 	}
 	for name, in := range seen {
-		a := rules.App{Host: h.Name(), Name: name}
-		if c, ok := setup.owner(a); ok {
-			w.step(ctx, a, c, in, setup.held(a, c), now)
+		a := rules.App{Host: h.ID(), Name: name}
+		if c, ok := setup.owner(a, in.Facts); ok {
+			w.step(ctx, a, c, in, setup, now)
 		}
 	}
-	w.forgetGone(ctx, h, setup, seen, now)
+	w.forgetGone(ctx, h, seen, now)
+	w.mark(ctx, h.ID(), now)
 }
 
-func (w *Watcher) step(ctx context.Context, a rules.App, c Check, in rules.Reading, held string, now time.Time) {
+func (w *Watcher) step(ctx context.Context, a rules.App, c Check, in Seen, setup Setup, now time.Time) {
+	held := setup.held(a, c)
 	st := w.apps[a]
 	if st == nil {
 		st = &app{record: rules.Record{State: rules.Healthy}}
 		w.apps[a] = st
 	}
-	st.seen = now
+	st.seen, st.facts, st.forget = now, in.Facts, c.ForgetAfter
 	pauseChanged := (held != "") != (st.record.State == rules.Paused)
 	if now.Before(st.next) && !pauseChanged && in.Result != rules.CantTell {
 		return
 	}
 	st.next = now.Add(c.Every)
 	was := st.record
-	next, made := rules.Step(was, in, held, c.Policy, now)
+	next, made := rules.Step(was, in.Reading, held, c.Policy, now)
 	if next != was || len(made) > 0 {
 		w.keep(ctx, a, c, st, next, made, now)
 	}
@@ -194,13 +231,13 @@ func (w *Watcher) act(ctx context.Context, a rules.App, c Check, action string) 
 // Press runs an action someone asked for, through the same path as the fixes.
 func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) error {
 	setup := w.Setup()
-	c, _ := setup.owner(a)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	st := w.apps[a]
 	if st == nil {
 		return ErrNoApp
 	}
+	c, _ := setup.owner(a, st.facts)
 	now := w.Now()
 	next, made, err := rules.Press(st.record, action, who, now)
 	if err != nil {
@@ -212,12 +249,12 @@ func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) er
 
 // forgetGone drops apps that were removed from a host that does answer. They get
 // the healthy time first, because an update removes and remakes a container.
-func (w *Watcher) forgetGone(ctx context.Context, h Host, setup Setup, seen map[string]rules.Reading, now time.Time) {
+func (w *Watcher) forgetGone(ctx context.Context, h Host, seen map[string]Seen, now time.Time) {
 	for a, st := range w.apps {
-		if _, here := seen[a.Name]; here || a.Host != h.Name() || st.record.State == rules.Fixing {
+		if _, here := seen[a.Name]; here || a.Host != h.ID() || st.record.State == rules.Fixing {
 			continue
 		}
-		if c, _ := setup.owner(a); now.Sub(st.seen) < c.ForgetAfter {
+		if now.Sub(st.seen) < st.forget {
 			continue
 		}
 		if err := w.Memory.Forget(ctx, a); err != nil {
@@ -228,9 +265,27 @@ func (w *Watcher) forgetGone(ctx context.Context, h Host, setup Setup, seen map[
 	}
 }
 
+// mark records uptime when a mood changed, or when the last mark is getting old.
+func (w *Watcher) mark(ctx context.Context, host string, now time.Time) {
+	moods := map[string]rules.Mood{}
+	for a, st := range w.apps {
+		if a.Host == host && st.seen.Equal(now) {
+			moods[a.Name] = st.record.Mood()
+		}
+	}
+	if last := w.marked[host]; now.Sub(last.at) < markEvery && maps.Equal(last.moods, moods) {
+		return
+	}
+	if err := w.Memory.Mark(ctx, host, now, moods, markGap); err != nil {
+		w.Log.Error("could not save uptime", "host", host, "err", err)
+		return
+	}
+	w.marked[host] = marks{now, moods}
+}
+
 // line writes one decision: which app, which host, which check, what, why, what next.
 func (w *Watcher) line(e store.Entry, c Check) {
-	args := []any{"app", e.App.Name, "host", e.App.Host, "check", e.Check, "why", e.Why}
+	args := []any{"app", e.App.Name, "host", w.Setup().hostName(e.App.Host), "check", e.Check, "why", e.Why}
 	if e.Action != "" {
 		args = append(args, "action", e.Action)
 	}
@@ -243,12 +298,19 @@ func (w *Watcher) line(e store.Entry, c Check) {
 	w.Log.Info(strings.ToUpper(string(e.Kind)), args...)
 }
 
-func (s Setup) owner(a rules.App) (Check, bool) {
+func (s Setup) hostName(id string) string {
+	if n := s.HostNames[id]; n != "" {
+		return n
+	}
+	return id
+}
+
+func (s Setup) owner(a rules.App, f rules.Facts) (Check, bool) {
 	checks := make([]rules.Check, len(s.Checks))
 	for i, c := range s.Checks {
 		checks[i] = c.Check
 	}
-	own, ok := rules.Owner(checks, a)
+	own, ok := rules.Owner(checks, a, f)
 	for _, c := range s.Checks {
 		if ok && c.ID == own.ID {
 			return c, true

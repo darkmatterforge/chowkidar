@@ -4,9 +4,14 @@ import "testing"
 
 func TestOwnerAndPause(t *testing.T) {
 	plex, sonarr := App{"tower", "plex"}, App{"tower", "sonarr"}
-	any := func(App) bool { return true }
+	any := func(App, Facts) Fit { return Covers }
 	media := Check{ID: "m", Name: "Media stack", Match: any}
-	own := Check{ID: "p", Name: "Plex", Only: true, Match: func(a App) bool { return a.Name == "plex" }}
+	own := Check{ID: "p", Name: "Plex", Match: func(a App, _ Facts) Fit {
+		if a.Name == "plex" {
+			return Own
+		}
+		return No
+	}}
 	paused := func(c Check) Check { c.Paused = true; return c }
 	off := func(c Check) Check { c.Off = true; return c }
 
@@ -30,7 +35,7 @@ func TestOwnerAndPause(t *testing.T) {
 		{"another host's window doesn't", []Check{own}, nil, []Window{{Name: "Backup", Hosts: []string{"edge"}}}, plex, "p", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c, ok := Owner(tc.checks, tc.app)
+			c, ok := Owner(tc.checks, tc.app, Facts{})
 			if !ok || c.ID != tc.owner {
 				t.Fatalf("owner=%q, want %q", c.ID, tc.owner)
 			}
@@ -39,7 +44,7 @@ func TestOwnerAndPause(t *testing.T) {
 			}
 		})
 	}
-	if _, ok := Owner([]Check{off(media)}, plex); ok {
+	if _, ok := Owner([]Check{off(media)}, plex, Facts{}); ok {
 		t.Error("an app no check covers has no owner")
 	}
 }
