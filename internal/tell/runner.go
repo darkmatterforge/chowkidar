@@ -85,6 +85,17 @@ func (r *Runner) Test(ctx context.Context, a settings.Agent) error {
 	return err
 }
 
+// Sent counts the messages each agent has sent in the last day.
+func (r *Runner) Sent() map[string]int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[string]int{}
+	for id, a := range r.desk.Agents {
+		out[id] = len(a.Sent)
+	}
+	return out
+}
+
 // Trouble says what is wrong with each agent, for the bell and the settings page.
 func (r *Runner) Trouble() map[string]string {
 	r.mu.Lock()

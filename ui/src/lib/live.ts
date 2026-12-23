@@ -15,6 +15,8 @@ export const apps = signal<App[]>([]);
 export const lost = signal<Record<string, boolean>>({});
 export const looked = signal<string | null>(null);
 export const trouble = signal<Record<string, string>>({});
+/** Messages in the last day, by agent. */
+export const sent = signal<Record<string, number>>({});
 export const uptime = signal<Uptime>(new Map());
 export const entries = signal<Entry[]>([]);
 export const alerts = signal<Alert[]>([]);
@@ -44,6 +46,7 @@ export async function refresh(): Promise<void> {
     lost.value = a.lost;
     looked.value = a.looked;
     trouble.value = a.trouble;
+    sent.value = a.sent;
     uptime.value = merge(uptime.value, spans);
     const known = new Set(made.map((e) => e.id));
     entries.value = [...made, ...entries.value.filter((e) => !known.has(e.id))];

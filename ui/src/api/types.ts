@@ -58,6 +58,7 @@ export interface Apps {
   now: string;
   looked: string | null;
   trouble: Record<string, string>;
+  sent: Record<string, number>;
 }
 
 /** host, app, since, until, mood: 0 not measured, 1 up, 2 down */
