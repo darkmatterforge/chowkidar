@@ -38,8 +38,8 @@ type Target struct {
 
 // Fact is one thing that was seen, for people to read.
 type Fact struct {
-	Name  string
-	Value string
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // Answer is what came back.

@@ -28,6 +28,7 @@ For a person, Claude or any other assistant.
 | `internal/watch` | Follows every Docker host on its own and applies the rules |
 | `internal/docker` | Reads and controls one Docker host |
 | `internal/probe` | Looks at things outside Docker: websites, databases, ports, names, scripts |
+| `internal/measure` | Notes what each app uses and how fast it answers, for the charts |
 | `internal/act` | Carries out a fix on the right host |
 | `internal/script` | Runs the scripts people write |
 | `internal/tell` | Decides who hears what, and when |

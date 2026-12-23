@@ -42,7 +42,7 @@ func TestFind(t *testing.T) {
 		open.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	host, login := strings.TrimPrefix(srv.URL, "http://"), Login{"robot", "pw"}
+	host, login := strings.TrimPrefix(srv.URL, "http://"), Login{User: "robot", Password: "pw"}
 	digests := map[string]string{}
 	for _, at := range []string{"/app:1.4.0", "/app:1.5.2", "/app:2.0.0", "/app:latest"} {
 		img, _ := random.Image(64, 1)
@@ -99,5 +99,28 @@ func TestNames(t *testing.T) {
 		if got, err := With(image, "2"); err != nil || got != want {
 			t.Errorf("%s: %s %v", image, got, err)
 		}
+	}
+}
+
+func TestTrySignsIn(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u, p, _ := r.BasicAuth(); u+p != "robotpw" {
+			w.Header().Set("WWW-Authenticate", `Basic realm="x"`)
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer srv.Close()
+	good := Login{User: "robot", Password: "pw", SkipVerify: true}
+	if err := Try(t.Context(), srv.URL, good, &http.Transport{}); err != nil {
+		t.Error(err)
+	}
+	bad := good
+	bad.Password = "no"
+	if err := Try(t.Context(), srv.URL, bad, &http.Transport{}); err == nil || !strings.Contains(err.Error(), "didn't accept") {
+		t.Error(err)
+	}
+	good.SkipVerify = false
+	if err := Try(t.Context(), srv.URL, good, &http.Transport{}); err == nil {
+		t.Error("an unknown certificate must stop it")
 	}
 }

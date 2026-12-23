@@ -254,7 +254,7 @@ func login(image string, s settings.Settings) registry.Login {
 	}
 	for _, r := range s.Registries {
 		if registry.Same(r.Address, host) {
-			return registry.Login{User: r.User, Password: r.Password.Reveal()}
+			return registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify}
 		}
 	}
 	return registry.Login{}

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"net/http"
 	"slices"
 	"strconv"
@@ -14,7 +13,10 @@ import (
 	"chowkidar/internal/update"
 )
 
-const tryLimit = 30 * time.Second
+const (
+	mostHours   = 24 * 366
+	chartPoints = 90
+)
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) error {
 	return answer(w, map[string]string{"status": "ok"})
@@ -96,7 +98,7 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 // uptime answers with [host, app, since, until, mood] rows, which stay small.
 func (s *Server) uptime(w http.ResponseWriter, r *http.Request) error {
 	hours, err := strconv.Atoi(or(r.URL.Query().Get("hours"), "168"))
-	if err != nil || hours < 1 || hours > 24*366 {
+	if err != nil || hours < 1 || hours > mostHours {
 		return refuse(http.StatusBadRequest, "Ask for between 1 hour and a year.")
 	}
 	spans, err := s.file.Spans(r.Context(), time.Now().Add(-time.Duration(hours)*time.Hour))
@@ -262,65 +264,22 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) error {
 	return answer(w, map[string]bool{"ok": true})
 }
 
-// trial is what trying something out gave.
-type trial struct {
-	OK    bool         `json:"ok"`
-	Why   string       `json:"why"`
-	Facts []probe.Fact `json:"facts"`
-}
-
-func (s *Server) tryCheck(w http.ResponseWriter, r *http.Request) error {
-	var c settings.Check
-	if err := read(r, &c); err != nil {
+// metrics answers with [time, first, second] rows for an app's charts.
+func (s *Server) metrics(w http.ResponseWriter, r *http.Request) error {
+	q, now := r.URL.Query(), time.Now()
+	hours, err := strconv.Atoi(or(q.Get("hours"), "168"))
+	if err != nil || hours < 1 || hours > mostHours {
+		return refuse(http.StatusBadRequest, "Ask for between 1 hour and a year.")
+	}
+	points, err := s.file.Points(r.Context(), rules.App{Host: q.Get("host"), Name: q.Get("app")}, now.Add(-time.Duration(hours)*time.Hour), now, chartPoints)
+	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), tryLimit)
-	defer cancel()
-	set := s.settings.Get()
-	c.Off = false
-	if c.Kind == "" {
-		list, _ := s.parts.Watcher.Snapshot()
-		found := c.Finds(list)
-		facts := []probe.Fact{{Name: "Containers found", Value: strconv.Itoa(len(found))}}
-		for _, a := range found[:min(len(found), 20)] {
-			facts = append(facts, probe.Fact{Name: a.App.Name, Value: a.Reading.Why})
-		}
-		return answer(w, trial{OK: len(found) > 0, Why: map[bool]string{true: "", false: "It finds no containers now."}[len(found) > 0], Facts: facts})
-	}
-	set.Checks = []settings.Check{c}
-	a := probe.Ask(ctx, set.Probes()[0].Target, s.parts.Web)
-	return answer(w, trial{a.Healthy, a.Why, a.Facts})
-}
-
-func (s *Server) tryAgent(w http.ResponseWriter, r *http.Request) error {
-	var a settings.Agent
-	if err := read(r, &a); err != nil {
-		return err
-	}
-	set := settings.Settings{Agents: []settings.Agent{a}}
-	set.KeepSecrets(s.settings.Get())
-	out := trial{OK: true}
-	if err := s.parts.Voice.Test(r.Context(), set.Agents[0]); err != nil {
-		out = trial{Why: err.Error()}
+	out := make([][3]float64, len(points))
+	for i, p := range points {
+		out[i] = [3]float64{float64(p.At.UnixMilli()), p.First, p.Second}
 	}
 	return answer(w, out)
-}
-
-func (s *Server) tryHost(w http.ResponseWriter, r *http.Request) error {
-	var h settings.Host
-	if err := read(r, &h); err != nil {
-		return err
-	}
-	set := settings.Settings{Hosts: []settings.Host{h}}
-	set.KeepSecrets(s.settings.Get())
-	ctx, cancel := context.WithTimeout(r.Context(), tryLimit)
-	defer cancel()
-	began := time.Now()
-	n, err := s.parts.TryHost(ctx, set.Hosts[0])
-	if err != nil {
-		return answer(w, trial{Why: err.Error()})
-	}
-	return answer(w, trial{OK: true, Facts: []probe.Fact{{Name: "Containers", Value: strconv.Itoa(n)}, {Name: "Answered in", Value: strconv.FormatInt(time.Since(began).Milliseconds(), 10) + " ms"}}})
 }
 
 // beat takes a job's signal. ?ok=0 says that it failed.

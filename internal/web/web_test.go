@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"chowkidar/internal/docker"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
+	"chowkidar/internal/script"
 	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
@@ -103,7 +105,11 @@ func newRig(t *testing.T) *rig {
 		TryHost: func(_ context.Context, h settings.Host) (int, error) {
 			_, err := docker.New(docker.Config{Address: h.Address})
 			return 3, err
-		}}
+		},
+		TryScript: func(ctx context.Context, a rules.App, text string) (script.Result, error) {
+			return script.Run(ctx, text, []string{"DRY_RUN=1"}, "id", a.Name)
+		},
+		TryRegistry: func(_ context.Context, r settings.Registry) error { return errors.New("no " + r.Password.Reveal()) }}
 	r.start()
 	return r
 }
@@ -263,4 +269,39 @@ func TestEveryAddressOpensThePage(t *testing.T) {
 	r.want(200, "js", "GET", "/app.js", "")
 	r.want(404, "", "GET", "/missing.js", "")
 	r.want(404, "", "GET", "/api/nothing", "")
+}
+
+func TestTryingThingsOut(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	r.want(200, `"value":"1"`, "POST", "/api/try/check", `{"match":{"names":["ple"]}}`)
+	r.want(200, "finds no containers", "POST", "/api/try/check", `{"match":{"names":["nobody"]}}`)
+	r.want(200, `"ok":false`, "POST", "/api/try/check", `{"kind":"tcp","timeout":"1s","target":{"address":"127.0.0.1:1"}}`)
+	r.want(200, "would fix plex", "POST", "/api/try/script", `{"host":"local","app":"plex","script":"[ $DRY_RUN = 1 ] && echo would fix $2"}`)
+	r.want(200, "code 3", "POST", "/api/try/script", `{"script":"exit 3"}`)
+	r.want(200, `"value":"3"`, "POST", "/api/try/host", `{"address":"/var/run/docker.sock"}`)
+	r.want(200, "no typed", "POST", "/api/try/registry", `{"password":"typed"}`)
+	r.want(200, "missing", "POST", "/api/try/agent", `{"service":"telegram"}`)
+}
+
+func TestTheBell(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	note := func(app string, k rules.Kind, ago time.Duration) {
+		e := store.Entry{At: time.Now().Add(-ago), App: rules.App{Host: "local", Name: app}, Event: rules.Event{Kind: k, Why: "it broke"}}
+		if err := r.file.Note(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	note("old", rules.GaveUp, 3*time.Hour)
+	note("old", rules.Recovered, 2*time.Hour)
+	note("sonarr", rules.GaveUp, time.Hour)
+	var list []alert
+	if err := json.Unmarshal([]byte(r.want(200, "sonarr needs you", "GET", "/api/alerts", "")), &list); err != nil || len(list) != 1 {
+		t.Fatalf("%v %v", list, err)
+	}
+	r.want(200, `"read":true`, "POST", "/api/alerts", `{"read":["`+list[0].ID+`"]}`)
+	r.want(200, "[]", "POST", "/api/alerts", `{"gone":["`+list[0].ID+`"]}`)
+	note("sonarr", rules.GaveUp, 0)
+	r.want(200, "sonarr needs you", "GET", "/api/alerts", "") // again is a new alert
 }

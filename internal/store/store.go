@@ -28,6 +28,8 @@ var steps = []string{
 	   PRIMARY KEY (host, app, since)) WITHOUT ROWID;
 	 CREATE TABLE state (key TEXT PRIMARY KEY, doc TEXT NOT NULL) WITHOUT ROWID;
 	 CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, doc TEXT NOT NULL);`,
+	`CREATE TABLE metric (host TEXT NOT NULL, app TEXT NOT NULL, at INTEGER NOT NULL, first REAL NOT NULL, second REAL NOT NULL,
+	   PRIMARY KEY (host, app, at)) WITHOUT ROWID;`,
 }
 
 // Entry is one decision, as history and logs show it.
@@ -187,8 +189,10 @@ func (s *Store) History(ctx context.Context, p Page) ([]Entry, error) {
 func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 	var gone int64
 	err := s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM span WHERE until < ?`, before.UnixMilli()); err != nil {
-			return err
+		for _, old := range []string{`DELETE FROM span WHERE until < ?`, `DELETE FROM metric WHERE at < ?`} {
+			if _, err := tx.ExecContext(ctx, old, before.UnixMilli()); err != nil {
+				return err
+			}
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM decision WHERE at < ?`, before.UnixMilli())
 		if err != nil {

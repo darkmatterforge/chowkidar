@@ -18,6 +18,7 @@ import (
 
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
+	"chowkidar/internal/script"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
 	"chowkidar/internal/tell"
@@ -39,6 +40,10 @@ type Parts struct {
 	Pages    fs.FS
 	// TryHost connects to a Docker host as it is typed in a form.
 	TryHost func(ctx context.Context, h settings.Host) (containers int, err error)
+	// TryScript runs a script with DRY_RUN=1 for one container, which may be made up.
+	TryScript func(ctx context.Context, a rules.App, text string) (script.Result, error)
+	// TryRegistry signs in to a registry.
+	TryRegistry func(ctx context.Context, r settings.Registry) error
 }
 
 // Server answers the browser.
@@ -90,7 +95,10 @@ func (s *Server) Handler() http.Handler {
 
 	closed("GET /api/apps", s.apps)
 	closed("GET /api/uptime", s.uptime)
+	closed("GET /api/metrics", s.metrics)
 	closed("GET /api/history", s.history)
+	closed("GET /api/alerts", s.alerts)
+	closed("POST /api/alerts", s.bell)
 	closed("GET /api/settings", s.getSettings)
 	closed("PUT /api/settings", s.putSettings)
 	closed("POST /api/password", s.password)
@@ -101,6 +109,8 @@ func (s *Server) Handler() http.Handler {
 	closed("POST /api/try/check", s.tryCheck)
 	closed("POST /api/try/agent", s.tryAgent)
 	closed("POST /api/try/host", s.tryHost)
+	closed("POST /api/try/script", s.tryScript)
+	closed("POST /api/try/registry", s.tryRegistry)
 	closed("DELETE /api/history", s.clearHistory)
 	mux.HandleFunc("GET /", s.page)
 	return guard(mux)

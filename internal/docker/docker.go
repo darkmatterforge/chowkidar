@@ -45,6 +45,7 @@ type Host struct {
 	api            *client.Client
 	mu             sync.Mutex
 	known          map[string]known // by container ID
+	spent          map[string]spent // processor time at the last Usage, by container ID
 }
 
 // known is what never changes while a container exists, so it is read once.

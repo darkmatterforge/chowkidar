@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-new=(./cmd/chowkidar/... ./internal/{act,docker,legacy,logfile,maintenance,probe,registry,rules,script,secret,send,settings,store,tell,update,watch,web}/... ./ui/...)
+new=(./cmd/chowkidar/... ./internal/{act,docker,legacy,logfile,maintenance,measure,probe,registry,rules,script,secret,send,settings,store,tell,update,watch,web}/... ./ui/...)
 
 echo "Formatting"
 files=$(gofmt -l "${new[@]//\/.../}")

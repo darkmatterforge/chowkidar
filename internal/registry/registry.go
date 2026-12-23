@@ -3,6 +3,7 @@ package registry
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,8 +20,26 @@ import (
 
 // Login opens a registry. An empty one asks as a stranger, which public images allow.
 type Login struct {
-	User     string
-	Password string
+	User       string
+	Password   string
+	SkipVerify bool // take any certificate
+}
+
+func (l Login) auth() authn.Authenticator {
+	if l.User == "" && l.Password == "" {
+		return authn.Anonymous
+	}
+	return &authn.Basic{Username: l.User, Password: l.Password}
+}
+
+func (l Login) over(web http.RoundTripper) http.RoundTripper {
+	t, ok := web.(*http.Transport)
+	if !l.SkipVerify || !ok {
+		return web
+	}
+	t = t.Clone()
+	t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // #nosec G402 -- a setting, off by default
+	return t
 }
 
 // Newest is what a registry has for an image.
@@ -51,8 +70,11 @@ func canonical(host string) string {
 
 // Same says whether an address typed in the settings names a registry.
 func Same(typed, host string) bool {
-	typed = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(typed, "https://"), "http://"), "/")
-	return canonical(typed) == host
+	return canonical(bare(typed)) == host
+}
+
+func bare(address string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(address, "https://"), "http://"), "/")
 }
 
 // Find asks for the newest version of an image. With sameTag, only newer content under
@@ -66,10 +88,7 @@ func Find(ctx context.Context, image string, sameTag bool, l Login, web http.Rou
 	if !ok {
 		return Newest{}, errors.New("it is pinned to one exact image, so there is nothing newer")
 	}
-	opts := []remote.Option{remote.WithContext(ctx), remote.WithTransport(web), remote.WithAuth(authn.Anonymous)}
-	if l != (Login{}) {
-		opts[2] = remote.WithAuth(&authn.Basic{Username: l.User, Password: l.Password})
-	}
+	opts := []remote.Option{remote.WithContext(ctx), remote.WithTransport(l.over(web)), remote.WithAuth(l.auth())}
 	out := Newest{Tag: tag.TagStr()}
 	if v, ok := parse(out.Tag); ok && !sameTag {
 		tags, err := remote.List(tag.Context(), opts...)
@@ -87,6 +106,40 @@ func Find(ctx context.Context, image string, sameTag bool, l Login, web http.Rou
 	}
 	out.Digest = d.Digest.String()
 	return out, nil
+}
+
+// Try signs in to a registry and returns what went wrong, if anything did.
+func Try(ctx context.Context, address string, l Login, web http.RoundTripper) error {
+	host := bare(address)
+	if canonical(host) == "docker.io" {
+		host = name.DefaultRegistry
+	}
+	reg, err := name.NewRegistry(host)
+	if err != nil {
+		return fmt.Errorf("%q isn't a registry's address", address)
+	}
+	web = l.over(web)
+	signed, err := transport.NewWithContext(ctx, reg, l.auth(), web, nil)
+	if err != nil {
+		return refused(err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reg.Scheme()+"://"+reg.RegistryStr()+"/v2/", nil)
+	if err != nil {
+		return err
+	}
+	res, err := signed.RoundTrip(req)
+	if err != nil {
+		return refused(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	return refused(transport.CheckError(res, http.StatusOK))
+}
+
+func refused(err error) error {
+	if err = explain(err); errors.Is(err, ErrNoLogin) {
+		return errors.New("it didn't accept that login")
+	}
+	return err
 }
 
 func explain(err error) error {

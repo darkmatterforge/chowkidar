@@ -1,0 +1,152 @@
+package web
+
+import (
+	"cmp"
+	"net/http"
+	"slices"
+	"time"
+
+	"chowkidar/internal/rules"
+	"chowkidar/internal/settings"
+	"chowkidar/internal/store"
+)
+
+const (
+	alertsKey = "alerts"
+	bellRows  = 300 // decisions to look through for what needs a person
+)
+
+// alert is one thing about Chowkidar itself, or about an app that needs a person, for
+// the bell on every page.
+type alert struct {
+	ID   string     `json:"id"` // the same thing happening again later gets another
+	Bad  bool       `json:"bad"`
+	Say  string     `json:"title"`
+	More string     `json:"text"`
+	At   *time.Time `json:"at"`
+	Host string     `json:"host"`
+	App  string     `json:"app"`
+	Read bool       `json:"read"`
+	Page string     `json:"page"` // where to put it right
+}
+
+// bell is what someone did with the alerts. It is shared by every browser.
+type bell struct {
+	Gone map[string]time.Time
+	Read map[string]time.Time
+}
+
+func (s *Server) alerts(w http.ResponseWriter, r *http.Request) error {
+	list, err := s.findAlerts(r)
+	if err != nil {
+		return err
+	}
+	return answer(w, list)
+}
+
+func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
+	set, did := s.settings.Get(), bell{}
+	if _, err := s.file.State(r.Context(), alertsKey, &did); err != nil {
+		return nil, err
+	}
+	var all []alert
+	for id, why := range s.parts.Voice.Trouble() {
+		for _, a := range set.Agents {
+			if a.ID == id {
+				all = append(all, alert{ID: "agent " + id + " " + why, Bad: true, Say: a.Name + " isn’t getting messages", More: why, Page: "/settings/notifications"})
+			}
+		}
+	}
+	apps, _, _ := s.parts.Updates.Apps()
+	private := map[string]bool{}
+	for _, a := range apps {
+		if a.NoLogin != "" && !private[a.NoLogin] {
+			private[a.NoLogin] = true
+			all = append(all, alert{ID: "login " + a.NoLogin, Say: "There’s no login for " + a.NoLogin, More: "Chowkidar can’t look there for new versions.", Page: "/settings/registries/new"})
+		}
+	}
+	made, err := s.file.History(r.Context(), store.Page{Limit: bellRows})
+	if err != nil {
+		return nil, err
+	}
+	all = append(all, needing(made, set)...)
+	shown := []alert{}
+	for _, a := range all {
+		if _, gone := did.Gone[a.ID]; !gone {
+			_, a.Read = did.Read[a.ID]
+			shown = append(shown, a)
+		}
+	}
+	slices.SortStableFunc(shown, func(a, b alert) int { return cmp.Compare(age(b), age(a)) })
+	return shown, nil
+}
+
+func age(a alert) int64 {
+	if a.At == nil {
+		return 1 << 62 // it is so now
+	}
+	return a.At.UnixMilli()
+}
+
+// needing picks the latest decisions that ask for a person: an app that gave up, a host
+// that was lost, an update that went back. made has the newest first.
+func needing(made []store.Entry, set settings.Settings) (out []alert) {
+	since, told := time.Now().Add(-7*24*time.Hour), map[rules.App]bool{}
+	names := map[string]string{}
+	for _, h := range set.Hosts {
+		names[h.ID] = h.Name
+	}
+	for _, e := range made {
+		if e.At.Before(since) || told[e.App] {
+			continue
+		}
+		a := alert{ID: string(e.Kind) + " " + e.App.Host + "/" + e.App.Name + " " + e.At.Format(time.RFC3339), More: e.Why, At: &e.At, Host: e.App.Host, App: e.App.Name}
+		switch {
+		case e.Kind == rules.GaveUp:
+			a.Bad, a.Say = true, e.App.Name+" needs you"
+		case e.Kind == rules.WentBack:
+			a.Say = e.App.Name + " stayed on its old version"
+		case e.Kind == rules.LostSight && e.App.Name == "":
+			a.Bad, a.Say = true, or(names[e.App.Host], e.App.Host)+" can’t be reached"
+		case e.Kind == rules.Recovered, e.Kind == rules.SeenAgain:
+			told[e.App] = true // whatever came before is over
+			continue
+		default:
+			continue
+		}
+		told[e.App] = true
+		out = append(out, a)
+	}
+	return out
+}
+
+// bell marks alerts read, or takes one away.
+func (s *Server) bell(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Gone, Read []string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	did, now := bell{}, time.Now()
+	if _, err := s.file.State(r.Context(), alertsKey, &did); err != nil {
+		return err
+	}
+	put := func(m map[string]time.Time, ids []string) map[string]time.Time {
+		if m == nil {
+			m = map[string]time.Time{}
+		}
+		for k, at := range m {
+			if now.Sub(at) > 90*24*time.Hour {
+				delete(m, k)
+			}
+		}
+		for _, id := range ids {
+			m[id] = now
+		}
+		return m
+	}
+	did.Gone, did.Read = put(did.Gone, in.Gone), put(did.Read, in.Read)
+	if err := s.file.SaveState(r.Context(), alertsKey, did); err != nil {
+		return err
+	}
+	return s.alerts(w, r)
+}

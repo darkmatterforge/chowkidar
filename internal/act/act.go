@@ -57,11 +57,16 @@ func (d Doer) Judge(ctx context.Context, a rules.App, f rules.Facts, c watch.Che
 	return rules.Reading{Result: rules.Bad, Why: "its health script ended with code " + strconv.Itoa(r.Code)}
 }
 
+// Try runs a script as it would for one app, with DRY_RUN=1 so that it only says what
+// it would do.
+func (d Doer) Try(ctx context.Context, a rules.App, f rules.Facts, text string) (script.Result, error) {
+	return d.run(ctx, text, a, f, "DRY_RUN=1")
+}
+
 // run gives a script the container's ID and name, in the order it always had.
-func (d Doer) run(ctx context.Context, text string, a rules.App, f rules.Facts) (script.Result, error) {
-	var env []string
+func (d Doer) run(ctx context.Context, text string, a rules.App, f rules.Facts, env ...string) (script.Result, error) {
 	if h := d.Hosts[a.Host]; h != nil {
-		env = h.Environment()
+		env = append(env, h.Environment()...)
 	}
 	return script.Run(ctx, text, env, f.ID, a.Name)
 }

@@ -16,26 +16,26 @@ import (
 
 // App is what is known about one app's image.
 type App struct {
-	Image    string // as it runs now
-	New      string // the image to run next, or empty
-	Bigger   string // a version with a higher first number, waiting for an OK
-	Seen     time.Time
-	Digest   string // of New
-	Trouble  string // why it can't be looked up
-	NoLogin  string // the registry that wants a login
-	Failed   string // a digest that was tried and undone, so it isn't tried again
-	Approved string // the image someone asked for
-	Past     []Change
+	Image    string    `json:"image"`  // as it runs now
+	New      string    `json:"new"`    // the image to run next, or empty
+	Bigger   string    `json:"bigger"` // a version with a higher first number, waiting for an OK
+	Seen     time.Time `json:"seen"`
+	Digest   string    `json:"digest"`   // of New
+	Trouble  string    `json:"trouble"`  // why it can't be looked up
+	NoLogin  string    `json:"noLogin"`  // the registry that wants a login
+	Failed   string    `json:"failed"`   // a digest that was tried and undone, so it isn't tried again
+	Approved string    `json:"approved"` // the image someone asked for
+	Past     []Change  `json:"past"`
 }
 
 // Change is one update that was made.
 type Change struct {
-	From  string
-	To    string
-	At    time.Time
-	Back  bool // it was undone
-	Again bool // it never got as far as changing anything
-	Why   string
+	From  string    `json:"from"`
+	To    string    `json:"to"`
+	At    time.Time `json:"at"`
+	Back  bool      `json:"back"`  // it was undone
+	Again bool      `json:"again"` // it never got as far as changing anything
+	Why   string    `json:"why"`
 }
 
 // State is everything remembered. It is saved as one document.

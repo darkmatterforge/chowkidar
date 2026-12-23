@@ -13,7 +13,11 @@ import (
 	"chowkidar/internal/act"
 	"chowkidar/internal/docker"
 	"chowkidar/internal/logfile"
+	"chowkidar/internal/measure"
 	"chowkidar/internal/probe"
+	"chowkidar/internal/registry"
+	"chowkidar/internal/rules"
+	"chowkidar/internal/script"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
 	"chowkidar/internal/tell"
@@ -39,6 +43,8 @@ type engine struct {
 	outside *probe.Outside
 	voice   *tell.Runner
 	updates *update.Updater
+	meter   measure.Meter
+	does    act.Doer
 	watcher *watch.Watcher
 	server  *web.Server
 }
@@ -95,6 +101,7 @@ func (e *engine) work(ctx context.Context, s settings.Settings) {
 	var parts sync.WaitGroup
 	parts.Go(func() { e.updates.Run(ctx) })
 	parts.Go(func() { e.watcher.Run(ctx) })
+	parts.Go(func() { e.meter.Run(ctx) })
 	parts.Go(func() { e.tidy(ctx) })
 	parts.Wait()
 }
@@ -129,9 +136,12 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	e.client = client(s.Server)
 	e.dockers = connect(s, e.log)
 	e.outside = probe.NewOutside(settings.Outside, func() []probe.Check { return e.keep.Get().Probes() }, e.client, e.file)
-	hosts, does, updatable := []watch.Host{e.outside}, act.Doer{Hosts: map[string]act.Docker{}}, []update.Host{}
+	e.does = act.Doer{Hosts: map[string]act.Docker{}}
+	e.meter = measure.Meter{Outside: e.outside, Memory: e.file, Log: e.log}
+	hosts, updatable := []watch.Host{e.outside}, []update.Host{}
 	for _, h := range e.dockers {
-		hosts, does.Hosts[h.ID()], updatable = append(hosts, h), h, append(updatable, h)
+		hosts, updatable, e.meter.Hosts = append(hosts, h), append(updatable, h), append(e.meter.Hosts, h)
+		e.does.Hosts[h.ID()] = h
 	}
 	if e.voice, err = tell.NewRunner(ctx, e.file, e.keep.Get, e.client, e.log); err != nil {
 		return err
@@ -140,7 +150,7 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 		return err
 	}
 	e.voice.More = e.updates.Lines
-	e.watcher = watch.New(e.file, does, func() watch.Setup {
+	e.watcher = watch.New(e.file, e.does, func() watch.Setup {
 		now := e.keep.Get().Watch(time.Now())
 		now.Busy = e.updates.Busy()
 		return now
@@ -150,7 +160,10 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	}
 	e.server, err = web.New(ctx, web.Parts{
 		Settings: e.keep, File: e.file, Watcher: e.watcher, Outside: e.outside, Voice: e.voice, Updates: e.updates,
-		Web: e.client, Log: e.log, Version: version, Pages: ui.Pages(), TryHost: tryHost,
+		Web: e.client, Log: e.log, Version: version, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
+		TryRegistry: func(ctx context.Context, r settings.Registry) error {
+			return registry.Try(ctx, r.Address, registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify}, e.client.Transport)
+		},
 	})
 	return err
 }
@@ -197,6 +210,17 @@ func dockerConfig(h settings.Host) docker.Config {
 		ID: h.ID, Name: h.Name, Address: h.Address, CA: h.CA.Reveal(), Cert: h.Cert.Reveal(), Key: h.Key.Reveal(), SkipVerify: h.SkipVerify,
 		SelfID: self, Every: time.Duration(h.LookEvery), Timeout: time.Duration(h.LookTimeout),
 	}
+}
+
+// tryScript gives a script the facts of the real container, or made-up ones.
+func (e *engine) tryScript(ctx context.Context, a rules.App, text string) (script.Result, error) {
+	list, _ := e.watcher.Snapshot()
+	for _, s := range list {
+		if s.App == a {
+			return e.does.Try(ctx, a, s.Facts, text)
+		}
+	}
+	return e.does.Try(ctx, rules.App{Host: settings.Local, Name: "example"}, rules.Facts{ID: "example"}, text)
 }
 
 func tryHost(ctx context.Context, h settings.Host) (int, error) {
