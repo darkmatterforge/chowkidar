@@ -231,18 +231,19 @@ type Registry struct {
 
 // Updates is how newer images are found and installed.
 type Updates struct {
-	LookEvery  Span   `json:"lookEvery"` // 0: only when asked
-	Do         string `json:"do"`        // install, ask, tell
-	Install    string `json:"install"`   // day, week, month, cron
-	At         string `json:"at"`
-	Day        int    `json:"day"` // of the week from Sunday 0, or of the month
-	Cron       string `json:"cron"`
-	Databases  bool   `json:"databases"`
-	Major      bool   `json:"major"`
-	SameTag    bool   `json:"sameTag"`
-	MinAge     Span   `json:"minAge"`
-	KeepBroken bool   `json:"keepBroken"` // don't go back from an unhealthy one
-	KeepOld    Span   `json:"keepOld"`
+	LookEvery  Span              `json:"lookEvery"` // 0: only when asked
+	Do         string            `json:"do"`        // install, ask, tell
+	Install    string            `json:"install"`   // day, week, month, cron
+	At         string            `json:"at"`
+	Day        int               `json:"day"` // of the week from Sunday 0, or of the month
+	Cron       string            `json:"cron"`
+	Databases  bool              `json:"databases"`
+	Major      bool              `json:"major"`
+	SameTag    bool              `json:"sameTag"`
+	MinAge     Span              `json:"minAge"`
+	KeepBroken bool              `json:"keepBroken"` // don't go back from an unhealthy one
+	KeepOld    Span              `json:"keepOld"`
+	Apps       map[string]string `json:"apps"` // host/app to install, ask, tell or ignore
 }
 
 // Data is how long things are kept.

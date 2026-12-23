@@ -16,6 +16,21 @@ type Check struct {
 	Every   time.Duration
 	Timeout time.Duration
 	Target  Target
+	BeatKey string // where a heartbeat's last signal is kept
+}
+
+// Beat is the last signal of a heartbeat.
+type Beat struct {
+	At time.Time
+	OK bool
+}
+
+// BeatKey names the saved signal of a check.
+func BeatKey(checkID string) string { return "beat " + checkID }
+
+// Beats reads saved signals.
+type Beats interface {
+	State(ctx context.Context, key string, out any) (bool, error)
 }
 
 // Outside makes everything that isn't in Docker look like one more host, so the same
@@ -24,6 +39,7 @@ type Outside struct {
 	id     string
 	checks func() []Check // as the settings are now
 	web    *http.Client
+	beats  Beats
 
 	mu   sync.Mutex
 	runs map[string]*run
@@ -38,8 +54,8 @@ type run struct {
 }
 
 // NewOutside returns the host of all checks outside Docker.
-func NewOutside(id string, checks func() []Check, web *http.Client) *Outside {
-	return &Outside{id: id, checks: checks, web: web, runs: map[string]*run{}}
+func NewOutside(id string, checks func() []Check, web *http.Client, beats Beats) *Outside {
+	return &Outside{id: id, checks: checks, web: web, beats: beats, runs: map[string]*run{}}
 }
 
 // ID returns the host's ID.
@@ -85,6 +101,12 @@ func (o *Outside) Look(ctx context.Context) (map[string]watch.Seen, error) {
 func (o *Outside) ask(ctx context.Context, c Check, r *run) {
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
+	if c.Target.Kind == "heartbeat" && o.beats != nil {
+		var b Beat
+		if ok, err := o.beats.State(ctx, c.BeatKey, &b); ok && err == nil {
+			c.Target.Last, c.Target.LastOK = b.At, b.OK
+		}
+	}
 	a := Ask(ctx, c.Target, o.web)
 	o.mu.Lock()
 	defer o.mu.Unlock()

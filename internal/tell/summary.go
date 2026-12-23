@@ -33,7 +33,7 @@ func (d *Desk) Announce(m send.Message, to []string, s settings.Settings) {
 }
 
 // Recap sums up a day from its decisions and uptime.
-func (d *Desk) Recap(made []store.Entry, spans []store.Span, from, to time.Time, s settings.Settings) send.Message {
+func (d *Desk) Recap(made []store.Entry, spans []store.Span, from, to time.Time, more []string, s settings.Settings) send.Message {
 	broke, fixed := map[string]int{}, 0
 	for _, e := range made {
 		switch {
@@ -85,7 +85,7 @@ func (d *Desk) Recap(made []store.Entry, spans []store.Span, from, to time.Time,
 	if all > 0 {
 		lines = append(lines, fmt.Sprintf("%.2f%% uptime over the last 24 hours", 100*float64(up)/float64(all)))
 	}
-	m.Text = strings.Join(lines, "\n")
+	m.Text = strings.Join(append(lines, more...), "\n")
 	return m
 }
 

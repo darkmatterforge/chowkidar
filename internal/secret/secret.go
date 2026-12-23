@@ -110,3 +110,6 @@ func (b *Box) Open(sealed string) (string, error) {
 	}
 	return string(plain), nil
 }
+
+// New makes a secret nobody can guess.
+func New() Text { return Text(rand.Text()) }

@@ -308,11 +308,11 @@ func TestSummary(t *testing.T) {
 		{At: noon.Add(-48 * time.Hour), App: web, Event: rules.Event{Kind: rules.SawFailing}},
 	}
 	spans := []store.Span{{App: web, Since: from.Add(-time.Hour), Until: noon.Add(-6 * time.Hour), Mood: rules.Up}, {App: web, Since: noon.Add(-6 * time.Hour), Until: noon, Mood: rules.Down}}
-	m := c.d.Recap(made, spans, from, noon, c.s)
+	m := c.d.Recap(made, spans, from, noon, nil, c.s)
 	if m.Title != "1 problem, 1 fixed" || m.Text != "web: 1 problem\n75.00% uptime over the last 24 hours" {
 		t.Errorf("%+v", m)
 	}
-	if m = c.d.Recap(nil, nil, from, noon, c.s); m.Title != "A quiet day, nothing went wrong" {
+	if m = c.d.Recap(nil, nil, from, noon, nil, c.s); m.Title != "A quiet day, nothing went wrong" {
 		t.Errorf("%+v", m)
 	}
 	c.now = noon

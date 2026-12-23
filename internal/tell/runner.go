@@ -26,6 +26,7 @@ type Runner struct {
 	settings func() settings.Settings
 	web      *http.Client
 	log      *slog.Logger
+	More     func() []string // extra lines for the daily summary
 	service  func(settings.Agent) (send.Service, error)
 
 	mu   sync.Mutex
@@ -35,7 +36,7 @@ type Runner struct {
 
 // NewRunner reads back what was still to be said.
 func NewRunner(ctx context.Context, file *store.Store, get func() settings.Settings, web *http.Client, log *slog.Logger) (*Runner, error) {
-	r := &Runner{file: file, settings: get, web: web, log: log, desk: NewDesk(), wake: make(chan struct{}, 1)}
+	r := &Runner{file: file, settings: get, web: web, log: log, desk: NewDesk(), wake: make(chan struct{}, 1), More: func() []string { return nil }}
 	r.service = func(a settings.Agent) (send.Service, error) { return send.New(a.Service, a.Details, r.web) }
 	if _, err := file.State(ctx, stateKey, r.desk); err != nil {
 		return nil, err
@@ -52,6 +53,13 @@ func (r *Runner) Hear(e store.Entry, checkID string) {
 	case r.wake <- struct{}{}:
 	default:
 	}
+}
+
+// Say queues a message that stands alone, for every agent.
+func (r *Runner) Say(m send.Message) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.desk.Announce(m, nil, r.settings())
 }
 
 // Started tells whoever asked for it that Chowkidar is up.
@@ -169,7 +177,7 @@ func (r *Runner) summary(ctx context.Context, s settings.Settings, now time.Time
 	if err == nil {
 		var spans []store.Span
 		if spans, err = r.file.Spans(ctx, from); err == nil {
-			r.desk.Announce(r.desk.Recap(made, spans, from, now, s), nil, s)
+			r.desk.Announce(r.desk.Recap(made, spans, from, now, r.More(), s), nil, s)
 		}
 	}
 	if err != nil {

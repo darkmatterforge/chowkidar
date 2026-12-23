@@ -1,0 +1,236 @@
+package main
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"reflect"
+	"sync"
+	"time"
+
+	"chowkidar/internal/act"
+	"chowkidar/internal/docker"
+	"chowkidar/internal/logfile"
+	"chowkidar/internal/probe"
+	"chowkidar/internal/settings"
+	"chowkidar/internal/store"
+	"chowkidar/internal/tell"
+	"chowkidar/internal/update"
+	"chowkidar/internal/watch"
+	"chowkidar/internal/web"
+	"chowkidar/ui"
+)
+
+const tidyEvery = time.Hour
+
+// engine is everything that works together, set up for one version of the settings.
+type engine struct {
+	file    *store.Store
+	keep    *settings.Keeper
+	logs    string
+	address string
+	first   bool
+
+	log     *slog.Logger
+	client  *http.Client
+	dockers []*docker.Host
+	outside *probe.Outside
+	voice   *tell.Runner
+	updates *update.Updater
+	watcher *watch.Watcher
+	server  *web.Server
+}
+
+// run works until ctx ends or the settings need a fresh engine.
+func (e *engine) run(ctx context.Context) error {
+	s := e.keep.Get()
+	out := io.Writer(os.Stdout)
+	if s.Data.LogToFile {
+		file := logfile.New(e.logs, time.Duration(s.Data.KeepLogs))
+		defer func() { _ = file.Close() }()
+		out = &both{file: file}
+	}
+	e.log = logger(out, s.Data.LogLevel)
+	if err := e.build(ctx, s); err != nil {
+		return err
+	}
+	defer func() {
+		for _, d := range e.dockers {
+			_ = d.Close()
+		}
+	}()
+
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	var parts sync.WaitGroup
+	var served error
+	parts.Go(func() {
+		defer stop() // without its page there is no point going on
+		served = e.server.Run(ctx, e.address)
+	})
+	parts.Go(func() { e.voice.Run(ctx) })
+	parts.Go(func() { e.work(ctx, s) })
+	parts.Go(func() { e.restless(ctx, s, stop) })
+	parts.Wait()
+	e.log.Info("STOPPED")
+	return served
+}
+
+// work starts watching, after the delay a person set for a machine that is starting up.
+func (e *engine) work(ctx context.Context, s settings.Settings) {
+	e.log.Info("STARTED", "version", version, "hosts", len(e.dockers), "checks", len(s.Checks), "address", e.address)
+	if e.first {
+		e.voice.Started()
+		if s.Server.StartDelay > 0 {
+			e.log.Info("WAITING before the first look", "for", time.Duration(s.Server.StartDelay))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Duration(s.Server.StartDelay)):
+		}
+	}
+	var parts sync.WaitGroup
+	parts.Go(func() { e.updates.Run(ctx) })
+	parts.Go(func() { e.watcher.Run(ctx) })
+	parts.Go(func() { e.tidy(ctx) })
+	parts.Wait()
+}
+
+// restless ends this engine once settings changed that it was built with. An update
+// that is under way finishes first.
+func (e *engine) restless(ctx context.Context, was settings.Settings, stop func()) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		same := reflect.DeepEqual(builtFrom(e.keep.Get()), builtFrom(was))
+		if !same && len(e.updates.Busy()) == 0 {
+			e.log.Info("SETTINGS CHANGED, so starting afresh")
+			stop()
+			return
+		}
+	}
+}
+
+// builtFrom picks the settings that only a fresh engine takes in.
+func builtFrom(s settings.Settings) any {
+	d, v := s.Data, s.Server
+	return []any{s.Hosts, d.LogLevel, d.LogToFile, d.KeepLogs, v.SideBySide, v.WebTimeout, v.IdleConns, v.IdlePerHost, v.IdleFor}
+}
+
+func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
+	e.client = client(s.Server)
+	e.dockers = connect(s, e.log)
+	e.outside = probe.NewOutside(settings.Outside, func() []probe.Check { return e.keep.Get().Probes() }, e.client, e.file)
+	hosts, does, updatable := []watch.Host{e.outside}, act.Doer{Hosts: map[string]act.Docker{}}, []update.Host{}
+	for _, h := range e.dockers {
+		hosts, does.Hosts[h.ID()], updatable = append(hosts, h), h, append(updatable, h)
+	}
+	if e.voice, err = tell.NewRunner(ctx, e.file, e.keep.Get, e.client, e.log); err != nil {
+		return err
+	}
+	if e.updates, err = update.New(ctx, e.file, e.keep.Get, e.voice.Say, e.client.Transport, e.log, updatable...); err != nil {
+		return err
+	}
+	e.voice.More = e.updates.Lines
+	e.watcher = watch.New(e.file, does, func() watch.Setup {
+		now := e.keep.Get().Watch(time.Now())
+		now.Busy = e.updates.Busy()
+		return now
+	}, e.log, e.voice.Hear, s.Server.SideBySide, hosts...)
+	if err := e.watcher.Load(ctx); err != nil {
+		return err
+	}
+	e.server, err = web.New(ctx, web.Parts{
+		Settings: e.keep, File: e.file, Watcher: e.watcher, Outside: e.outside, Voice: e.voice, Updates: e.updates,
+		Web: e.client, Log: e.log, Version: version, Pages: ui.Pages(), TryHost: tryHost,
+	})
+	return err
+}
+
+// tidy removes what has been kept long enough.
+func (e *engine) tidy(ctx context.Context) {
+	t := time.NewTicker(tidyEvery)
+	defer t.Stop()
+	for {
+		now := time.Now()
+		if n, err := e.file.Prune(ctx, now.Add(-time.Duration(e.keep.Get().Data.KeepHistory))); err != nil {
+			e.log.Error("could not remove old history", "err", err)
+		} else if n > 0 {
+			e.log.Info("REMOVED old history", "lines", n)
+		}
+		e.updates.Tidy(ctx, now)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// connect prepares every Docker host that is turned on.
+func connect(s settings.Settings, log *slog.Logger) (out []*docker.Host) {
+	for _, h := range s.Hosts {
+		if h.Off {
+			continue
+		}
+		d, err := docker.New(dockerConfig(h))
+		if err != nil {
+			log.Error("this Docker host is left out until its settings are fixed", "host", h.Name, "err", err)
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+func dockerConfig(h settings.Host) docker.Config {
+	self, _ := os.Hostname() // in a container, the start of its own ID
+	return docker.Config{
+		ID: h.ID, Name: h.Name, Address: h.Address, CA: h.CA.Reveal(), Cert: h.Cert.Reveal(), Key: h.Key.Reveal(), SkipVerify: h.SkipVerify,
+		SelfID: self, Every: time.Duration(h.LookEvery), Timeout: time.Duration(h.LookTimeout),
+	}
+}
+
+func tryHost(ctx context.Context, h settings.Host) (int, error) {
+	d, err := docker.New(dockerConfig(h))
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = d.Close() }()
+	apps, err := d.Look(ctx)
+	return len(apps), err
+}
+
+// client is for everything Chowkidar asks for over the web.
+func client(s settings.Server) *http.Client {
+	return &http.Client{Timeout: time.Duration(s.WebTimeout), Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment, MaxIdleConns: s.IdleConns, MaxIdleConnsPerHost: s.IdlePerHost, IdleConnTimeout: time.Duration(s.IdleFor),
+	}}
+}
+
+func logger(out io.Writer, name string) *slog.Logger {
+	var level slog.Level
+	_ = level.UnmarshalText([]byte(name)) // checked when it was saved
+	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))
+}
+
+// both writes the log to the screen and to a file. A full disk mustn't silence the screen.
+type both struct {
+	file io.Writer
+	once sync.Once
+}
+
+func (b *both) Write(p []byte) (int, error) {
+	if _, err := b.file.Write(p); err != nil {
+		b.once.Do(func() { slog.Warn("the log file can't be written", "err", err) })
+	}
+	return os.Stdout.Write(p)
+}

@@ -32,11 +32,16 @@ For a person, Claude or any other assistant.
 | `internal/script` | Runs the scripts people write |
 | `internal/tell` | Decides who hears what, and when |
 | `internal/send` | Delivers one message through one service |
+| `internal/registry` | Asks an image registry for newer versions |
+| `internal/update` | Finds newer images, installs them on a schedule, and goes back when one is unhealthy |
 | `internal/settings` | Everything a person can set, its defaults, and what is wrong with it |
 | `internal/maintenance` | When a maintenance window is open |
 | `internal/store` | The SQLite file: records, decisions, uptime, settings |
+| `internal/web` | Sign-in, the answers the pages ask for, and the pages themselves |
+| `internal/logfile` | One log file a day, and the old ones removed |
 | `internal/secret` | Keeps passwords sealed and out of sight |
 | `internal/legacy` | Brings a setup from 0.x across |
+| `ui` | The pages: TypeScript and Preact in `ui/src`, built into `ui/dist` |
 
 `cmd/server`, `internal/config`, `internal/crypto`, `internal/dockerhealth`, `internal/history`, `internal/notify`,
 `internal/worker` and `web/` are version 0.x, kept as the reference until 1.0 does everything they do. Don't change

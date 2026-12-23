@@ -112,6 +112,8 @@ const (
 	LostSight  Kind = "cant-tell"
 	SeenAgain  Kind = "seen-again"
 	SawStopped Kind = "stopped"
+	Updated    Kind = "updated"
+	WentBack   Kind = "went-back" // an update that was undone
 )
 
 // Event is one decision and the reason for it.

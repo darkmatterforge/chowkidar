@@ -60,7 +60,17 @@ func (s Settings) Probes() (out []probe.Check) {
 				}
 			}
 		}
-		out = append(out, probe.Check{Name: c.Name, Every: time.Duration(c.Every), Timeout: max(time.Duration(c.Timeout), time.Second), Target: p})
+		out = append(out, probe.Check{Name: c.Name, Every: time.Duration(c.Every), Timeout: max(time.Duration(c.Timeout), time.Second), Target: p, BeatKey: probe.BeatKey(c.ID)})
+	}
+	return out
+}
+
+// Finds lists the apps a check would cover.
+func (c Check) Finds(list []watch.Shown) (out []watch.Shown) {
+	for _, a := range list {
+		if c.fit(a.App, a.Facts) != rules.No {
+			out = append(out, a)
+		}
 	}
 	return out
 }

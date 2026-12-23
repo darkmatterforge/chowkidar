@@ -67,6 +67,13 @@ func Seal(s Settings, box *secret.Box) (string, error) {
 // Get returns the current settings. Treat them as read-only.
 func (k *Keeper) Get() Settings { return *k.now.Load() }
 
+// Version counts the saves, so a form can tell that someone else was first.
+func (k *Keeper) Version() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.version
+}
+
 // Change applies one change, and saves it only if the result makes sense.
 func (k *Keeper) Change(ctx context.Context, change func(*Settings) error) error {
 	k.mu.Lock()

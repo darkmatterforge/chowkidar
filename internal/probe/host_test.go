@@ -16,7 +16,7 @@ func TestOutsideAsksAtItsOwnPace(t *testing.T) {
 			{Name: "beat", Every: 10 * time.Second, Timeout: time.Second, Target: Target{Kind: "heartbeat"}},
 			{Name: "odd", Every: time.Minute, Timeout: time.Second, Target: Target{Kind: "tea"}},
 		}
-		o := NewOutside("outside", func() []Check { return list }, http.DefaultClient)
+		o := NewOutside("outside", func() []Check { return list }, http.DefaultClient, nil)
 		look := func() map[string]watch.Seen {
 			got, err := o.Look(t.Context())
 			if err != nil {

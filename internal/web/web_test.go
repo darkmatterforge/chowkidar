@@ -1,0 +1,266 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"chowkidar/internal/docker"
+	"chowkidar/internal/probe"
+	"chowkidar/internal/rules"
+	"chowkidar/internal/secret"
+	"chowkidar/internal/settings"
+	"chowkidar/internal/store"
+	"chowkidar/internal/tell"
+	"chowkidar/internal/update"
+	"chowkidar/internal/watch"
+)
+
+// fakeHost has one healthy app that a check covers and one that none does.
+type fakeHost struct{}
+
+func (fakeHost) ID() string                           { return "local" }
+func (fakeHost) Pace() (time.Duration, time.Duration) { return time.Hour, time.Second }
+func (fakeHost) Look(context.Context) (map[string]watch.Seen, error) {
+	good := rules.Reading{Result: rules.Good, Why: "healthy"}
+	return map[string]watch.Seen{
+		"plex":  {Reading: good, Facts: rules.Facts{Image: "plex:1", Labels: map[string]string{"a": "b"}, Env: []string{"TOKEN=hush"}}},
+		"spare": {Reading: good},
+	}, nil
+}
+
+type fakeDoer struct{ did chan string }
+
+func (d fakeDoer) Do(_ context.Context, a rules.App, _ rules.Facts, _ watch.Check, action string) error {
+	d.did <- action + " " + a.Name
+	return nil
+}
+func (fakeDoer) Judge(context.Context, rules.App, rules.Facts, watch.Check) rules.Reading {
+	return rules.Reading{}
+}
+
+type rig struct {
+	t      *testing.T
+	url    string
+	client *http.Client
+	did    chan string
+	keep   *settings.Keeper
+	file   *store.Store
+	out    *probe.Outside
+	server *Server
+	parts  Parts
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	ctx := t.Context()
+	file, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+	box, _ := secret.NewBox("test")
+	keep, _, err := settings.Load(ctx, file, box)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = keep.Change(ctx, func(s *settings.Settings) error {
+		c := settings.NewCheck("c1", "Media")
+		c.Match.Names = []string{"plex"}
+		beat := settings.NewCheck("c2", "Backup")
+		beat.Kind, beat.Action, beat.Target.Beat = "heartbeat", "", "beat-token"
+		s.Checks = []settings.Check{c, beat}
+		s.Logins = []settings.Login{{ID: "l1", Name: "db", User: "me", Password: "hush"}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	r := &rig{t: t, did: make(chan string, 9), keep: keep, file: file}
+	r.out = probe.NewOutside(settings.Outside, func() []probe.Check { return keep.Get().Probes() }, http.DefaultClient, file)
+	voice, err := tell.NewRunner(ctx, file, keep.Get, http.DefaultClient, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := update.New(ctx, file, keep.Get, voice.Say, nil, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := watch.New(file, fakeDoer{r.did}, func() watch.Setup { return keep.Get().Watch(time.Now()) }, quiet, voice.Hear, 1, fakeHost{})
+	w.Pass(ctx, fakeHost{}, time.Second)
+	r.parts = Parts{Settings: keep, File: file, Watcher: w, Outside: r.out, Voice: voice, Updates: up, Web: http.DefaultClient, Log: quiet, Version: "1.0",
+		Pages: fstest.MapFS{"index.html": {Data: []byte("<title>page</title>")}, "app.js": {Data: []byte("js")}},
+		TryHost: func(_ context.Context, h settings.Host) (int, error) {
+			_, err := docker.New(docker.Config{Address: h.Address})
+			return 3, err
+		}}
+	r.start()
+	return r
+}
+
+func (r *rig) start() {
+	s, err := New(r.t.Context(), r.parts)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	srv := httptest.NewServer(s.Handler())
+	r.t.Cleanup(srv.Close)
+	r.server, r.url = s, srv.URL
+	if r.client == nil {
+		jar, _ := cookiejar.New(nil)
+		r.client = &http.Client{Jar: jar}
+	}
+}
+
+func (r *rig) ask(method, path, body string, headers ...string) (int, string) {
+	r.t.Helper()
+	req, _ := http.NewRequestWithContext(r.t.Context(), method, r.url+path, strings.NewReader(body))
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	res, err := r.client.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, _ := io.ReadAll(res.Body)
+	return res.StatusCode, string(raw)
+}
+
+func (r *rig) want(code int, holds string, method, path, body string, headers ...string) string {
+	r.t.Helper()
+	got, text := r.ask(method, path, body, headers...)
+	if got != code || !strings.Contains(text, holds) {
+		r.t.Errorf("%s %s: %d %s, want %d with %q", method, path, got, text, code, holds)
+	}
+	return text
+}
+
+const good = `{"user":"ashish","password":"a long password","stay":true}`
+
+func TestNothingWithoutSigningIn(t *testing.T) {
+	r := newRig(t)
+	for _, p := range []string{"/api/apps", "/api/settings", "/api/history", "/api/uptime"} {
+		r.want(401, "Sign in first", "GET", p, "")
+	}
+	r.want(401, "Sign in first", "POST", "/api/act", `{}`)
+	r.want(200, `"first":true`, "GET", "/api/hello", "")
+	r.want(400, "at least 8", "POST", "/api/sign-in", `{"user":"ashish","password":"short"}`)
+	r.want(200, "ok", "POST", "/api/sign-in", good) // the first one makes the account
+	r.want(200, "plex", "GET", "/api/apps", "")
+	r.client.Jar, _ = cookiejar.New(nil) // another browser
+	r.want(401, "", "GET", "/api/apps", "")
+	r.want(401, "don't go together", "POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	r.want(403, "current password", "POST", "/api/password", `{"now":"no","next":"another password"}`)
+	r.want(200, "ok", "POST", "/api/password", `{"now":"a long password","next":"another password"}`)
+	r.want(200, "", "GET", "/api/apps", "")
+	r.want(200, "ok", "POST", "/api/sign-out", "")
+	r.want(401, "", "GET", "/api/apps", "")
+	for range guesses {
+		r.ask("POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`)
+	}
+	r.want(429, "in a minute", "POST", "/api/sign-in", `{"user":"ashish","password":"another password"}`)
+}
+
+func TestASessionSurvivesARestart(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	s, err := New(t.Context(), r.parts)
+	if err != nil || len(s.who.Until) != 1 {
+		t.Errorf("%v %v", s.who.Until, err)
+	}
+}
+
+func TestAnotherSiteCantChangeAnything(t *testing.T) {
+	r := newRig(t)
+	r.want(403, "another site", "POST", "/api/sign-in", good, "Origin", "https://evil.example")
+	r.want(200, "ok", "POST", "/api/sign-in", good, "Origin", r.url)
+}
+
+func TestSecretsStayHereAndSurviveASave(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	text := r.want(200, secret.Mask, "GET", "/api/settings", "")
+	for _, leak := range []string{"hush", "$2a$"} {
+		if strings.Contains(text, leak) {
+			t.Errorf("%q must never leave", leak)
+		}
+	}
+	if _, apps := r.ask("GET", "/api/apps", ""); strings.Contains(apps, "TOKEN") {
+		t.Error("an app's environment holds secrets, and stays here")
+	}
+	var got struct {
+		Settings map[string]any
+		Version  int
+	}
+	if err := json.Unmarshal([]byte(text), &got); err != nil {
+		t.Fatal(err)
+	}
+	got.Settings["server"].(map[string]any)["name"] = "Tower"
+	body, _ := json.Marshal(got)
+	r.want(200, `"name":"Tower"`, "PUT", "/api/settings", string(body))
+	s := r.keep.Get()
+	if s.Logins[0].Password != "hush" || s.Checks[1].Target.Beat != "beat-token" || s.SignIn.Hash == "" {
+		t.Errorf("lost a secret: %#v %#v", s.Logins, s.SignIn)
+	}
+	r.want(409, "", "PUT", "/api/settings", string(body)) // from before the last save
+	got.Version = r.keep.Version()
+	got.Settings["look"].(map[string]any)["graph"] = "pie"
+	body, _ = json.Marshal(got)
+	r.want(400, "The graph type can be", "PUT", "/api/settings", string(body))
+}
+
+func TestActionsAndPauses(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
+	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"spare","action":"stop"}`)
+	seen := map[string]bool{<-r.did: true, <-r.did: true}
+	if !seen["restart plex"] || !seen["stop spare"] {
+		t.Errorf("%v", seen)
+	}
+	r.want(404, "", "POST", "/api/act", `{"host":"local","app":"nobody","action":"stop"}`)
+	r.want(400, "can't be done", "POST", "/api/act", `{"host":"local","app":"plex","action":"rm"}`)
+	r.want(200, "asked for by ashish", "GET", "/api/history?app=plex&host=local", "")
+	r.want(200, "ok", "POST", "/api/pause", `{"host":"local","app":"plex","on":true}`)
+	r.want(200, "ok", "POST", "/api/pause", `{"check":"c2","on":true}`)
+	if s := r.keep.Get(); len(s.PausedApps) != 1 || !s.Checks[1].Paused {
+		t.Errorf("%v", s.PausedApps)
+	}
+	r.want(200, `"alone":true`, "GET", "/api/apps", "")
+}
+
+func TestAHeartbeatComesIn(t *testing.T) {
+	r := newRig(t)
+	r.want(404, "No heartbeat", "GET", "/beat/guess", "")
+	r.want(200, "ok", "POST", "/beat/beat-token", "", "Origin", "https://elsewhere.example")
+	for range 100 {
+		_, _ = r.out.Look(t.Context())
+		if a := r.out.Answers()["Backup"]; a.Healthy {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Errorf("%+v", r.out.Answers())
+}
+
+func TestEveryAddressOpensThePage(t *testing.T) {
+	r := newRig(t)
+	for _, p := range []string{"/", "/settings/checks/c1", "/apps/local/my.app"} {
+		r.want(200, "<title>page", "GET", p, "")
+	}
+	r.want(200, "js", "GET", "/app.js", "")
+	r.want(404, "", "GET", "/missing.js", "")
+	r.want(404, "", "GET", "/api/nothing", "")
+}

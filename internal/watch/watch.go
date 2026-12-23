@@ -62,7 +62,8 @@ type Setup struct {
 	Checks     []Check
 	PausedApps []rules.App
 	Windows    []rules.Window
-	HostNames  map[string]string // by host ID, for the logs
+	HostNames  map[string]string    // by host ID, for the logs
+	Busy       map[rules.App]string // apps something else is working on, and what
 }
 
 // Listener hears every decision, and which check made it. It must not block. A decision
@@ -100,8 +101,9 @@ type Watcher struct {
 
 	mu     sync.Mutex
 	apps   map[rules.App]*app
-	marked map[string]marks // by host
-	lost   map[string]bool  // hosts that did not answer last time
+	marked map[string]marks           // by host
+	lost   map[string]bool            // hosts that did not answer last time
+	spare  map[string]map[string]Seen // apps no check covers, by host
 }
 
 type marks struct {
@@ -112,6 +114,9 @@ type marks struct {
 type app struct {
 	record rules.Record
 	facts  rules.Facts
+	last   rules.Reading
+	check  string
+	held   string
 	next   time.Time // when its check is due
 	seen   time.Time
 	forget time.Duration // how long to remember it once it is gone
@@ -119,7 +124,7 @@ type app struct {
 
 // New returns a watcher that runs at most `fixes` actions at a time.
 func New(m Memory, do Doer, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}}
+	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}, spare: map[string]map[string]Seen{}}
 	for _, h := range hosts {
 		w.hosts[h.ID()] = h
 	}
@@ -184,11 +189,17 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 			}
 		}
 	}
+	spare := map[string]Seen{}
 	for name, in := range seen {
 		a := rules.App{Host: h.ID(), Name: name}
 		if c, ok := setup.owner(a, in.Facts); ok {
 			w.step(ctx, a, c, in, setup, now)
+		} else {
+			spare[name] = in
 		}
+	}
+	if err == nil {
+		w.spare[h.ID()] = spare
 	}
 	w.forgetGone(ctx, h, seen, now)
 	w.mark(ctx, h.ID(), now)
@@ -263,6 +274,7 @@ func (w *Watcher) step(ctx context.Context, a rules.App, c Check, in Seen, setup
 		w.apps[a] = st
 	}
 	st.seen, st.facts, st.forget = now, in.Facts, c.ForgetAfter
+	st.last, st.check, st.held = in.Reading, c.ID, held
 	pauseChanged := (held != "") != (st.record.State == rules.Paused)
 	waiting := in.Age == Judged || in.Age == Current && now.Before(st.next)
 	if waiting && !pauseChanged && in.Result != rules.CantTell {
@@ -317,7 +329,7 @@ func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) er
 	defer w.mu.Unlock()
 	st := w.apps[a]
 	if st == nil {
-		return ErrNoApp
+		return w.pressSpare(ctx, a, action, who, setup)
 	}
 	c, _ := setup.owner(a, st.facts)
 	now := w.Now()
@@ -326,6 +338,31 @@ func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) er
 		return err
 	}
 	w.keep(ctx, a, c, st, next, made, now)
+	return nil
+}
+
+// pressSpare runs an action on an app no check covers: once, noted, and with no follow-up.
+func (w *Watcher) pressSpare(ctx context.Context, a rules.App, action, who string, setup Setup) error {
+	in, ok := w.spare[a.Host][a.Name]
+	if !ok {
+		return ErrNoApp
+	}
+	c, _ := setup.owner(a, in.Facts)
+	note := func(kind rules.Kind, why string) {
+		e := store.Entry{At: w.Now(), App: a, Event: rules.Event{Kind: kind, Action: action, Why: why}}
+		w.line(e, c)
+		if err := w.Memory.Note(context.WithoutCancel(ctx), e); err != nil {
+			w.Log.Error("could not save", "app", a.Name, "err", err)
+		}
+	}
+	note(rules.Fix, "asked for by "+who)
+	w.running.Go(func() {
+		actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
+		defer cancel()
+		if err := w.Doer.Do(actCtx, a, in.Facts, c, action); err != nil {
+			note(rules.Waiting, "the action failed: "+err.Error())
+		}
+	})
 	return nil
 }
 
@@ -403,5 +440,8 @@ func (s Setup) owner(a rules.App, f rules.Facts) (Check, bool) {
 }
 
 func (s Setup) held(a rules.App, c Check) string {
+	if what := s.Busy[a]; what != "" {
+		return what
+	}
 	return rules.HeldBy(a, c.Check, s.PausedApps, s.Windows)
 }

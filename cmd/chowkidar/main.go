@@ -6,25 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the image has no zone files
 
-	"chowkidar/internal/act"
-	"chowkidar/internal/docker"
 	"chowkidar/internal/legacy"
-	"chowkidar/internal/probe"
 	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
-	"chowkidar/internal/tell"
-	"chowkidar/internal/watch"
 )
+
+// version is set when it is built.
+var version = "dev"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -35,12 +31,18 @@ func main() {
 	}
 }
 
+// run opens what is saved, and keeps an engine going until ctx ends. A change to the
+// Docker hosts, the server or the log starts a fresh engine; all else is picked up live.
 func run(ctx context.Context, getenv func(string) string) (err error) {
 	dir := getenv("APP_PATH")
 	if dir == "" {
 		dir = "/config"
 	}
-	pass, err := secret.Passphrase(getenv("CHOWKIDAR_SECRET_KEY"), filepath.Join(dir, "data", "secret.key"))
+	data := filepath.Join(dir, "data")
+	if err := os.MkdirAll(data, 0o750); err != nil {
+		return err
+	}
+	pass, err := secret.Passphrase(getenv("CHOWKIDAR_SECRET_KEY"), filepath.Join(data, "secret.key"))
 	if err != nil {
 		return fmt.Errorf("the key for the settings: %w", err)
 	}
@@ -48,47 +50,25 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o750); err != nil {
-		return err
-	}
-	file, err := store.Open(ctx, filepath.Join(dir, "data", "chowkidar.db"))
+	file, err := store.Open(ctx, filepath.Join(data, "chowkidar.db"))
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-
 	keep, err := load(ctx, dir, getenv, file, box)
 	if err != nil {
 		return err
 	}
-	s := keep.Get()
-	log, client := logger(s.Data), web(s.Server)
-	dockers := connect(s)
-	outside := probe.NewOutside(settings.Outside, func() []probe.Check { return keep.Get().Probes() }, client)
-	hosts, does := []watch.Host{outside}, act.Doer{Hosts: map[string]act.Docker{}}
-	for _, h := range dockers {
-		hosts, does.Hosts[h.ID()] = append(hosts, h), h
+	address := ":" + getenv("PORT")
+	if address == ":" {
+		address = ":8080"
 	}
-	voice, err := tell.NewRunner(ctx, file, keep.Get, client, log)
-	if err != nil {
-		return err
+	for first := true; ctx.Err() == nil; first = false {
+		e := &engine{file: file, keep: keep, logs: filepath.Join(dir, "logs"), address: address, first: first}
+		if err := e.run(ctx); err != nil {
+			return err
+		}
 	}
-	w := watch.New(file, does, func() watch.Setup { return keep.Get().Watch(time.Now()) }, log, voice.Hear, s.Server.SideBySide, hosts...)
-	if err := w.Load(ctx); err != nil {
-		return err
-	}
-	log.Info("STARTED", "hosts", len(dockers), "checks", len(s.Checks), "delay", time.Duration(s.Server.StartDelay))
-	select {
-	case <-ctx.Done():
-		return nil
-	case <-time.After(time.Duration(s.Server.StartDelay)):
-	}
-	voice.Started()
-	var parts sync.WaitGroup
-	parts.Go(func() { w.Run(ctx) })
-	parts.Go(func() { voice.Run(ctx) })
-	parts.Wait()
-	log.Info("STOPPED")
 	return nil
 }
 
@@ -100,7 +80,12 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 		return keep, err
 	}
 	if !legacy.Found(dir) {
-		return keep, keep.Change(ctx, func(*settings.Settings) error { return nil })
+		return keep, keep.Change(ctx, func(s *settings.Settings) error {
+			if at := getenv("DOCKER_HOST"); at != "" {
+				s.Hosts[0].Address = at
+			}
+			return nil
+		})
 	}
 	began := time.Now()
 	notes, err := legacy.Import(ctx, dir, getenv, file, box)
@@ -113,37 +98,4 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 	}
 	keep, _, err = settings.Load(ctx, file, box)
 	return keep, err
-}
-
-// connect prepares every Docker host that is turned on.
-func connect(s settings.Settings) (out []*docker.Host) {
-	self, _ := os.Hostname() // in a container, the start of its own ID
-	for _, h := range s.Hosts {
-		if h.Off {
-			continue
-		}
-		d, err := docker.New(docker.Config{
-			ID: h.ID, Name: h.Name, Address: h.Address, CA: h.CA.Reveal(), Cert: h.Cert.Reveal(), Key: h.Key.Reveal(), SkipVerify: h.SkipVerify,
-			SelfID: self, Every: time.Duration(h.LookEvery), Timeout: time.Duration(h.LookTimeout),
-		})
-		if err != nil {
-			slog.Error("this Docker host is left out until its settings are fixed", "host", h.Name, "err", err)
-			continue
-		}
-		out = append(out, d)
-	}
-	return out
-}
-
-// web is the client for everything Chowkidar asks for over the web.
-func web(s settings.Server) *http.Client {
-	return &http.Client{Timeout: time.Duration(s.WebTimeout), Transport: &http.Transport{
-		Proxy: http.ProxyFromEnvironment, MaxIdleConns: s.IdleConns, MaxIdleConnsPerHost: s.IdlePerHost, IdleConnTimeout: time.Duration(s.IdleFor),
-	}}
-}
-
-func logger(d settings.Data) *slog.Logger {
-	var level slog.Level
-	_ = level.UnmarshalText([]byte(d.LogLevel)) // checked when it was saved
-	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 }

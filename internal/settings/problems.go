@@ -107,6 +107,9 @@ func (s Settings) Problems() []string {
 		clock("The daily summary", s.Messages.SummaryAt)
 	}
 	oneOf("What to do with a new version", s.Updates.Do, "install", "ask", "tell")
+	for app, do := range s.Updates.Apps {
+		oneOf("What to do with new versions of "+app, do, "install", "ask", "tell", "ignore")
+	}
 	oneOf("How often to install updates", s.Updates.Install, "day", "week", "month", "cron")
 	if s.Updates.Install == "cron" {
 		say(!gronx.IsValid(s.Updates.Cron), "The cron schedule for updates, %q, can't be read.", s.Updates.Cron)

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -42,6 +43,7 @@ type Host struct {
 	at             string // for the docker command
 	every, timeout time.Duration
 	api            *client.Client
+	mu             sync.Mutex
 	known          map[string]known // by container ID
 }
 
@@ -108,8 +110,10 @@ func (h *Host) Pace() (every, timeout time.Duration) { return h.every, h.timeout
 // Close ends the connection.
 func (h *Host) Close() error { return h.api.Close() }
 
-// Look reads the state of every container. Only one Look may run at a time.
+// Look reads the state of every container, except Chowkidar's own and its helpers.
 func (h *Host) Look(ctx context.Context) (map[string]watch.Seen, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	list, err := h.api.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, err
@@ -117,7 +121,7 @@ func (h *Host) Look(ctx context.Context) (map[string]watch.Seen, error) {
 	out := make(map[string]watch.Seen, len(list.Items))
 	still := make(map[string]known, len(list.Items))
 	for _, c := range list.Items {
-		if len(c.Names) == 0 || c.State == container.StateRemoving || (h.selfID != "" && strings.HasPrefix(c.ID, h.selfID)) {
+		if len(c.Names) == 0 || c.State == container.StateRemoving || h.ours(c) {
 			continue
 		}
 		k, ok := h.known[c.ID]
@@ -140,6 +144,11 @@ func (h *Host) Look(ctx context.Context) (map[string]watch.Seen, error) {
 	}
 	h.known = still
 	return out, nil
+}
+
+// ours says whether a container is Chowkidar itself, or something it set aside or made.
+func (h *Host) ours(c container.Summary) bool {
+	return h.selfID != "" && strings.HasPrefix(c.ID, h.selfID) || strings.HasSuffix(c.Names[0], asideSuffix) || c.Labels[helperLabel] != ""
 }
 
 func learn(full container.InspectResponse) known {
