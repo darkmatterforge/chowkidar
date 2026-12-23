@@ -45,9 +45,15 @@ export function Select(p: { id?: string; label?: string; value: string; options:
 /** A length of time in words. What can't be read is marked, and goes nowhere. */
 export function Length(p: { id?: string; label?: string; span: string; none?: string; set: (span: string) => void }): JSX.Element {
   const ms = fromSpan(p.span), said = !ms && p.none ? p.none : sayLength(ms);
-  const [text, setText] = useState(said);
-  useEffect(() => setText(said), [said]);
-  const read = p.none && /^(no|none|never|off|always|0)/i.test(text) ? 0 : readLength(text), wrong = read === null;
+  const [typed, setTyped] = useState<string | null>(null); // null: nothing is being typed
+  const read = (text: string) => (p.none && /^(no|none|never|off|always|0)/i.test(text) ? 0 : readLength(text));
+  const wrong = typed !== null && read(typed) === null;
+  // What is in the box counts, as leaving it can come before the page is drawn again.
+  const leave = (text: string) => {
+    const length = read(text);
+    if (text !== said && length !== null) p.set(toSpan(length));
+    setTyped(null);
+  };
   return (
     <input
       class="field"
@@ -55,9 +61,9 @@ export function Length(p: { id?: string; label?: string; span: string; none?: st
       aria-label={p.label}
       aria-invalid={wrong}
       title={wrong ? 'Write a time like 30 seconds, 5 minutes or 7 days' : undefined}
-      value={text}
-      onInput={(e) => setText(e.currentTarget.value)}
-      onBlur={() => (wrong ? setText(said) : p.set(toSpan(read)))}
+      value={typed ?? said}
+      onInput={(e) => setTyped(e.currentTarget.value)}
+      onBlur={(e) => leave(e.currentTarget.value)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
     />
   );
