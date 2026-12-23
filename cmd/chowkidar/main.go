@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the image has no zone files
@@ -18,6 +20,7 @@ import (
 	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
+	"chowkidar/internal/tell"
 	"chowkidar/internal/watch"
 )
 
@@ -59,7 +62,11 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 	s := keep.Get()
 	log := logger(s.Data)
 	hosts := connect(s)
-	w := watch.New(file, func() watch.Setup { return keep.Get().Watch(time.Now()) }, log, func(store.Entry) {}, s.Server.SideBySide, hosts...)
+	voice, err := tell.NewRunner(ctx, file, keep.Get, web(s.Server), log)
+	if err != nil {
+		return err
+	}
+	w := watch.New(file, func() watch.Setup { return keep.Get().Watch(time.Now()) }, log, voice.Hear, s.Server.SideBySide, hosts...)
 	if err := w.Load(ctx); err != nil {
 		return err
 	}
@@ -69,7 +76,11 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 		return nil
 	case <-time.After(time.Duration(s.Server.StartDelay)):
 	}
-	w.Run(ctx)
+	voice.Started()
+	var parts sync.WaitGroup
+	parts.Go(func() { w.Run(ctx) })
+	parts.Go(func() { voice.Run(ctx) })
+	parts.Wait()
 	log.Info("STOPPED")
 	return nil
 }
@@ -115,6 +126,13 @@ func connect(s settings.Settings) (out []watch.Host) {
 		out = append(out, d)
 	}
 	return out
+}
+
+// web is the client for everything Chowkidar asks for over the web.
+func web(s settings.Server) *http.Client {
+	return &http.Client{Timeout: time.Duration(s.WebTimeout), Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment, MaxIdleConns: s.IdleConns, MaxIdleConnsPerHost: s.IdlePerHost, IdleConnTimeout: time.Duration(s.IdleFor),
+	}}
 }
 
 func logger(d settings.Data) *slog.Logger {

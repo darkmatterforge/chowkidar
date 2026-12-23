@@ -26,6 +26,7 @@ var steps = []string{
 	 CREATE INDEX decision_at ON decision (at);
 	 CREATE TABLE span (host TEXT NOT NULL, app TEXT NOT NULL, since INTEGER NOT NULL, until INTEGER NOT NULL, mood INTEGER NOT NULL,
 	   PRIMARY KEY (host, app, since)) WITHOUT ROWID;
+	 CREATE TABLE state (key TEXT PRIMARY KEY, doc TEXT NOT NULL) WITHOUT ROWID;
 	 CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, doc TEXT NOT NULL);`,
 }
 

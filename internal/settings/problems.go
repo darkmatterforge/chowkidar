@@ -48,7 +48,7 @@ func (s Settings) Problems() []string {
 		say(a.Name == "", "Give every agent a name.")
 		say(agents[a.ID] || a.ID == "", "Two agents share the ID %q.", a.ID)
 		if a.Level != "" {
-			oneOf("What "+a.Name+" gets", string(a.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything))
+			oneOf("What "+a.Name+" gets", string(a.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything), string(SummaryOnly))
 		}
 		agents[a.ID] = true
 	}

@@ -172,6 +172,7 @@ const (
 	OnlyWhenNeeded Level = "needed"
 	EveryProblem   Level = "problems"
 	Everything     Level = "everything"
+	SummaryOnly    Level = "summary" // for an agent, never for all
 )
 
 // Messages are the rules shared by all agents.

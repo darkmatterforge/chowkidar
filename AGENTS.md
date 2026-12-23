@@ -1,0 +1,55 @@
+# Working on Chowkidar – the rules for every change
+
+For a person, Claude or any other assistant.
+
+## Code
+
+1. **One package, one job.** Each folder under `internal/` starts with a comment saying what it does. If a change
+   needs "and" to describe it, it belongs in two places.
+2. **Decisions apart from the outside world.** Rules and planning take the time and the facts as arguments and touch
+   no clock, network or disk (`rules`, `tell`), so every case has a fast test. Talking to Docker, services and disk
+   sits in thin packages around them (`docker`, `send`, `store`).
+3. **Shared code lives once.** Before writing a helper, look for it. The second use moves it to the package that owns
+   the idea; there is no `utils`.
+4. **Readable first.** Plain names, short functions, early returns. Every exported name has a comment. Comments say
+   what and why, never the history of a change.
+5. **No dead code**, no commented-out code, no one-off scripts, no setting that nothing reads.
+6. **Errors are sentences** that say what went wrong and, where possible, what to do. A secret never appears in an
+   error, a log or a web answer: use `secret.Text`.
+7. **Everything a person set or did survives a restart.** Save first, then act.
+8. **Our own code.** Read other projects for ideas; never copy from them.
+
+## Layout
+
+| Folder | Job |
+| --- | --- |
+| `cmd/chowkidar` | Starts everything and stops it cleanly |
+| `internal/rules` | When an app is failing, when to fix it, wait, or give up; who looks after it |
+| `internal/watch` | Follows every Docker host on its own and applies the rules |
+| `internal/docker` | Reads and controls one Docker host |
+| `internal/tell` | Decides who hears what, and when |
+| `internal/send` | Delivers one message through one service |
+| `internal/settings` | Everything a person can set, its defaults, and what is wrong with it |
+| `internal/maintenance` | When a maintenance window is open |
+| `internal/store` | The SQLite file: records, decisions, uptime, settings |
+| `internal/secret` | Keeps passwords sealed and out of sight |
+| `internal/legacy` | Brings a setup from 0.x across |
+
+`cmd/server`, `internal/config`, `internal/crypto`, `internal/dockerhealth`, `internal/history`, `internal/notify`,
+`internal/worker` and `web/` are version 0.x, kept as the reference until 1.0 does everything they do. Don't change
+them, and don't use them from new code.
+
+## Tests and checks
+
+- A change comes with its test, named after the behaviour it protects. A fixed fault gets a test that fails without
+  the fix.
+- `./check.sh` must pass: formatting, vet, the linter, and all tests with the race detector.
+- The tests that need a real Docker are behind a tag: `go test -tags docker ./internal/docker`.
+
+## Changes
+
+- Work on `feature/v1`. Nothing is merged into `main` until Ashish says so.
+- Conventional Commits, as Ashish Raj <ashishraj09@gmail.com>, with no AI author or co-author lines.
+- The old app is the reference: no feature goes missing. A difference, however small, is written in the list of
+  changes with its reason and needs a yes.
+- Docs move with the code.

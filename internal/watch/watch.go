@@ -45,11 +45,16 @@ type Setup struct {
 	HostNames  map[string]string // by host ID, for the logs
 }
 
+// Listener hears every decision, and which check made it. It must not block. A decision
+// about no app is about the host itself.
+type Listener func(e store.Entry, checkID string)
+
 // Memory is where records and decisions are kept.
 type Memory interface {
 	Records(ctx context.Context) (map[rules.App]rules.Record, error)
 	Save(ctx context.Context, a rules.App, r rules.Record, made []store.Entry) error
 	Forget(ctx context.Context, a rules.App) error
+	Note(ctx context.Context, e store.Entry) error
 	Mark(ctx context.Context, host string, now time.Time, moods map[string]rules.Mood, gap time.Duration) error
 }
 
@@ -65,7 +70,7 @@ type Watcher struct {
 	Memory Memory
 	Setup  func() Setup
 	Log    *slog.Logger
-	Tell   func(store.Entry) // hears every decision; must not block
+	Tell   Listener
 	Now    func() time.Time
 
 	hosts   map[string]Host
@@ -92,7 +97,7 @@ type app struct {
 }
 
 // New returns a watcher that runs at most `fixes` actions at a time.
-func New(m Memory, setup func() Setup, log *slog.Logger, tell func(store.Entry), fixes int, hosts ...Host) *Watcher {
+func New(m Memory, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
 	w := &Watcher{Memory: m, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}}
 	for _, h := range hosts {
 		w.hosts[h.ID()] = h
@@ -148,14 +153,7 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.Now()
-	if lost := err != nil; lost != w.lost[h.ID()] {
-		w.lost[h.ID()] = lost
-		if lost {
-			w.Log.Warn("HOST LOST", "host", setup.hostName(h.ID()), "why", err)
-		} else {
-			w.Log.Info("HOST BACK", "host", setup.hostName(h.ID()))
-		}
-	}
+	w.reach(ctx, h.ID(), err, setup, now)
 	if err != nil {
 		seen = map[string]Seen{}
 		for a, st := range w.apps {
@@ -172,6 +170,30 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	}
 	w.forgetGone(ctx, h, seen, now)
 	w.mark(ctx, h.ID(), now)
+}
+
+// reach notes when a host is lost or comes back. The first answer after a start counts
+// too, because the host may have been lost before it.
+func (w *Watcher) reach(ctx context.Context, host string, err error, setup Setup, now time.Time) {
+	was, known := w.lost[host]
+	lost := err != nil
+	if known && was == lost {
+		return
+	}
+	w.lost[host] = lost
+	e := store.Entry{At: now, App: rules.App{Host: host}, Event: rules.Event{Kind: rules.SeenAgain, Why: "it answers"}}
+	if lost {
+		e.Kind, e.Why = rules.LostSight, err.Error()
+	}
+	if known || lost {
+		w.line(e, Check{})
+		if err := w.Memory.Note(context.WithoutCancel(ctx), e); err != nil {
+			w.Log.Error("could not save", "host", setup.hostName(host), "err", err)
+		}
+	}
+	if rules.HeldBy(e.App, rules.Check{}, nil, setup.Windows) == "" {
+		w.Tell(e, "")
+	}
 }
 
 func (w *Watcher) step(ctx context.Context, a rules.App, c Check, in Seen, setup Setup, now time.Time) {
@@ -207,7 +229,7 @@ func (w *Watcher) keep(ctx context.Context, a rules.App, c Check, st *app, next 
 	st.record = next
 	for _, e := range entries {
 		w.line(e, c)
-		w.Tell(e)
+		w.Tell(e, c.ID)
 		if e.Kind == rules.Fix {
 			w.running.Go(func() { w.act(ctx, a, c, e.Action) })
 		}
@@ -261,6 +283,7 @@ func (w *Watcher) forgetGone(ctx context.Context, h Host, seen map[string]Seen, 
 			w.Log.Error("could not forget a removed app", "app", a.Name, "host", a.Host, "err", err)
 			continue
 		}
+		w.Tell(store.Entry{At: now, App: a, Event: rules.Event{Kind: rules.SawStopped, Why: "removed"}}, "")
 		delete(w.apps, a)
 	}
 }

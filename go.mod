@@ -7,6 +7,7 @@ require github.com/docker/docker v28.5.2+incompatible
 require (
 	github.com/adhocore/gronx v1.20.3
 	github.com/containerd/errdefs v1.0.0
+	github.com/emersion/go-msgauth v0.7.1
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
 	golang.org/x/crypto v0.58.0

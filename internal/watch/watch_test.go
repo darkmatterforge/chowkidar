@@ -72,7 +72,7 @@ func newRig(t *testing.T, path string, hosts ...*host) *rig {
 	for i, h := range hosts {
 		list[i] = h
 	}
-	r.Watcher = New(file, func() Setup { return r.setup }, slog.New(slog.NewTextHandler(&r.log, nil)), func(store.Entry) {}, 2, list...)
+	r.Watcher = New(file, func() Setup { return r.setup }, slog.New(slog.NewTextHandler(&r.log, nil)), func(store.Entry, string) {}, 2, list...)
 	r.Now = func() time.Time { return r.now }
 	if err := r.Load(t.Context()); err != nil {
 		t.Fatal(err)

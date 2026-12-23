@@ -1,0 +1,184 @@
+package tell
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"chowkidar/internal/send"
+	"chowkidar/internal/settings"
+	"chowkidar/internal/store"
+)
+
+const (
+	stateKey  = "messages"
+	sendLimit = 20 * time.Second
+	dayRows   = 5000 // plenty for one day's summary
+)
+
+// Runner sends what the desk plans, and saves the desk after every change so that no
+// message is lost or sent twice over a restart.
+type Runner struct {
+	file     *store.Store
+	settings func() settings.Settings
+	web      *http.Client
+	log      *slog.Logger
+	service  func(settings.Agent) (send.Service, error)
+
+	mu   sync.Mutex
+	desk *Desk
+	wake chan struct{}
+}
+
+// NewRunner reads back what was still to be said.
+func NewRunner(ctx context.Context, file *store.Store, get func() settings.Settings, web *http.Client, log *slog.Logger) (*Runner, error) {
+	r := &Runner{file: file, settings: get, web: web, log: log, desk: NewDesk(), wake: make(chan struct{}, 1)}
+	r.service = func(a settings.Agent) (send.Service, error) { return send.New(a.Service, a.Details, r.web) }
+	if _, err := file.State(ctx, stateKey, r.desk); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// Hear takes in a decision. It never waits for a message to go out.
+func (r *Runner) Hear(e store.Entry, checkID string) {
+	r.mu.Lock()
+	r.desk.Hear(e, checkID, r.settings())
+	r.mu.Unlock()
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Started tells whoever asked for it that Chowkidar is up.
+func (r *Runner) Started() {
+	s := r.settings()
+	if !s.Messages.SayStart {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.desk.Announce(send.Message{Title: "Chowkidar has started", Text: fmt.Sprintf("Watching %s on %s.", count(len(s.Checks), "check"), count(len(s.Hosts), "host")), Link: s.Server.WebAddress}, s.Messages.StartTell, s)
+}
+
+// Test sends one message now and returns what went wrong, if anything did.
+func (r *Runner) Test(ctx context.Context, a settings.Agent) error {
+	svc, err := r.service(a)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, sendLimit)
+	defer cancel()
+	_, err = svc.Post(ctx, send.Message{Title: "Test from Chowkidar", Text: "If you can read this, " + a.Name + " works.", Link: r.settings().Server.WebAddress})
+	return err
+}
+
+// Trouble says what is wrong with each agent, for the bell and the settings page.
+func (r *Runner) Trouble() map[string]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[string]string{}
+	for id, a := range r.desk.Agents {
+		if a.Trouble != "" {
+			out[id] = a.Trouble
+		} else if a.PausedUntil.After(time.Now()) {
+			out[id] = "Paused until " + clock(a.PausedUntil, r.settings()) + ": " + a.Why
+		}
+	}
+	return out
+}
+
+// Run sends messages until ctx ends.
+func (r *Runner) Run(ctx context.Context) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		r.round(ctx, time.Now())
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-r.wake:
+		}
+	}
+}
+
+// round sends everything that is due, one agent beside the other.
+func (r *Runner) round(ctx context.Context, now time.Time) {
+	s := r.settings()
+	r.mu.Lock()
+	r.summary(ctx, s, now)
+	jobs := r.desk.Due(s, now)
+	r.save(ctx)
+	r.mu.Unlock()
+
+	byAgent := map[string][]Job{}
+	for _, j := range jobs {
+		byAgent[j.Agent.ID] = append(byAgent[j.Agent.ID], j)
+	}
+	var all sync.WaitGroup
+	for _, mine := range byAgent {
+		all.Go(func() {
+			for _, j := range mine {
+				r.send(ctx, j, s)
+			}
+		})
+	}
+	all.Wait()
+}
+
+func (r *Runner) send(ctx context.Context, j Job, s settings.Settings) {
+	ref, err := r.deliver(ctx, j)
+	if ctx.Err() != nil {
+		return // stopping: it is still due after the restart
+	}
+	if err != nil {
+		r.log.Warn("MESSAGE NOT SENT", "agent", j.Agent.Name, "message", j.Message.Title, "why", err)
+	} else {
+		r.log.Info("MESSAGE", "agent", j.Agent.Name, "message", j.Message.Title, "changed", j.Edit != "")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.desk.Done(j, ref, err, s, time.Now())
+	r.save(ctx)
+}
+
+func (r *Runner) deliver(ctx context.Context, j Job) (string, error) {
+	svc, err := r.service(j.Agent)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, sendLimit)
+	defer cancel()
+	if j.Edit != "" {
+		return "", svc.Edit(ctx, j.Edit, j.Message)
+	}
+	return svc.Post(ctx, j.Message)
+}
+
+func (r *Runner) summary(ctx context.Context, s settings.Settings, now time.Time) {
+	if !r.desk.SummaryDue(s, now) {
+		return
+	}
+	from := now.Add(-24 * time.Hour)
+	made, err := r.file.History(ctx, store.Page{Limit: dayRows})
+	if err == nil {
+		var spans []store.Span
+		if spans, err = r.file.Spans(ctx, from); err == nil {
+			r.desk.Announce(r.desk.Recap(made, spans, from, now, s), nil, s)
+		}
+	}
+	if err != nil {
+		r.log.Error("could not write the daily summary", "err", err)
+	}
+}
+
+func (r *Runner) save(ctx context.Context) {
+	if err := r.file.SaveState(context.WithoutCancel(ctx), stateKey, r.desk); err != nil {
+		r.log.Error("could not save the messages", "err", err)
+	}
+}
