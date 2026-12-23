@@ -3,18 +3,21 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-new=(./cmd/chowkidar/... ./internal/{act,docker,legacy,logfile,maintenance,measure,probe,registry,rules,script,secret,send,settings,store,tell,update,watch,web}/... ./ui/...)
-
 echo "Formatting"
-files=$(gofmt -l "${new[@]//\/.../}")
+files=$(gofmt -l cmd internal ui/embed.go)
 [[ -z $files ]] || { echo "Run gofmt -w on: $files"; exit 1; }
 
 echo "Vet"
-go vet "${new[@]}"
+go vet ./...
 go vet -tags docker ./internal/docker ./internal/probe
 
 echo "Linter"
-go run honnef.co/go/tools/cmd/staticcheck@latest "${new[@]}"
+go run honnef.co/go/tools/cmd/staticcheck@latest ./...
 
 echo "Tests"
-go test -race "${new[@]}"
+go test -race ./...
+
+echo "Pages"
+cd ui
+[[ -d node_modules ]] || npm ci
+npm run check

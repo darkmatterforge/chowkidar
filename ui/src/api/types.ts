@@ -1,0 +1,301 @@
+// The shapes the server sends and takes. They mirror internal/web and internal/settings.
+
+/** A length of time as Go writes it: 1m30s. */
+export type Span = string;
+
+export type State = '' | 'healthy' | 'failing' | 'fixing' | 'settling' | 'needs-you' | 'paused' | 'unknown' | 'stopped';
+export type Result = '' | 'good' | 'bad' | 'starting' | 'restarting' | 'stopped' | 'cant-tell';
+
+export interface Fact {
+  name: string;
+  value: string;
+}
+
+export interface Change {
+  from: string;
+  to: string;
+  oldID: string;
+  at: string;
+  back: boolean;
+  why: string;
+}
+
+export interface UpdateInfo {
+  image: string;
+  new: string;
+  bigger: string;
+  trouble: string;
+  noLogin: string;
+  approved: string;
+  past: Change[] | null;
+}
+
+export interface App {
+  host: string;
+  name: string;
+  kind: string;
+  group: string;
+  check: string;
+  state: State;
+  result: Result;
+  why: string;
+  held: string;
+  alone: boolean;
+  tries: number;
+  next: string | null;
+  since: string | null;
+  image: string;
+  labels: Record<string, string> | null;
+  facts: Fact[] | null;
+  update: UpdateInfo | null;
+  doing: boolean;
+  address: string;
+}
+
+export interface Apps {
+  apps: App[];
+  lost: Record<string, boolean>;
+  now: string;
+  looked: string | null;
+  trouble: Record<string, string>;
+}
+
+/** host, app, since, until, mood: 0 not measured, 1 up, 2 down */
+export type SpanRow = [string, string, number, number, number];
+
+export interface Entry {
+  id: number;
+  at: string;
+  host: string;
+  app: string;
+  check: string;
+  kind: string;
+  action: string;
+  try: number;
+  why: string;
+}
+
+export interface Alert {
+  id: string;
+  bad: boolean;
+  title: string;
+  text: string;
+  at: string | null;
+  host: string;
+  app: string;
+  read: boolean;
+  page: string;
+}
+
+export interface Hello {
+  version: string;
+  signedIn: boolean;
+  first: boolean;
+  open: boolean;
+  look: Look;
+}
+
+export interface Trial {
+  ok: boolean;
+  why: string;
+  facts: Fact[] | null;
+  output: string;
+}
+
+export interface Look {
+  graph: 'cards' | 'table' | 'grid';
+  theme: 'auto' | 'light' | 'dark';
+  period: string;
+  groupBy: 'app' | 'host' | 'type';
+  openHealthy: boolean;
+  refreshEvery: Span;
+  zone: string;
+}
+
+export interface AppID {
+  host: string;
+  name: string;
+}
+
+export interface Host {
+  id: string;
+  name: string;
+  off: boolean;
+  address: string;
+  ca: string;
+  cert: string;
+  key: string;
+  skipVerify: boolean;
+  lookEvery: Span;
+  lookTimeout: Span;
+  offlineAfter: Span;
+  tell: string[] | null;
+  downText: string;
+  backText: string;
+}
+
+export interface Target {
+  address: string;
+  port: string;
+  method: string;
+  login: string;
+  tls: string;
+  skipVerify: boolean;
+  database: string;
+  query: string;
+  record: string;
+  server: string;
+  script: string;
+  expect: Record<string, string> | null;
+}
+
+export interface Check {
+  id: string;
+  name: string;
+  kind: string;
+  target: Target;
+  off: boolean;
+  paused: boolean;
+  group: string;
+  hosts: string[] | null;
+  match: { names: string[] | null; label: string; env: string };
+  healthScript: string;
+  action: string;
+  script: string;
+  fixApp: AppID;
+  tell: string[] | null;
+  every: Span;
+  badChecks: number;
+  goodChecks: number;
+  maxTries: number;
+  giveUpAfter: Span;
+  wait: Span;
+  timeout: Span;
+  forgetAfter: Span;
+  stuckAfter: Span;
+  startStopped: boolean;
+}
+
+export interface Login {
+  id: string;
+  name: string;
+  user: string;
+  password: string;
+}
+
+export interface Script {
+  id: string;
+  name: string;
+  path: string;
+  off: boolean;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  service: string;
+  details: Record<string, string>;
+  off: boolean;
+  everyCheck: boolean;
+  level: string;
+  burstLimit: number;
+  burstWindow: Span;
+  dailyLimit: number;
+  dropQuietly: boolean;
+  pauseOnFull: boolean;
+  pausedUntil: string | null;
+  wording: Record<string, { title: string; text: string }> | null;
+}
+
+export interface Window {
+  id: string;
+  title: string;
+  description?: string;
+  active: boolean;
+  jobIDs?: string[];
+  everything?: boolean;
+  dockerHostIDs?: string[];
+  strategy: string;
+  onStart?: string;
+  single?: { start: string; end: string };
+  cron?: { expression: string; durationMinutes: number };
+  recurInterval?: { everyDays: number; timeOfDay: string; durationMinutes: number };
+  recurWeekly?: { weekdays: number[]; timeOfDay: string; durationMinutes: number };
+  recurMonthly?: { daysOfMonth: number[]; timeOfDay: string; durationMinutes: number };
+  timezone?: string;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Registry {
+  id: string;
+  name: string;
+  address: string;
+  user: string;
+  password: string;
+  skipVerify: boolean;
+}
+
+export interface Settings {
+  server: {
+    webAddress: string;
+    name: string;
+    scheduleZone: string;
+    startDelay: Span;
+    sideBySide: number;
+    webTimeout: Span;
+    idleConns: number;
+    idlePerHost: number;
+    idleFor: Span;
+  };
+  look: Look;
+  signIn: { off: boolean; user: string };
+  hosts: Host[];
+  checks: Check[] | null;
+  newChecks: { every: Span; badChecks: number; goodChecks: number; maxTries: number; wait: Span; timeout: Span; forgetAfter: Span };
+  groups: { by: string; order: string[] | null; placed: Record<string, string> | null };
+  pausedApps: AppID[] | null;
+  scripts: Script[] | null;
+  logins: Login[] | null;
+  agents: Agent[] | null;
+  messages: {
+    level: string;
+    quiet: boolean;
+    quietFrom: string;
+    quietTo: string;
+    summary: boolean;
+    summaryAt: string;
+    separate: boolean;
+    waitFirst: Span;
+    remindEvery: Span;
+    sayStart: boolean;
+    startTell: string[] | null;
+  };
+  windows: Window[] | null;
+  registries: Registry[] | null;
+  updates: {
+    lookEvery: Span;
+    do: string;
+    install: string;
+    at: string;
+    day: number;
+    cron: string;
+    databases: boolean;
+    major: boolean;
+    sameTag: boolean;
+    minAge: Span;
+    keepBroken: boolean;
+    keepOld: Span;
+    apps: Record<string, string> | null;
+  };
+  data: { keepHistory: Span; logLevel: string; logToFile: boolean; keepLogs: Span };
+}
+
+export interface Saved {
+  settings: Settings;
+  version: number;
+  beats: Record<string, string>;
+  kinds: string[];
+}

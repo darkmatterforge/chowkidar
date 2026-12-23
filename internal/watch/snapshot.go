@@ -18,13 +18,26 @@ type Shown struct {
 	Held    string // why it is paused, or empty
 }
 
-// Again makes the check of an app due now, or of every app when it has no name.
+// Again makes the check of an app due now, or of every app when it has no name, and
+// looks at the hosts right away.
 func (w *Watcher) Again(a rules.App) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for k, st := range w.apps {
 		if a.Name == "" || k == a {
 			st.next = time.Time{}
+		}
+	}
+	w.LookNow()
+}
+
+// LookNow looks at every host without waiting for its next turn, such as after a change
+// of the settings.
+func (w *Watcher) LookNow() {
+	for _, c := range w.wake {
+		select {
+		case c <- struct{}{}:
+		default: // it is about to look anyway
 		}
 	}
 }

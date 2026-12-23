@@ -56,7 +56,7 @@ func TestImportBringsEverythingAcross(t *testing.T) {
 	}
 	defer func() { _ = file.Close() }()
 	b := box(t, passphrase)
-	if !Found(dir) {
+	if !Found(dir, func(string) string { return "" }) {
 		t.Fatal("the old setup was not noticed")
 	}
 	notes, err := Import(t.Context(), dir, noEnv, file, b)

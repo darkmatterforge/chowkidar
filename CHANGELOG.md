@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+Version 1.0 is written anew. An existing setup and its history come across on the first start.
+
+### Added
+
+- Checks of websites, certificates, databases, ports, pings, DNS, scripts and heartbeats
+- Image updates on a schedule, which go back by themselves when a new version isn't healthy; registries with logins
+- A timeline of every host to drag along, memory and processor charts, search and filters over everything
+- One message per problem that changes as things happen, quiet nights and a daily summary
+- Pausing one app apart from pausing a whole check
+- Every page has its own address
+
+### Changed
+
+- Docker's own restart policy comes first; tries, waits and pauses survive a restart
+- An app counts as fixed only after several good checks in a row
+- Passwords are always sealed; a key is made when none is given
+
+### Removed
+
+- Raw Apprise addresses, and Python in the image. Use the service itself or a webhook
+
 ## [0.5.23] - 2026-08-07
 
 ### Security

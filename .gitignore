@@ -40,3 +40,6 @@ node_modules/
 # ── Built pages ──────────────────────────────────────────────────────────────
 /ui/dist/*
 !/ui/dist/.gitkeep
+/ui/e2e/.state.json
+/ui/test-results/
+/ui/playwright-report/

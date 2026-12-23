@@ -1,0 +1,67 @@
+// Starts the pages: who is signed in, which page is open, and the loop behind it all.
+
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/manrope';
+import './styles/base.css';
+import './styles/shell.css';
+import './styles/dashboard.css';
+import './styles/settings.css';
+
+import { render, type JSX } from 'preact';
+import { useEffect } from 'preact/hooks';
+import { signal } from '@preact/signals';
+import { api, session } from './api/client';
+import { Dashboard } from './dashboard/dashboard';
+import { forget, hello, look, watch } from './lib/live';
+import { parts } from './lib/router';
+import { wantedTheme } from './lib/screen';
+import { loadSettings, saved } from './lib/settings';
+import { Confirm, say, Toast } from './parts/controls';
+import { Shell } from './parts/shell';
+import { SettingsPage } from './settings/settings';
+import { SignIn } from './signin';
+
+const silent = signal('');
+
+async function greet(): Promise<void> {
+  try {
+    hello.value = await api.hello();
+    look.value = hello.value.look;
+    wantedTheme.value = hello.value.look.theme;
+    silent.value = '';
+  } catch (e) {
+    silent.value = (e as Error).message;
+    setTimeout(greet, 3000);
+  }
+}
+
+session.lost = () => {
+  if (!hello.value?.signedIn) return;
+  forget();
+  saved.value = null;
+  void greet();
+};
+
+document.addEventListener('visibilitychange', () => watch(!!hello.value?.signedIn));
+
+function App(): JSX.Element {
+  const inside = !!hello.value?.signedIn;
+  useEffect(() => {
+    watch(inside);
+    if (inside) loadSettings().catch((e: Error) => say(e.message));
+  }, [inside]);
+  if (silent.value) return <p class="silent">{silent.value} Trying again…</p>;
+  if (!hello.value) return <></>;
+  if (!inside) return <SignIn first={hello.value.first} />;
+  const [page] = parts();
+  return (
+    <>
+      <Shell page={page === 'settings' ? 'settings' : 'dashboard'}>{page === 'settings' ? <SettingsPage /> : <Dashboard />}</Shell>
+      <Toast />
+      <Confirm />
+    </>
+  );
+}
+
+void greet();
+render(<App />, document.getElementById('app')!);

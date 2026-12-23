@@ -104,6 +104,7 @@ type Watcher struct {
 	marked map[string]marks           // by host
 	lost   map[string]bool            // hosts that did not answer last time
 	spare  map[string]map[string]Seen // apps no check covers, by host
+	wake   map[string]chan struct{}   // by host, to look before its next turn
 }
 
 type marks struct {
@@ -124,9 +125,9 @@ type app struct {
 
 // New returns a watcher that runs at most `fixes` actions at a time.
 func New(m Memory, do Doer, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}, spare: map[string]map[string]Seen{}}
+	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}, spare: map[string]map[string]Seen{}, wake: map[string]chan struct{}{}}
 	for _, h := range hosts {
-		w.hosts[h.ID()] = h
+		w.hosts[h.ID()], w.wake[h.ID()] = h, make(chan struct{}, 1)
 	}
 	return w
 }
@@ -159,6 +160,7 @@ func (w *Watcher) Run(ctx context.Context) {
 				case <-ctx.Done():
 					return
 				case <-t.C:
+				case <-w.wake[h.ID()]:
 				}
 			}
 		})
@@ -313,6 +315,7 @@ func (w *Watcher) act(ctx context.Context, a rules.App, f rules.Facts, c Check, 
 	defer func() { <-w.slots }()
 	actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
 	defer cancel()
+	go w.stopForMaintenance(actCtx, cancel, a, c)
 	err := w.Doer.Do(actCtx, a, f, c, action)
 
 	w.mu.Lock()
@@ -320,6 +323,22 @@ func (w *Watcher) act(ctx context.Context, a rules.App, f rules.Facts, c Check, 
 	now, st := w.Now(), w.apps[a]
 	next, made := rules.Done(st.record, err, c.Policy, now)
 	w.keep(ctx, a, c, st, next, made, now)
+}
+
+// stopForMaintenance ends a running action when a window opens that asks for that.
+func (w *Watcher) stopForMaintenance(ctx context.Context, cancel context.CancelFunc, a rules.App, c Check) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if rules.StoppedBy(a, c.Check, w.Setup().Windows) {
+				cancel()
+			}
+		}
+	}
 }
 
 // Press runs an action someone asked for, through the same path as the fixes.

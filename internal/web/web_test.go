@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"chowkidar/internal/docker"
+	"chowkidar/internal/maintenance"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/script"
@@ -100,7 +101,7 @@ func newRig(t *testing.T) *rig {
 	}
 	w := watch.New(file, fakeDoer{r.did}, func() watch.Setup { return keep.Get().Watch(time.Now()) }, quiet, voice.Hear, 1, fakeHost{})
 	w.Pass(ctx, fakeHost{}, time.Second)
-	r.parts = Parts{Settings: keep, File: file, Watcher: w, Outside: r.out, Voice: voice, Updates: up, Web: http.DefaultClient, Log: quiet, Version: "1.0",
+	r.parts = Parts{Settings: keep, File: file, Watcher: w, Outside: r.out, Voice: voice, Updates: up, Web: http.DefaultClient, Log: quiet, Version: "1.0", Newer: func() string { return "" },
 		Pages: fstest.MapFS{"index.html": {Data: []byte("<title>page</title>")}, "app.js": {Data: []byte("js")}},
 		TryHost: func(_ context.Context, h settings.Host) (int, error) {
 			_, err := docker.New(docker.Config{Address: h.Address})
@@ -302,6 +303,16 @@ func TestTheBell(t *testing.T) {
 	}
 	r.want(200, `"read":true`, "POST", "/api/alerts", `{"read":["`+list[0].ID+`"]}`)
 	r.want(200, "[]", "POST", "/api/alerts", `{"gone":["`+list[0].ID+`"]}`)
+	r.server.parts.Newer = func() string { return "1.1" }
+	err := r.keep.Change(t.Context(), func(s *settings.Settings) error {
+		s.Windows = []maintenance.Window{{ID: "w1", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.want(200, "Backup is on", "GET", "/api/alerts", "")
+	r.want(200, "Chowkidar 1.1 is out", "GET", "/api/alerts", "")
 	note("sonarr", rules.GaveUp, 0)
 	r.want(200, "sonarr needs you", "GET", "/api/alerts", "") // again is a new alert
 }

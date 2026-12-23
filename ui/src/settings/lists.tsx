@@ -1,0 +1,234 @@
+// The pages that hold a list: hosts, agents, registries, windows, logins and scripts.
+// Each is a list of cards, and a form that both makes a new one and changes an old one.
+
+import type { Agent, Host, Login, Registry, Script, Settings, Trial, Window } from '../api/types';
+import { api } from '../api/client';
+import { apps, clock, lost, now, trouble } from '../lib/live';
+import { newID } from '../lib/settings';
+import { DAY, HOUR, plural } from '../lib/time';
+import { options } from '../parts/controls';
+import { agentOptions, PLACE_SECRET } from './fields';
+import type { Block, Row } from './rows';
+import { SERVICES } from './services';
+import { sayWindow, windowForm } from './windows';
+import { openWording } from './wording';
+
+export interface Card {
+  id: string;
+  title: string;
+  text: string;
+  note: string;
+  on: boolean;
+}
+
+export interface List<T extends { id: string }> {
+  add: string; // the button
+  remove: string;
+  removeText: (item: T) => string;
+  of: (s: Settings) => T[];
+  put: (s: Settings, list: T[]) => void;
+  fresh: (s: Settings) => T;
+  card: (item: T, s: Settings) => Card;
+  form: (item: T, set: (f: (item: T) => void) => void, s: Settings, isNew: boolean) => Block[];
+  /** The button on a card, and in the form. */
+  test?: { label: string; run: (item: T) => Promise<Trial>; good: (t: Trial) => string };
+  /** For a window: a button that turns it on or off at once. */
+  flip?: (item: T) => void;
+}
+
+const facts = (t: Trial) => (t.facts ?? []).map((f) => (f.name === 'Containers' ? plural(Number(f.value), 'container') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
+
+const BY = options({ socket: 'Socket on this machine', tls: 'TCP with TLS', tcp: 'TCP without TLS' });
+const bySocket = (h: Host) => h.address.startsWith('/') || h.address.startsWith('unix:') || h.address.startsWith('npipe:');
+const connectBy = (h: Host) => (bySocket(h) ? 'socket' : h.ca || h.cert || h.address.startsWith('https:') || h.skipVerify ? 'tls' : 'tcp');
+
+const hosts: List<Host & { by?: string }> = {
+  add: 'Add a host',
+  remove: 'Remove this host',
+  removeText: (h) => `Chowkidar stops watching ${h.name}. Nothing on it changes.`,
+  of: (s) => s.hosts,
+  put: (s, l) => (s.hosts = l),
+  fresh: () => ({ id: newID(), name: '', off: false, address: 'tcp://', ca: '', cert: '', key: '', skipVerify: false, lookEvery: '10s', lookTimeout: '5s', offlineAfter: '30s', tell: null, downText: '', backText: '', by: 'tls' }),
+  card: (h) => {
+    const n = apps.value.filter((a) => a.host === h.id).length;
+    return { id: h.id, title: h.name, text: `${bySocket(h) ? 'This machine' : h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'container'), on: !h.off && !lost.value[h.id] };
+  },
+  form: (h, set, s) => {
+    const by = h.by ?? connectBy(h);
+    return [
+      {
+        rows: [
+          { kind: 'text', label: 'Name', value: h.name, placeholder: 'For example Tower', set: (v) => set((x) => (x.name = v)) },
+          {
+            kind: 'pick', label: 'Connect by', value: by, options: BY, hint: 'A socket proxy is TCP without TLS',
+            set: (v) => set((x) => {
+              x.by = v;
+              x.address = v === 'socket' ? '/var/run/docker.sock' : bySocket(x) ? 'tcp://' : x.address;
+              if (v !== 'tls') Object.assign(x, { ca: '', cert: '', key: '', skipVerify: false });
+            }),
+          },
+          { kind: 'text', label: 'Address', value: h.address, placeholder: by === 'tls' ? 'tcp://edge:2376' : 'tcp://socket-proxy:2375', set: (v) => set((x) => (x.address = v.trim())) },
+          ...(by === 'tls'
+            ? (['ca', 'cert', 'key'] as const).map((k): Row => ({ kind: 'long', label: { ca: 'CA certificate', cert: 'Client certificate', key: 'Client key' }[k], hint: k === 'ca' ? 'Paste each one. They are kept encrypted' : '', value: h[k], placeholder: k === 'key' ? '-----BEGIN PRIVATE KEY-----' : '-----BEGIN CERTIFICATE-----', set: (v) => set((x) => (x[k] = v)) }))
+            : []),
+          { kind: 'switch', label: 'Watch this host', value: !h.off, set: (v) => set((x) => (x.off = !v)) },
+          { kind: 'length', label: 'Look at its containers every', value: h.lookEvery, more: true, set: (v) => set((x) => (x.lookEvery = v)) },
+          { kind: 'length', label: 'Call it offline after', hint: 'Avoids a message for a short blip', value: h.offlineAfter, more: true, set: (v) => set((x) => (x.offlineAfter = v)) },
+          { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, more: true, set: (v) => set((x) => (x.lookTimeout = v)) },
+          { kind: 'many', label: 'Tell', hint: 'When it goes offline, and when it’s back', none: 'Whoever its checks tell', value: h.tell ?? [], options: agentOptions(s), more: true, set: (v) => set((x) => (x.tell = v)) },
+          { kind: 'text', label: 'Message when it goes offline', value: h.downText, placeholder: '{{.HostName}} has gone offline', more: true, set: (v) => set((x) => (x.downText = v)) },
+          { kind: 'text', label: 'Message when it’s back', value: h.backText, placeholder: '{{.HostName}} is back', more: true, set: (v) => set((x) => (x.backText = v)) },
+          ...(by === 'tls' ? [{ kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: h.skipVerify, more: true, set: (v) => set((x) => (x.skipVerify = v)) } as Row] : []),
+        ],
+      },
+    ];
+  },
+  test: { label: 'Test', run: ({ by: _, ...h }) => api.tryHost(h), good: (t) => `It works: ${facts(t)}` },
+};
+
+const day = (at: string | null) => (at ? Date.parse(at) : 0);
+const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
+
+const agents: List<Agent> = {
+  add: 'Add an agent',
+  remove: 'Remove this agent',
+  removeText: (a) => `Checks that tell ${a.name} no longer do.`,
+  of: (s) => s.agents ?? [],
+  put: (s, l) => {
+    s.agents = l;
+    const left = new Set(l.map((a) => a.id)), only = (ids: string[] | null) => ids?.filter((id) => left.has(id)) ?? null;
+    s.checks?.forEach((c) => (c.tell = only(c.tell)));
+    s.hosts.forEach((h) => (h.tell = only(h.tell)));
+    s.messages.startTell = only(s.messages.startTell);
+  },
+  fresh: (s) => ({ id: newID(), name: '', service: 'telegram', details: {}, off: false, everyCheck: !(s.agents ?? []).length, level: '', burstLimit: 0, burstWindow: '5m', dailyLimit: 0, dropQuietly: false, pauseOnFull: true, pausedUntil: null, wording: null }),
+  card: (a, s) => {
+    const used = (s.checks ?? []).filter((c) => c.tell?.includes(a.id)).length, service = SERVICES[a.service]?.name ?? a.service;
+    return { id: a.id, title: a.name, text: `${service}, used by ${a.everyCheck ? 'every check' : plural(used, 'check')}`, note: a.off ? 'Turned off' : (trouble.value[a.id] ?? (pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : '')), on: !a.off && !trouble.value[a.id] && !pausedNow(a) };
+  },
+  form: (a, set, _, isNew) => {
+    const service = SERVICES[a.service];
+    const fields = (service?.fields ?? []).filter((f) => !f.when || f.when(a.details)).map((f): Row => {
+      const value = a.details[f.name] ?? '', put = (v: string) => set((x) => (x.details[f.name] = v)), base = { label: f.label, hint: f.hint, more: f.more };
+      if (f.yes) return { ...base, kind: 'switch', value: value === 'true', set: (v) => put(v ? 'true' : '') };
+      if (f.options) return { ...base, kind: 'pick', value, options: f.options, set: put };
+      if (f.long) return { ...base, kind: 'long', value, set: put };
+      return { ...base, kind: 'text', type: f.secret ? 'password' : 'text', value, placeholder: f.placeholder ?? (f.secret ? PLACE_SECRET : ''), set: put };
+    });
+    const until = pausedNow(a) ? 'kept' : '';
+    return [
+      {
+        rows: [
+          ...(isNew ? [{ kind: 'pick', label: 'Service', hint: service?.about, value: a.service, options: Object.entries(SERVICES).map(([value, x]) => ({ value, label: x.name })), set: (v) => set((x) => { x.service = v; x.details = {}; }) } as Row] : []),
+          { kind: 'text', label: 'Name', value: a.name, placeholder: `For example ${service?.name} – me`, set: (v) => set((x) => (x.name = v)) },
+          ...fields,
+          { kind: 'switch', label: 'Turned on', value: !a.off, set: (v) => set((x) => (x.off = !v)) },
+          { kind: 'switch', label: 'Use it for every check', hint: 'You can still pick others for a single check', value: a.everyCheck, set: (v) => set((x) => (x.everyCheck = v)) },
+          {
+            kind: 'pick', label: 'Pause it', value: until,
+            options: [{ value: '', label: 'Not paused' }, ...(until ? [{ value: 'kept', label: `Until ${clock.value.when(day(a.pausedUntil), now.value)}` }] : []), { value: 'hour', label: 'For 1 hour' }, { value: 'day', label: 'For 24 hours' }, { value: 'week', label: 'For a week' }],
+            set: (v) => set((x) => (x.pausedUntil = v === 'kept' ? x.pausedUntil : v ? new Date(Date.now() + { hour: HOUR, day: DAY, week: 7 * DAY }[v]!).toISOString() : null)),
+          },
+          { kind: 'pick', label: 'What it gets', value: a.level, options: options({ '': 'Same as for all', needed: 'Only when I’m needed', problems: 'Every problem', everything: 'Everything', summary: 'Daily summary only' }), more: true, set: (v) => set((x) => (x.level = v)) },
+          { kind: 'count', label: 'Most at once', hint: 'Messages that need you are always sent', value: a.burstLimit, none: 'No limit', more: true, set: (v) => set((x) => (x.burstLimit = v)) },
+          ...(a.burstLimit ? [{ kind: 'length', label: 'Counted over', value: a.burstWindow, more: true, set: (v) => set((x) => (x.burstWindow = v)) } as Row] : []),
+          { kind: 'count', label: 'Most in a day', value: a.dailyLimit, none: 'No limit', more: true, set: (v) => set((x) => (x.dailyLimit = v)) },
+          { kind: 'pick', label: 'When it hits a limit', value: a.dropQuietly ? 'drop' : 'pause', options: options({ pause: 'Pause it and show it on the bell', drop: 'Drop the rest quietly' }), more: true, set: (v) => set((x) => (x.dropQuietly = v === 'drop')) },
+          { kind: 'switch', label: 'Pause it if the service says it’s had too many', value: a.pauseOnFull, more: true, set: (v) => set((x) => (x.pauseOnFull = v)) },
+          { kind: 'button', label: 'Wording', hint: Object.keys(a.wording ?? {}).length ? 'You changed some of the words' : 'Your own words for each kind of message', button: 'Change the words', more: true, press: () => openWording(a, set) },
+        ],
+      },
+    ];
+  },
+  test: { label: 'Send a test', run: api.tryAgent, good: () => 'Sent. Did it arrive?' },
+};
+
+const uses = (address: string) => {
+  const host = address.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  return apps.value.filter((a) => (a.image.includes('/') && /[.:]/.test(a.image.split('/')[0]!) ? a.image.split('/')[0] : 'docker.io') === host).length;
+};
+
+const registries: List<Registry> = {
+  add: 'Add a registry',
+  remove: 'Remove this registry',
+  removeText: (r) => `Apps from ${r.address} can then be checked only if their images are public.`,
+  of: (s) => s.registries ?? [],
+  put: (s, l) => (s.registries = l),
+  fresh: () => ({ id: newID(), name: '', address: apps.value.find((a) => a.update?.noLogin)?.update?.noLogin ?? '', user: '', password: '', skipVerify: false }),
+  card: (r) => ({ id: r.id, title: r.name || r.address, text: `${r.address}, ${r.user ? `signed in as ${r.user}` : r.password ? 'with a token' : 'public'}`, note: plural(uses(r.address), 'app'), on: true }),
+  form: (r, set) => [
+    {
+      rows: [
+        { kind: 'text', label: 'Name', value: r.name, placeholder: 'For example Harbor', set: (v) => set((x) => (x.name = v)) },
+        { kind: 'text', label: 'Address', hint: 'The first part of the image’s name. It’s how an app is matched to its login', value: r.address, placeholder: 'registry.example.com', set: (v) => set((x) => (x.address = v.trim())) },
+        { kind: 'text', label: 'Username', hint: 'A read-only account is enough', value: r.user, set: (v) => set((x) => (x.user = v)) },
+        { kind: 'text', type: 'password', label: 'Password or token', value: r.password, placeholder: PLACE_SECRET, set: (v) => set((x) => (x.password = v)) },
+        { kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: r.skipVerify, more: true, set: (v) => set((x) => (x.skipVerify = v)) },
+      ],
+    },
+  ],
+  test: { label: 'Test', run: api.tryRegistry, good: () => 'It accepted the login.' },
+};
+
+const windows: List<Window> = {
+  add: 'Add a window',
+  remove: 'Remove this window',
+  removeText: (w) => `Chowkidar no longer holds back during ${w.title}.`,
+  of: (s) => s.windows ?? [],
+  put: (s, l) => (s.windows = l),
+  fresh: (s) => ({ id: newID(), title: '', active: true, everything: true, strategy: 'recur-day-of-week', onStart: 'allow-finish', recurWeekly: { weekdays: [0], timeOfDay: '02:00', durationMinutes: 60 }, timezone: s.server.scheduleZone, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }),
+  card: (w, s) => {
+    const names = w.everything ? ['Everything'] : [...(w.dockerHostIDs ?? []).map((id) => s.hosts.find((h) => h.id === id)?.name ?? '?'), ...(w.jobIDs ?? []).map((id) => s.checks?.find((c) => c.id === id)?.name ?? '?')];
+    return { id: w.id, title: w.title, text: sayWindow(w, clock.value, now.value), note: w.active ? names.join(', ') : 'Turned off', on: w.active };
+  },
+  form: windowForm,
+  flip: (w) => {
+    w.active = !w.active;
+    w.updatedAt = new Date().toISOString();
+  },
+};
+
+const logins: List<Login> = {
+  add: 'Add a login',
+  remove: 'Remove this login',
+  removeText: (l) => `Checks that sign in with ${l.name} must be given another first.`,
+  of: (s) => s.logins ?? [],
+  put: (s, l) => (s.logins = l),
+  fresh: () => ({ id: newID(), name: '', user: '', password: '' }),
+  card: (l, s) => ({ id: l.id, title: l.name, text: l.user ? `Username ${l.user}` : 'A token', note: `Used by ${plural((s.checks ?? []).filter((c) => c.target.login === l.id).length, 'check')}`, on: true }),
+  form: (l, set) => [
+    {
+      rows: [
+        { kind: 'text', label: 'Name', hint: 'How you’ll find it in a check', value: l.name, placeholder: 'For example orders, read-only', set: (v) => set((x) => (x.name = v)) },
+        { kind: 'text', label: 'Username', hint: 'Leave it empty for a token', value: l.user, set: (v) => set((x) => (x.user = v)) },
+        { kind: 'text', type: 'password', label: 'Password or token', value: l.password, placeholder: PLACE_SECRET, set: (v) => set((x) => (x.password = v)) },
+      ],
+    },
+  ],
+};
+
+const scripts: List<Script> = {
+  add: 'Add a script',
+  remove: 'Remove this script',
+  removeText: (x) => `${x.name} is no longer offered in checks. The file itself stays.`,
+  of: (s) => s.scripts ?? [],
+  put: (s, l) => (s.scripts = l),
+  fresh: () => ({ id: newID(), name: '', path: '/config/scripts/', off: false }),
+  card: (x) => ({ id: x.id, title: x.name, text: x.path, note: x.off ? 'Turned off' : '', on: !x.off }),
+  form: (x, set) => [
+    {
+      rows: [
+        { kind: 'text', label: 'Name', value: x.name, placeholder: 'For example Heal the download client', set: (v) => set((y) => (y.name = v)) },
+        { kind: 'text', label: 'File', hint: 'Where it is inside Chowkidar’s own container', value: x.path, set: (v) => set((y) => (y.path = v.trim())) },
+        { kind: 'switch', label: 'Offer it in checks', value: !x.off, set: (v) => set((y) => (y.off = !v)) },
+      ],
+    },
+  ],
+  test: { label: 'Dry run', run: (x) => api.tryScript('', '', runFile(x.path)), good: (t) => t.output.trim().split('\n').pop() || t.why },
+};
+
+/** A check's script that hands over to a file. */
+export const runFile = (path: string) => `#!/usr/bin/env bash\nexec '${path.replaceAll("'", `'\\''`)}' "$@"\n`;
+
+/** Every list page, by its address. */
+export const LISTS = { 'docker-hosts': hosts, notifications: agents, registries, maintenance: windows, logins, scripts } as unknown as Record<string, List<{ id: string }>>;

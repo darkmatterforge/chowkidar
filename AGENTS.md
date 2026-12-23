@@ -44,15 +44,14 @@ For a person, Claude or any other assistant.
 | `internal/legacy` | Brings a setup from 0.x across |
 | `ui` | The pages: TypeScript and Preact in `ui/src`, built into `ui/dist` |
 
-`cmd/server`, `internal/config`, `internal/crypto`, `internal/dockerhealth`, `internal/history`, `internal/notify`,
-`internal/worker` and `web/` are version 0.x, kept as the reference until 1.0 does everything they do. Don't change
-them, and don't use them from new code.
+Version 0.x is on `main` until 1.0 is released; look there for how it did something.
 
 ## Tests and checks
 
 - A change comes with its test, named after the behaviour it protects. A fixed fault gets a test that fails without
   the fix.
 - `./check.sh` must pass: formatting, vet, the linter, and all tests with the race detector.
+- `./test.sh` works through the pages in a browser against a real Docker, on a desktop and a phone.
 - The tests that need a real Docker are behind a tag: `go test -tags docker ./internal/docker ./internal/probe`.
 
 ## Changes

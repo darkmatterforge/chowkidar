@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 
 	"chowkidar/internal/act"
 	"chowkidar/internal/docker"
 	"chowkidar/internal/logfile"
+	"chowkidar/internal/maintenance"
 	"chowkidar/internal/measure"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/registry"
@@ -27,15 +29,18 @@ import (
 	"chowkidar/ui"
 )
 
-const tidyEvery = time.Hour
+const (
+	tidyEvery = time.Hour
+	keepPast  = 7 * 24 * time.Hour // a maintenance window that is over
+)
 
 // engine is everything that works together, set up for one version of the settings.
 type engine struct {
-	file    *store.Store
-	keep    *settings.Keeper
-	logs    string
-	address string
-	first   bool
+	file  *store.Store
+	keep  *settings.Keeper
+	logs  string
+	front *web.Front
+	first bool
 
 	log     *slog.Logger
 	client  *http.Client
@@ -46,7 +51,8 @@ type engine struct {
 	meter   measure.Meter
 	does    act.Doer
 	watcher *watch.Watcher
-	server  *web.Server
+
+	releases *releases
 }
 
 // run works until ctx ends or the settings need a fresh engine.
@@ -71,22 +77,17 @@ func (e *engine) run(ctx context.Context) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	var parts sync.WaitGroup
-	var served error
-	parts.Go(func() {
-		defer stop() // without its page there is no point going on
-		served = e.server.Run(ctx, e.address)
-	})
 	parts.Go(func() { e.voice.Run(ctx) })
 	parts.Go(func() { e.work(ctx, s) })
 	parts.Go(func() { e.restless(ctx, s, stop) })
 	parts.Wait()
 	e.log.Info("STOPPED")
-	return served
+	return nil
 }
 
 // work starts watching, after the delay a person set for a machine that is starting up.
 func (e *engine) work(ctx context.Context, s settings.Settings) {
-	e.log.Info("STARTED", "version", version, "hosts", len(e.dockers), "checks", len(s.Checks), "address", e.address)
+	e.log.Info("STARTED", "version", version, "hosts", len(e.dockers), "checks", len(s.Checks))
 	if e.first {
 		e.voice.Started()
 		if s.Server.StartDelay > 0 {
@@ -103,6 +104,7 @@ func (e *engine) work(ctx context.Context, s settings.Settings) {
 	parts.Go(func() { e.watcher.Run(ctx) })
 	parts.Go(func() { e.meter.Run(ctx) })
 	parts.Go(func() { e.tidy(ctx) })
+	parts.Go(func() { e.releases.run(ctx) })
 	parts.Wait()
 }
 
@@ -135,6 +137,7 @@ func builtFrom(s settings.Settings) any {
 func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	e.client = client(s.Server)
 	e.dockers = connect(s, e.log)
+	e.releases = &releases{client: e.client, address: latestRelease}
 	e.outside = probe.NewOutside(settings.Outside, func() []probe.Check { return e.keep.Get().Probes() }, e.client, e.file)
 	e.does = act.Doer{Hosts: map[string]act.Docker{}}
 	e.meter = measure.Meter{Outside: e.outside, Memory: e.file, Log: e.log}
@@ -158,14 +161,18 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	if err := e.watcher.Load(ctx); err != nil {
 		return err
 	}
-	e.server, err = web.New(ctx, web.Parts{
+	pages, err := web.New(ctx, web.Parts{
 		Settings: e.keep, File: e.file, Watcher: e.watcher, Outside: e.outside, Voice: e.voice, Updates: e.updates,
-		Web: e.client, Log: e.log, Version: version, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
+		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
 		TryRegistry: func(ctx context.Context, r settings.Registry) error {
 			return registry.Try(ctx, r.Address, registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify}, e.client.Transport)
 		},
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	e.front.Use(pages.Handler())
+	return nil
 }
 
 // tidy removes what has been kept long enough.
@@ -180,12 +187,27 @@ func (e *engine) tidy(ctx context.Context) {
 			e.log.Info("REMOVED old history", "lines", n)
 		}
 		e.updates.Tidy(ctx, now)
+		if err := e.dropPastWindows(ctx, now); err != nil {
+			e.log.Error("could not remove past maintenance windows", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
 	}
+}
+
+// dropPastWindows removes windows that were for one time only, a while after it.
+func (e *engine) dropPastWindows(ctx context.Context, now time.Time) error {
+	past := func(w maintenance.Window) bool { return w.Single != nil && now.Sub(w.Single.End) > keepPast }
+	if !slices.ContainsFunc(e.keep.Get().Windows, past) {
+		return nil
+	}
+	return e.keep.Change(ctx, func(s *settings.Settings) error {
+		s.Windows = slices.DeleteFunc(s.Windows, past)
+		return nil
+	})
 }
 
 // connect prepares every Docker host that is turned on.

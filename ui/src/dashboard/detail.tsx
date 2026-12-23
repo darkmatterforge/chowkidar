@@ -1,0 +1,280 @@
+// One app: how it is, what happened to it, its versions, and how it is watched.
+
+import type { JSX } from 'preact';
+import { api } from '../api/client';
+import type { App, Check } from '../api/types';
+import { activity, checkNames, clock, hostName, lookSoon, now, trouble } from '../lib/live';
+import { link } from '../lib/router';
+import { narrow } from '../lib/screen';
+import { loadSettings, saved } from '../lib/settings';
+import { brief, DAY, fromSpan, sayEvery } from '../lib/time';
+import { DOWN, outages, percentUp, sayPercent, spent, strip } from '../lib/uptime';
+import { isBad, kindOf, stateWord, toneOf } from '../lib/words';
+import { attempt, Strip } from '../parts/controls';
+import { Cross, PausedAll, PausedOne } from '../parts/icons';
+import { apps } from '../lib/live';
+import { Charts } from './charts';
+import { inSlot, markOf } from './feed';
+import { back, downThen, leave, period, pickedApp, slots, stretches, tab } from './state';
+import { Cursor, Scrubber } from './timeline';
+import { VersionBar, Versions } from './versions';
+
+export function Detail(): JSX.Element {
+  const app = pickedApp.value;
+  if (!app)
+    return (
+      <div class="feed">
+        <h2>That app isn’t here</h2>
+        <p class="mute">It was removed, or it has another name now.</p>
+        <button type="button" class="button" onClick={leave}>
+          Show everything
+        </button>
+      </div>
+    );
+  const tabs = app.kind ? ['Overview', 'Setup'] : ['Overview', 'Versions', 'Setup'], at = tabs.includes(tab.value) ? tab.value : 'Overview';
+  return (
+    <>
+      <Head app={app} />
+      <HeldBar app={app} />
+      {app.kind ? <AnswerBar app={app} /> : <VersionBar app={app} />}
+      <div role="group" aria-label="Section" class="tabs">
+        {tabs.map((t) => (
+          <button key={t} type="button" aria-pressed={t === at} onClick={() => (tab.value = t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {at === 'Overview' && <Overview app={app} />}
+      {at === 'Versions' && <Versions app={app} />}
+      {at === 'Setup' && <Setup app={app} />}
+    </>
+  );
+}
+
+const checkOf = (a: App): Check | undefined => (saved.value?.settings.checks ?? []).find((c) => c.id === a.check);
+
+/** How it is, in a sentence. */
+function sentence(a: App): string {
+  const at = (iso: string | null) => (iso ? Date.parse(iso) : 0), tries = checkOf(a)?.maxTries;
+  if (back.value) return downThen(a) ? `Down for ${brief(downThen(a))} at this point` : 'Fine at this point';
+  const long = a.since ? ` for ${brief(now.value - at(a.since))}` : '';
+  const next = a.next && at(a.next) > now.value ? ` Next look at ${clock.value.time(at(a.next))}.` : '';
+  switch (a.state) {
+    case 'failing':
+      return a.why === 'unhealthy' ? `Unhealthy${long}. It is fixed after enough bad checks in a row.` : `${stateWord(a)}${long}: ${a.why}.`;
+    case 'fixing':
+      return `Being fixed now${a.tries ? `, try ${a.tries}${tries ? ` of ${tries}` : ''}` : ''}.`;
+    case 'settling':
+      return `Waiting to see if try ${Math.max(a.tries, 1)}${tries ? ` of ${tries}` : ''} helped.${next}`;
+    case 'needs-you':
+      return `It needs you${long ? `, down${long}` : ''}: ${a.why}.`;
+    case 'unknown':
+      return `Can’t tell how it is: ${a.why}.`;
+    case 'stopped':
+      return 'Stopped, and left that way until you start it.';
+    case 'paused':
+      return 'Not being checked.';
+    case '':
+      return `Running, but no check covers it. Docker says: ${a.why || 'nothing'}.`;
+  }
+  return a.result === 'starting' ? 'Starting, waiting for its first health check.' : 'Healthy';
+}
+
+function Head({ app }: { app: App }): JSX.Element {
+  const down = app.result === 'stopped' || app.why.startsWith('crashed');
+  const press = (action: string, words: string) => attempt(() => api.act(app.host, app.name, action), words).then(lookSoon);
+  const pause = () => attempt(async () => {
+    await api.pauseApp(app.host, app.name, true);
+    await loadSettings();
+  }, `Only ${app.name} is paused.`).then(lookSoon);
+  return (
+    <div class="detail-head">
+      <div class="grow">
+        <h2>{app.name}</h2>
+        <p class={`long note ${back.value ? (downThen(app) ? 'bad' : 'good') : toneOf(app)}`}>{sentence(app)}</p>
+        <p class="mute">{app.kind ? `${kindOf(app).one}, ${app.address}` : `${app.group} on ${hostName(app.host)}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}</p>
+      </div>
+      <div class="actions">
+        {app.kind ? (
+          <button type="button" class="button main" onClick={() => press('check', `Checking ${app.name} now.`)}>
+            Check now
+          </button>
+        ) : (
+          <button type="button" class="button main" disabled={app.state === 'fixing' || app.doing} onClick={() => press(down ? 'start' : 'restart', `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`)}>
+            {down ? 'Start' : 'Restart'}
+          </button>
+        )}
+        {!app.kind && !down && (
+          <button type="button" class="button" disabled={app.state === 'fixing' || app.doing} onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}>
+            Stop
+          </button>
+        )}
+        {!back.value && app.check && !app.alone && (
+          <button type="button" class="button" onClick={pause}>
+            Pause this app
+          </button>
+        )}
+        {app.state === 'needs-you' && !app.kind && (
+          <button type="button" class="button" onClick={() => press('resume', `Watching ${app.name} again, with a fresh count of tries.`)}>
+            Resume monitoring
+          </button>
+        )}
+        {!narrow.value && (
+          <button type="button" class="button square" aria-label="Close, and show everything’s activity" title="Show everything’s activity" onClick={leave}>
+            <Cross size={14} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Says that it is paused, and whether that is this app alone or its whole check. */
+function HeldBar({ app }: { app: App }): JSX.Element | null {
+  if (!app.held || back.value || app.doing) return null;
+  const check = checkOf(app), name = check?.name ?? 'Its check';
+  if (!app.alone && !check?.paused) return <div class="held" role="status"><div class="grow"><strong>Nothing is done to it for now</strong><p>{app.held}.</p></div></div>;
+  const mates = apps.value.filter((a) => a.check === app.check).length;
+  const resume = () => attempt(async () => {
+    if (app.alone) await api.pauseApp(app.host, app.name, false);
+    else await api.pauseCheck(app.check, false);
+    await loadSettings();
+  }, `${app.alone ? app.name : name} carries on from where it was.`).then(lookSoon);
+  return (
+    <div class="held" role="status">
+      {app.alone ? <PausedOne /> : <PausedAll />}
+      <div class="grow">
+        <strong>{app.alone ? `Only ${app.name} is paused` : `Paused with ${name}`}</strong>
+        <p>
+          {app.alone
+            ? `Nothing will check it, restart it or message you about it. ${check?.paused ? `${name} is paused too.` : 'Your other apps carry on.'}`
+            : `You paused the whole check, so ${mates > 1 ? `all ${mates} of its apps wait` : 'it waits'}. Apps with a check of their own carry on.`}
+        </p>
+      </div>
+      <button type="button" class="button" onClick={resume}>
+        {app.alone || mates < 2 ? `Resume ${app.alone ? app.name : name}` : `Resume all ${mates}`}
+      </button>
+    </div>
+  );
+}
+
+/** For something outside Docker: what its last answer was. */
+function AnswerBar({ app }: { app: App }): JSX.Element {
+  return (
+    <div class={isBad(app) ? 'answer red' : 'answer'}>
+      <strong>{app.result === 'good' ? 'Its last answer was good' : app.why ? `The last look: ${app.why}` : 'No answer yet'}</strong>
+      {(app.facts ?? []).map((f) => (
+        <span key={f.name}>
+          {f.name}: <b>{f.value}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const SPANS: [string, number][] = [['24 hours', DAY], ['7 days', 7 * DAY], ['30 days', 30 * DAY], ['90 days', 90 * DAY]];
+
+function Overview({ app }: { app: App }): JSX.Element {
+  const list = stretches(app), end = slots.value.now, start = slots.value.from(0), up = percentUp(list, start, end), c = clock.value;
+  const mine = activity.value.filter((h) => h.host === app.host && h.app === app.name);
+  const updates = mine.filter((h) => h.sort === 'update').map((h) => Math.floor((h.at - start) / slots.value.width)).filter((i) => i >= 0);
+  return (
+    <div class="overview">
+      <p class="uptime">
+        <span>{up === null ? 'Not measured' : `${sayPercent(up)} up`}</span>
+        <span class="mute">over {period.value.words}</span>
+      </p>
+      <div class="over tall">
+        <Strip bars={strip(list, slots.value)} slots={slots.value.count} height={62} label={`${sayPercent(up)} uptime over ${period.value.words}`} />
+        <Cursor frame />
+        <Scrubber label={`Look back in time for ${app.name}`} />
+      </div>
+      <svg class="marks" viewBox={`0 0 ${slots.value.count} 10`} height="10" preserveAspectRatio="none" aria-hidden="true">
+        <path d={[...new Set(updates)].map((i) => `M${i + 0.5} 0l.7 10h-1.4z`).join('')} fill="var(--up)" />
+      </svg>
+      <div class="row small mute">
+        <span>{c.when(start, end)}</span>
+        <span>Now</span>
+      </div>
+      <div class="columns">
+        <div class="wide">
+          <h3>Activity</h3>
+          {!mine.length && <p class="mute">Nothing in the last 90 days. No problems, restarts or updates.</p>}
+          {mine.slice(0, 40).map((h) => (
+            <div key={h.id} class={inSlot(h) ? 'event on' : 'event'}>
+              <span class={markOf(h)} aria-hidden="true" />
+              <div class="grow">
+                <div class="row">
+                  <strong>{h.title}</strong>
+                  <span class="mute small">{c.when(h.at, end)}</span>
+                </div>
+                <div class={h.end === null ? 'say bad' : 'say'}>{h.text}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div class="thin">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Last</th>
+                <th scope="col">Up</th>
+                <th scope="col">Problems</th>
+                <th scope="col">Down</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SPANS.map(([name, length]) => {
+                const down = spent(list, DOWN, end - length, end), pct = percentUp(list, end - length, end);
+                return (
+                  <tr key={name}>
+                    <th scope="row">{name}</th>
+                    <td>
+                      <b>{sayPercent(pct)}</b>
+                    </td>
+                    <td>{pct === null ? 'n/a' : outages(list, end - length, end)}</td>
+                    <td>{pct === null ? 'n/a' : down ? brief(down) : 'None'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Charts app={app} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ACTION: Record<string, string> = { '': 'Only tell me', restart: 'Restart it', start: 'Start it', stop: 'Stop it', script: 'Run a script' };
+
+function Setup({ app }: { app: App }): JSX.Element {
+  const c = checkOf(app), agents = saved.value?.settings.agents ?? [];
+  const told = agents.filter((a) => !a.off && (a.everyCheck || c?.tell?.includes(a.id)));
+  const rows: [string, string][] = [['Group', app.group], ['Check', c?.name ?? 'None'], ...(app.kind ? [] : ([['Docker host', hostName(app.host)], ['Image', app.image]] as [string, string][]))];
+  if (c)
+    rows.push(
+      ['When it fails', c.fixApp.name && c.action === 'restart' ? `Restart ${c.fixApp.name}` : (ACTION[c.action] ?? c.action)],
+      ['How it’s checked', app.kind ? `${kindOf(app).one}, ${app.address}` : c.healthScript ? 'Your own health script' : 'Docker’s own health status'],
+      ['Checked every', sayEvery(fromSpan(c.every))],
+      ['Gives up after', c.maxTries ? `${c.maxTries} tries` : 'Never'],
+      ['Counts as fixed after', `${c.goodChecks} good checks`],
+      ['Tells', told.map((a) => a.name + (trouble.value[a.id] ? ' (in trouble)' : '')).join(', ') || 'No one'],
+    );
+  return (
+    <div class="setup">
+      <dl>
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <a class="button" {...link(c ? `/settings/checks/${c.id}` : `/settings/checks/new?for=${encodeURIComponent(app.name)}`)}>
+        {c ? 'Change this check' : 'Add a check for it'}
+      </a>
+    </div>
+  );
+}
+

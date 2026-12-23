@@ -32,7 +32,7 @@ func (s Settings) Watch(now time.Time) watch.Setup {
 		out.PausedApps = append(out.PausedApps, rules.App(a))
 	}
 	for _, w := range maintenance.Open(s.Windows, now) {
-		out.Windows = append(out.Windows, rules.Window{Name: w.Title, All: w.Everything, Hosts: w.DockerHostIDs, Checks: w.JobIDs})
+		out.Windows = append(out.Windows, rules.Window{Name: w.Title, All: w.Everything, Hosts: w.DockerHostIDs, Checks: w.JobIDs, Stops: w.OnStart == maintenance.CancelRunning})
 	}
 	return out
 }

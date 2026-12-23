@@ -21,9 +21,9 @@ updates:
       interval: weekly
     open-pull-requests-limit: 3
 
-  # Node/npm dependencies for E2E tests
+  # The pages and their tests
   - package-ecosystem: npm
-    directory: /tests/e2e
+    directory: /ui
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

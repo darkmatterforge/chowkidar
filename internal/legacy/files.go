@@ -143,7 +143,12 @@ type oldFiles struct {
 }
 
 // Found says whether the folder holds a setup from before version 1.0.
-func Found(dir string) bool {
+func Found(dir string, getenv func(string) string) bool {
+	for _, name := range []string{"CONTAINER_NAME", "CONTAINER_LABEL", "CONTAINER_ENV_VAR"} {
+		if getenv(name) != "" {
+			return true // a first check described where the container was made
+		}
+	}
 	for _, name := range []string{"config.yaml", "jobs.yaml", "rules.yaml", "auth.yaml"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return true

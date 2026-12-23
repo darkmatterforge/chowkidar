@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"chowkidar/internal/maintenance"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
@@ -57,6 +58,10 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 			}
 		}
 	}
+	if v := s.parts.Newer(); v != "" {
+		all = append(all, alert{ID: "release " + v, Say: "Chowkidar " + v + " is out", More: "You’re on " + s.parts.Version + "."})
+	}
+	all = append(all, maintained(set, time.Now())...)
 	apps, _, _ := s.parts.Updates.Apps()
 	private := map[string]bool{}
 	for _, a := range apps {
@@ -79,6 +84,20 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 	}
 	slices.SortStableFunc(shown, func(a, b alert) int { return cmp.Compare(age(b), age(a)) })
 	return shown, nil
+}
+
+// maintained tells about windows that are open, or open within a day.
+func maintained(set settings.Settings, now time.Time) (out []alert) {
+	const page = "/settings/maintenance"
+	for _, w := range maintenance.Open(set.Windows, now) {
+		out = append(out, alert{ID: "window " + w.ID + " " + now.Format(time.DateOnly), Say: w.Title + " is on", More: "Maintenance: what it covers is left alone.", Page: page})
+	}
+	for _, w := range set.Windows {
+		if at, ok := w.NextOccurrence(now); ok && at.Sub(now) < 24*time.Hour {
+			out = append(out, alert{ID: "window " + w.ID + " next " + at.Format(time.RFC3339), Say: w.Title + " starts soon", More: "What it covers is left alone from then on.", At: &at, Page: page})
+		}
+	}
+	return out
 }
 
 func age(a alert) int64 {

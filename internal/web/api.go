@@ -21,7 +21,7 @@ const (
 )
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) error {
-	return answer(w, map[string]string{"status": "ok"})
+	return answer(w, map[string]any{"status": "ok", "version": s.parts.Version, "since": s.began})
 }
 
 // hello tells the page what to show first.
@@ -186,6 +186,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	s.parts.Watcher.LookNow()
 	return s.getSettings(w, r)
 }
 
@@ -252,6 +253,7 @@ func (s *Server) pause(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	s.parts.Watcher.LookNow()
 	return answer(w, map[string]bool{"ok": true})
 }
 

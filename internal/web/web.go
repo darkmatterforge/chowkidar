@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -38,6 +37,7 @@ type Parts struct {
 	Log      *slog.Logger
 	Version  string
 	Pages    fs.FS
+	Newer    func() string // a newer release of Chowkidar itself, or empty
 	// TryHost connects to a Docker host as it is typed in a form.
 	TryHost func(ctx context.Context, h settings.Host) (containers int, err error)
 	// TryScript runs a script with DRY_RUN=1 for one container, which may be made up.
@@ -200,23 +200,4 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFileFS(w, r, s.parts.Pages, name)
-}
-
-// Run serves until ctx ends.
-func (s *Server) Run(ctx context.Context, address string) error {
-	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
-	if err != nil {
-		return err
-	}
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-	done := make(chan error, 1)
-	go func() { done <- srv.Serve(l) }()
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		return srv.Shutdown(stop)
-	}
 }

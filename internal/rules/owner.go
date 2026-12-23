@@ -41,6 +41,7 @@ type Window struct {
 	All    bool
 	Hosts  []string
 	Checks []string // check IDs
+	Stops  bool     // a fix that is running when it opens is stopped too
 }
 
 // Owner returns the one check that may act on the app: a check written for that
@@ -76,9 +77,18 @@ func HeldBy(a App, owner Check, pausedApps []App, open []Window) string {
 		return "paused with " + owner.Name
 	}
 	for _, w := range open {
-		if w.All || slices.Contains(w.Hosts, a.Host) || slices.Contains(w.Checks, owner.ID) {
+		if w.covers(a, owner) {
 			return "maintenance: " + w.Name
 		}
 	}
 	return ""
+}
+
+func (w Window) covers(a App, owner Check) bool {
+	return w.All || slices.Contains(w.Hosts, a.Host) || slices.Contains(w.Checks, owner.ID)
+}
+
+// StoppedBy says whether a window that is open wants running fixes of the app stopped.
+func StoppedBy(a App, owner Check, open []Window) bool {
+	return slices.ContainsFunc(open, func(w Window) bool { return w.Stops && w.covers(a, owner) })
 }

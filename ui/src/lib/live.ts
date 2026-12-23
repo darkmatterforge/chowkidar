@@ -1,0 +1,91 @@
+// What is happening now. One loop asks the server; every page reads these signals.
+
+import { computed, signal } from '@preact/signals';
+import { api } from '../api/client';
+import type { Alert, App, Entry, Hello, Look } from '../api/types';
+import { happenings } from './activity';
+import { Clock, DAY, fromSpan, HOUR } from './time';
+import { merge, type Uptime } from './uptime';
+
+const LONGEST = 90; // days of uptime and history to show
+const SOON = 2000; // between looks while something is being done
+
+export const hello = signal<Hello | null>(null);
+export const apps = signal<App[]>([]);
+export const lost = signal<Record<string, boolean>>({});
+export const looked = signal<string | null>(null);
+export const trouble = signal<Record<string, string>>({});
+export const uptime = signal<Uptime>(new Map());
+export const entries = signal<Entry[]>([]);
+export const alerts = signal<Alert[]>([]);
+export const hostNames = signal<Record<string, string>>({});
+export const checkNames = signal<Record<string, string>>({});
+export const look = signal<Look>({ graph: 'cards', theme: 'auto', period: '7d', groupBy: 'app', openHealthy: false, refreshEvery: '30s', zone: '' });
+export const loaded = signal(false);
+export const updated = signal(0); // when the last answer came
+export const problem = signal(''); // why there is no answer
+/** The moment everything on the page is drawn for. It moves with each answer. */
+export const now = signal(Date.now());
+
+export const clock = computed(() => new Clock(look.value.zone));
+export const activity = computed(() => happenings(entries.value));
+
+let timer = 0, running = false, quickUntil = 0;
+
+/** Reads everything once more, right away. */
+export async function refresh(): Promise<void> {
+  if (running) return;
+  running = true;
+  clearTimeout(timer);
+  try {
+    const first = !loaded.value;
+    const [a, spans, made, bell] = await Promise.all([api.apps(), api.uptime(first ? LONGEST * 24 : 1), api.history(0, first ? 5000 : 200), api.alerts()]);
+    apps.value = a.apps;
+    lost.value = a.lost;
+    looked.value = a.looked;
+    trouble.value = a.trouble;
+    uptime.value = merge(uptime.value, spans);
+    const known = new Set(made.map((e) => e.id));
+    entries.value = [...made, ...entries.value.filter((e) => !known.has(e.id))];
+    alerts.value = bell;
+    now.value = updated.value = Date.now();
+    problem.value = '';
+    loaded.value = true;
+  } catch (e) {
+    problem.value = (e as Error).message;
+  } finally {
+    running = false;
+    clearTimeout(timer);
+    const busy = Date.now() < quickUntil || apps.value.some((x) => x.doing || x.state === 'fixing');
+    if (watching) timer = window.setTimeout(refresh, busy ? SOON : Math.max(fromSpan(look.value.refreshEvery), SOON));
+  }
+}
+
+/** After something was pressed: looks often for a little while. */
+export function lookSoon(): void {
+  quickUntil = Date.now() + 20_000;
+  void refresh();
+}
+
+let watching = false;
+
+/** Starts or stops asking. A page that nobody sees doesn't ask. */
+export function watch(on: boolean): void {
+  watching = on && !document.hidden;
+  clearTimeout(timer);
+  if (watching) void refresh();
+}
+
+/** Forgets everything, for the next person who signs in. */
+export function forget(): void {
+  watch(false);
+  loaded.value = false;
+  apps.value = [];
+  entries.value = [];
+  alerts.value = [];
+  uptime.value = new Map();
+}
+
+export const hostName = (id: string) => (id === 'outside' ? 'Outside Docker' : (hostNames.value[id] ?? id));
+export const oldest = () => now.value - LONGEST * DAY;
+export const hours = (n: number) => n * HOUR;

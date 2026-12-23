@@ -1,0 +1,294 @@
+// The settings: the list of pages at the side, the open page, and the bar that saves.
+
+import type { JSX } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
+import type { Settings, Trial } from '../api/types';
+import { problem } from '../lib/live';
+import { go, link, parts, path } from '../lib/router';
+import { narrow } from '../lib/screen';
+import { change, dirty, draft, edit, problems, save, saved, saving, undo } from '../lib/settings';
+import { attempt, confirm, say } from '../parts/controls';
+import { Back } from '../parts/icons';
+import { CheckForm } from '../checks/form';
+import { CheckList } from '../checks/list';
+import { Groups } from './groups';
+import { LISTS, type List } from './lists';
+import { countOf, PAGES, type Page } from './pages';
+import { Password } from './password';
+import { Blocks, RowView, type Row } from './rows';
+import { Story } from './story';
+import { Wording } from './wording';
+
+const query = signal('');
+const NEW = 'new';
+
+export function SettingsPage(): JSX.Element {
+  const [, slug, item] = (void path.value, parts());
+  const page = PAGES.find((p) => p.slug === slug) ?? (narrow.value ? undefined : PAGES[0]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [slug, item]);
+  useEffect(() => {
+    const stay = (e: BeforeUnloadEvent) => dirty.value && e.preventDefault();
+    window.addEventListener('beforeunload', stay);
+    return () => window.removeEventListener('beforeunload', stay);
+  }, []);
+  if (!draft.value || !saved.value) return <main class="silent">{problem.value || 'Opening the settings…'}</main>;
+  const words = query.value.trim().toLowerCase();
+  const side = !narrow.value || !page;
+  return (
+    <main class="settings">
+      {side && <Nav at={words ? undefined : page} />}
+      {words ? <Results words={words} /> : page && <Section key={page.slug + (item ?? '')} page={page} item={item} />}
+      <SaveBar />
+      <Password />
+      <Wording />
+    </main>
+  );
+}
+
+function Nav({ at }: { at?: Page }): JSX.Element {
+  return (
+    <div class="nav">
+      <h1>Settings</h1>
+      <input class="field" type="search" aria-label="Search settings" placeholder="Search settings" value={query.value} onInput={(e) => (query.value = e.currentTarget.value)} />
+      <nav aria-label="Settings sections">
+        {PAGES.filter((p) => !p.parent).map((p) => {
+          const to = link(`/settings/${p.slug}`), here = at && (at.parent ?? at.slug) === p.slug;
+          return (
+            <a
+              key={p.slug}
+              href={to.href}
+              aria-current={here ? 'page' : undefined}
+              onClick={(e) => {
+                query.value = '';
+                to.onClick(e);
+              }}
+            >
+              <span>{p.title}</span>
+              <span class="mute">{countOf(p.slug)}</span>
+            </a>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
+  const s = draft.value!, list = LISTS[page.slug], base = `/settings/${page.slug}`, up = item ? base : `/settings${page.parent ? `/${page.parent}` : ''}`;
+  const upName = item ? page.title : page.parent ? 'Advanced' : 'Settings';
+  const add = page.slug === 'checks' ? 'Add a check' : list?.add;
+  return (
+    <section class="section" aria-label={page.title}>
+      {(narrow.value || page.parent || item) && (
+        <button type="button" class="go-back" onClick={() => go(up)}>
+          <Back />
+          {upName}
+        </button>
+      )}
+      <div class="section-head">
+        <div>
+          <h2>{item === NEW ? add : page.title}</h2>
+          {!item && <p class="mute">{page.intro}</p>}
+        </div>
+        {add && !item && (
+          <a class="button main" {...link(`${base}/${NEW}`)}>
+            {add}
+          </a>
+        )}
+      </div>
+      {page.slug === 'checks' ? (
+        item ? <CheckForm id={item === NEW ? undefined : item} /> : <CheckList />
+      ) : list && item ? (
+        <Item list={list} id={item === NEW ? undefined : item} base={base} />
+      ) : (
+        <>
+          {list && <Cards list={list} base={base} />}
+          {page.slug === 'groups' && <Groups />}
+          {page.blocks && <Blocks blocks={page.blocks(s)} />}
+          {page.slug === 'notifications' && <Story level={s.messages.level} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Cards({ list, base }: { list: List<{ id: string }>; base: string }): JSX.Element | null {
+  const s = saved.value!.settings, items = list.of(s);
+  if (!items.length) return <p class="panel nothing mute">None yet.</p>;
+  return (
+    <div class="panel">
+      {items.map((x) => (
+        <CardRow key={x.id} list={list} item={x} base={base} s={s} />
+      ))}
+    </div>
+  );
+}
+
+/** Runs a test and turns the answer into one line. */
+async function tryOut(list: List<{ id: string }>, item: { id: string }): Promise<{ ok: boolean; text: string }> {
+  try {
+    const t: Trial = await list.test!.run(item);
+    return { ok: t.ok, text: t.ok ? list.test!.good(t) : t.why };
+  } catch (e) {
+    return { ok: false, text: (e as Error).message };
+  }
+}
+
+function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { id: string }; base: string; s: Settings }): JSX.Element {
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false);
+  const c = list.card(item, s);
+  const test = async () => {
+    setBusy(true);
+    setNote(await tryOut(list, item));
+    setBusy(false);
+  };
+  const flip = () => attempt(() => change((x) => list.of(x).filter((y) => y.id === item.id).forEach(list.flip!)));
+  return (
+    <div class="item">
+      <span class={`dot ${c.on ? 'ok' : 'none'}`} aria-hidden="true" />
+      <div class="grow">
+        <strong>{c.title}</strong>
+        <p>{c.text}</p>
+      </div>
+      <div class={note ? (note.ok ? 'item-note' : 'item-note wrong') : 'item-note'} aria-live="polite">
+        {busy ? 'Trying…' : (note?.text ?? c.note)}
+      </div>
+      {list.test && (
+        <button type="button" class="button" disabled={busy} onClick={test}>
+          {list.test.label}
+        </button>
+      )}
+      {list.flip && (
+        <button type="button" class="button" onClick={flip}>
+          {c.on ? 'Turn off' : 'Turn on'}
+        </button>
+      )}
+      <a class="button" {...link(`${base}/${item.id}`)}>
+        Edit
+      </a>
+    </div>
+  );
+}
+
+/** The form for one thing in a list. A new one is kept apart until it is added. */
+function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; base: string }): JSX.Element {
+  const s = draft.value!;
+  const [fresh, setFresh] = useState(() => (id ? null : list.fresh(s))), [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState('');
+  const item = fresh ?? list.of(s).find((x) => x.id === id);
+  if (!item) return <p class="mute">That isn’t here any more.</p>;
+  const set = (f: (x: { id: string }) => void) => {
+    setNote(null);
+    if (fresh) {
+      const next = structuredClone(fresh);
+      f(next);
+      setFresh(next);
+    } else {
+      edit((x) => list.of(x).filter((y) => y.id === id).forEach(f));
+    }
+  };
+  const clean = (x: { id: string }) => {
+    const { by: _, ...rest } = x as { id: string; by?: string };
+    return rest;
+  };
+  const test = async () => {
+    setBusy(true);
+    setNote(await tryOut(list, item));
+    setBusy(false);
+  };
+  const add = async () => {
+    try {
+      await change((x) => list.put(x, [...list.of(x), clean(item)]));
+      say('Added.');
+      go(base);
+    } catch (e) {
+      setWrong((e as Error).message);
+    }
+  };
+  const remove = async () => {
+    const name = list.card(item, s).title;
+    if (!(await confirm({ title: `Remove ${name}?`, text: list.removeText(item), yes: 'Remove' }))) return;
+    if (await attempt(() => change((x) => list.put(x, list.of(x).filter((y) => y.id !== id))), `${name} is removed.`)) go(base);
+  };
+  return (
+    <>
+      <Blocks blocks={list.form(item, set, s, !!fresh)} />
+      {wrong && (
+        <p role="alert" class="wrong">
+          {wrong}
+        </p>
+      )}
+      <div class="ends">
+        {!fresh && (
+          <button type="button" class="button red" onClick={remove}>
+            {list.remove}
+          </button>
+        )}
+        <span class="grow">{note && <span class={note.ok ? 'note good' : 'note bad'}>{note.text}</span>}</span>
+        {list.test && (
+          <button type="button" class="button" disabled={busy} onClick={test}>
+            {busy ? 'Trying…' : list.test.label}
+          </button>
+        )}
+        {fresh && (
+          <button type="button" class="button main" onClick={add}>
+            {list.add}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Every setting whose name or explanation has the words, from every page. */
+function Results({ words }: { words: string }): JSX.Element {
+  const s = draft.value!, hits = PAGES.flatMap((p) => {
+    const rows = (p.blocks?.(s) ?? []).flatMap((b) => b.rows).filter((r) => `${r.label} ${r.hint ?? ''} ${p.title}`.toLowerCase().includes(words)), named = `${p.title} ${p.intro}`.toLowerCase().includes(words);
+    return rows.length || named ? [{ page: p, rows: rows as Row[] }] : [];
+  });
+  return (
+    <section class="section" aria-label="Search results">
+      <div class="section-head">
+        <h2>Search results</h2>
+      </div>
+      {!hits.length && <p class="mute">No setting matches “{query.value}”. Try another word.</p>}
+      {hits.map(({ page, rows }) => (
+        <div key={page.slug} class="panel">
+          <h3>
+            <button type="button" class="text-button" onClick={() => { query.value = ''; go(`/settings/${page.slug}`); }}>
+              {page.title}
+            </button>
+          </h3>
+          {rows.map((r) => (
+            <RowView key={r.label} row={r} />
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Appears while something isn't saved yet. */
+function SaveBar(): JSX.Element | null {
+  if (!dirty.value) return null;
+  return (
+    <div class="save-bar" role="status">
+      <div class="grow">
+        <strong>Not saved yet</strong>
+        {problems.value.map((p) => (
+          <p key={p} class="wrong">
+            {p}
+          </p>
+        ))}
+      </div>
+      <button type="button" class="button" onClick={undo}>
+        Undo
+      </button>
+      <button type="button" class="button main" disabled={saving.value} onClick={async () => (await save()) && say('Saved')}>
+        Save changes
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+// What surrounds every page: the header with the bell, and the footer.
+
+import type { ComponentChildren, JSX } from 'preact';
+import { useState } from 'preact/hooks';
+import { api } from '../api/client';
+import type { Alert } from '../api/types';
+import { alerts, clock, forget, hello, now } from '../lib/live';
+import { appPath, go, link } from '../lib/router';
+import { flipTheme } from '../lib/screen';
+import { attempt } from './controls';
+import { Back, Bell, Cog, Cross, Leave, Mark, Theme } from './icons';
+
+export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentChildren }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const unread = alerts.value.filter((a) => !a.read).length;
+  const signOut = () => attempt(async () => {
+    await api.signOut();
+    forget();
+    hello.value = await api.hello();
+  });
+  return (
+    <div class="page">
+      <header class={`top ${p.page}`}>
+        <a class="brand" {...link('/')}>
+          <Mark />
+          <span>Chowkidar</span>
+        </a>
+        {p.page !== 'dashboard' && (
+          <a class="quiet-link" {...link('/')}>
+            <Back size={16} />
+            Dashboard
+          </a>
+        )}
+        <span class="grow" />
+        <button type="button" class="tool" aria-expanded={open} aria-label={unread ? `Alerts, ${unread} unread` : 'Alerts'} onClick={() => setOpen(!open)}>
+          <Bell />
+          {unread > 0 && <span class="badge">{unread}</span>}
+        </button>
+        <button type="button" class="tool" aria-label="Switch light or dark" onClick={flipTheme}>
+          <Theme />
+        </button>
+        <a class="tool" aria-label="Settings" title="Settings" aria-current={p.page === 'settings' ? 'page' : undefined} {...link('/settings')}>
+          <Cog />
+        </a>
+        {!hello.value?.open && (
+          <button type="button" class="tool" aria-label="Sign out" title="Sign out" onClick={signOut}>
+            <Leave />
+          </button>
+        )}
+        {open && <Alerts close={() => setOpen(false)} />}
+      </header>
+      {p.children}
+      <footer class="bottom">
+        <span>Chowkidar {hello.value?.version}</span>
+        <span class="grow">A product by Dark Matter Forge</span>
+        <a href="https://github.com/darkmatterforge/chowkidar/issues">Report a problem</a>
+      </footer>
+    </div>
+  );
+}
+
+function Alerts(p: { close: () => void }): JSX.Element {
+  const list = alerts.value;
+  const did = (what: { gone?: string[]; read?: string[] }) => attempt(async () => (alerts.value = await api.bell(what)));
+  const open = (a: Alert) => {
+    p.close();
+    void did({ read: [a.id] });
+    go(a.page || (a.app ? appPath(a.host, a.app) : '/settings/docker-hosts'));
+  };
+  return (
+    <section class="alerts" aria-label="Alerts">
+      <div class="row">
+        <h2>Alerts</h2>
+        {list.length > 0 && (
+          <button type="button" class="text-button" onClick={() => did({ read: list.map((a) => a.id) })}>
+            Mark all as read
+          </button>
+        )}
+      </div>
+      {!list.length && <p class="mute">Nothing needs you.</p>}
+      {list.map((a) => (
+        <div key={a.id} class="alert">
+          <span class={`dot ${a.bad ? 'down' : 'warn'}`} aria-hidden="true" />
+          <button type="button" onClick={() => open(a)}>
+            <strong>{a.title}</strong>
+            <span>{a.text}</span>
+            {a.at && <span>{clock.value.when(Date.parse(a.at), now.value)}</span>}
+          </button>
+          <button type="button" class="tool" aria-label={`Dismiss: ${a.title}`} onClick={() => did({ gone: [a.id] })}>
+            <Cross />
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}

@@ -17,6 +17,7 @@ import (
 	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
+	"chowkidar/internal/web"
 )
 
 // version is set when it is built.
@@ -59,17 +60,24 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 	if err != nil {
 		return err
 	}
-	address := ":" + getenv("PORT")
-	if address == ":" {
-		address = ":8080"
+	port := getenv("APP_PORT")
+	if port == "" {
+		port = "8080"
 	}
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	front, served := &web.Front{}, make(chan error, 1)
+	go func() {
+		defer stop() // without its page there is no point going on
+		served <- front.Run(ctx, ":"+port)
+	}()
 	for first := true; ctx.Err() == nil; first = false {
-		e := &engine{file: file, keep: keep, logs: filepath.Join(dir, "logs"), address: address, first: first}
+		e := &engine{file: file, keep: keep, logs: filepath.Join(dir, "logs"), front: front, first: first}
 		if err := e.run(ctx); err != nil {
 			return err
 		}
 	}
-	return nil
+	return <-served
 }
 
 // load reads the settings. The first time, it brings an old setup across, or starts
@@ -79,7 +87,7 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 	if err != nil || ok {
 		return keep, err
 	}
-	if !legacy.Found(dir) {
+	if !legacy.Found(dir, getenv) {
 		return keep, keep.Change(ctx, func(s *settings.Settings) error {
 			if at := getenv("DOCKER_HOST"); at != "" {
 				s.Hosts[0].Address = at
