@@ -34,7 +34,7 @@ const query = (o: Record<string, string | number>) => new URLSearchParams(Object
 
 export const api = {
   hello: () => get<Hello>('/api/hello'),
-  signIn: (user: string, password: string, stay: boolean) => post('/api/sign-in', { user, password, stay }),
+  signIn: (user: string, password: string, stay: boolean) => post('/api/sign-in', { user, password, stay, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   signOut: () => post('/api/sign-out'),
   password: (now: string, next: string) => post('/api/password', { now, next }),
 

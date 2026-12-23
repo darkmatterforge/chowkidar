@@ -60,6 +60,7 @@ type login struct {
 	User     string `json:"user"`
 	Password string `json:"password"`
 	Stay     bool   `json:"stay"`
+	Zone     string `json:"zone"` // the browser's time zone, for the schedules of a new install
 }
 
 // signIn lets someone in. The first time ever, it makes the account.
@@ -79,6 +80,9 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 		if err := s.setPassword(r, in.User, in.Password); err != nil {
 			return err
 		}
+		if err := s.setZone(r, in.Zone); err != nil {
+			return err
+		}
 		return s.enter(w, r, in.Stay)
 	}
 	// The password is checked even for a wrong name, so both take as long.
@@ -94,6 +98,17 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	s.who.wrong = 0
 	s.who.mu.Unlock()
 	return s.enter(w, r, in.Stay)
+}
+
+// setZone makes schedules follow the person's own clock, unless a zone was set already.
+func (s *Server) setZone(r *http.Request, zone string) error {
+	if _, err := time.LoadLocation(zone); err != nil || zone == "" || s.settings.Get().Server.ScheduleZone != settings.Defaults().Server.ScheduleZone {
+		return nil
+	}
+	return s.settings.Change(r.Context(), func(n *settings.Settings) error {
+		n.Server.ScheduleZone = zone
+		return nil
+	})
 }
 
 func (s *Server) setPassword(r *http.Request, user, password string) error {

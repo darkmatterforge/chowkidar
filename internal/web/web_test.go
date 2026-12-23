@@ -153,7 +153,7 @@ func (r *rig) want(code int, holds string, method, path, body string, headers ..
 	return text
 }
 
-const good = `{"user":"ashish","password":"a long password","stay":true}`
+const good = `{"user":"ashish","password":"a long password","stay":true,"zone":"Pacific/Auckland"}`
 
 func TestNothingWithoutSigningIn(t *testing.T) {
 	r := newRig(t)
@@ -165,6 +165,9 @@ func TestNothingWithoutSigningIn(t *testing.T) {
 	r.want(400, "at least 8", "POST", "/api/sign-in", `{"user":"ashish","password":"short"}`)
 	r.want(200, "ok", "POST", "/api/sign-in", good) // the first one makes the account
 	r.want(200, "plex", "GET", "/api/apps", "")
+	if zone := r.keep.Get().Server.ScheduleZone; zone != "Pacific/Auckland" {
+		t.Errorf("schedules are in %s", zone)
+	}
 	r.client.Jar, _ = cookiejar.New(nil) // another browser
 	r.want(401, "", "GET", "/api/apps", "")
 	r.want(401, "don't go together", "POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`)
