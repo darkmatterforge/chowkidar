@@ -1,0 +1,45 @@
+package rules
+
+import "testing"
+
+func TestOwnerAndPause(t *testing.T) {
+	plex, sonarr := App{"tower", "plex"}, App{"tower", "sonarr"}
+	any := func(App) bool { return true }
+	media := Check{ID: "m", Name: "Media stack", Match: any}
+	own := Check{ID: "p", Name: "Plex", Only: true, Match: func(a App) bool { return a.Name == "plex" }}
+	paused := func(c Check) Check { c.Paused = true; return c }
+	off := func(c Check) Check { c.Off = true; return c }
+
+	for _, tc := range []struct {
+		name   string
+		checks []Check
+		apps   []App
+		open   []Window
+		app    App
+		owner  string
+		held   string
+	}{
+		{"its own check comes first", []Check{media, own}, nil, nil, plex, "p", ""},
+		{"a paused check hands nothing on", []Check{media, paused(own)}, nil, nil, plex, "p", "paused with Plex"},
+		{"a paused general check holds the apps that rely on it", []Check{paused(media), own}, nil, nil, sonarr, "m", "paused with Media stack"},
+		{"but not an app with its own check", []Check{paused(media), own}, nil, nil, plex, "p", ""},
+		{"pausing the app beats every check", []Check{media, own}, []App{plex}, nil, plex, "p", "you paused this app"},
+		{"the same name on another host carries on", []Check{media}, []App{{"edge", "sonarr"}}, nil, sonarr, "m", ""},
+		{"a check turned off hands on", []Check{off(own), media}, nil, nil, plex, "m", ""},
+		{"a host window holds everything on it", []Check{own}, nil, []Window{{Name: "Backup", Hosts: []string{"tower"}}}, plex, "p", "maintenance: Backup"},
+		{"another host's window doesn't", []Check{own}, nil, []Window{{Name: "Backup", Hosts: []string{"edge"}}}, plex, "p", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, ok := Owner(tc.checks, tc.app)
+			if !ok || c.ID != tc.owner {
+				t.Fatalf("owner=%q, want %q", c.ID, tc.owner)
+			}
+			if got := HeldBy(tc.app, c, tc.apps, tc.open); got != tc.held {
+				t.Errorf("held=%q, want %q", got, tc.held)
+			}
+		})
+	}
+	if _, ok := Owner([]Check{off(media)}, plex); ok {
+		t.Error("an app no check covers has no owner")
+	}
+}

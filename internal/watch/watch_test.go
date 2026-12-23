@@ -1,0 +1,179 @@
+package watch
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"chowkidar/internal/rules"
+	"chowkidar/internal/store"
+)
+
+type host struct {
+	name string
+	mu   sync.Mutex
+	apps map[string]rules.Result
+	down error
+	did  []string
+	hold chan struct{} // when set, actions wait for it
+}
+
+func (h *host) Name() string { return h.name }
+
+func (h *host) Look(context.Context) (map[string]rules.Reading, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := map[string]rules.Reading{}
+	for n, r := range h.apps {
+		out[n] = rules.Reading{Result: r, Why: string(r)}
+	}
+	return out, h.down
+}
+
+func (h *host) Act(_ context.Context, app, action string) error {
+	if h.hold != nil {
+		<-h.hold
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.did = append(h.did, action+" "+app)
+	return nil
+}
+
+type rig struct {
+	*Watcher
+	t     *testing.T
+	now   time.Time
+	setup Setup
+	log   bytes.Buffer
+	file  *store.Store
+	hosts []*host
+}
+
+func newRig(t *testing.T, path string, hosts ...*host) *rig {
+	t.Helper()
+	file, err := store.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+	r := &rig{t: t, now: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), file: file, hosts: hosts}
+	r.setup.Checks = []Check{{Check: rules.Check{ID: "all", Name: "Everything", Match: func(rules.App) bool { return true }}, Policy: rules.Defaults(), Every: time.Minute, Timeout: time.Second}}
+	list := make([]Host, len(hosts))
+	for i, h := range hosts {
+		list[i] = h
+	}
+	r.Watcher = New(file, func() Setup { return r.setup }, slog.New(slog.NewTextHandler(&r.log, nil)), func(store.Entry) {}, 2, list...)
+	r.Now = func() time.Time { return r.now }
+	if err := r.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func (r *rig) minutes(n int) {
+	for range n {
+		for _, h := range r.hosts {
+			r.Pass(r.t.Context(), h, time.Second)
+		}
+		r.running.Wait()
+		r.now = r.now.Add(time.Minute)
+	}
+}
+
+func TestFixesGoToTheRightHost(t *testing.T) {
+	tower := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Good}}
+	edge := &host{name: "edge", apps: map[string]rules.Result{"web": rules.Bad}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), tower, edge)
+	r.minutes(20)
+	if len(tower.did) != 0 || len(edge.did) != 3 {
+		t.Errorf("tower did %v, edge did %v", tower.did, edge.did)
+	}
+	for _, want := range []string{`msg=FAILING`, `msg=FIX app=web host=edge check=Everything why=bad action=restart try=1 of=3`, `msg=WAITING`, `next=00:03:00`, `msg=GAVE-UP`} {
+		if !strings.Contains(r.log.String(), want) {
+			t.Errorf("log has no %q:\n%s", want, r.log.String())
+		}
+	}
+}
+
+func TestAnOfflineHostIsNotJudged(t *testing.T) {
+	h := &host{name: "edge", apps: map[string]rules.Result{"web": rules.Bad}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	r.minutes(3)
+	h.down = errors.New("no route")
+	r.minutes(60)
+	got, _ := r.file.Records(t.Context())
+	if a := (rules.App{Host: "edge", Name: "web"}); got[a].State != rules.Unknown || got[a].Tries != 1 || len(h.did) != 1 {
+		t.Errorf("%+v did=%v", got[a], h.did)
+	}
+}
+
+func TestTriesAndPausesSurviveARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.db")
+	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Bad}}
+	first := newRig(t, path, h)
+	first.minutes(4) // two tries
+	second := newRig(t, path, h)
+	second.now = first.now
+	second.minutes(30)
+	if len(h.did) != 3 {
+		t.Errorf("%d restarts in all, want 3: a restart of Chowkidar must not reset the count", len(h.did))
+	}
+}
+
+func TestPauseTakesEffectAtOnce(t *testing.T) {
+	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Bad}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	r.minutes(2)
+	r.setup.PausedApps = []rules.App{{Host: "tower", Name: "web"}}
+	r.minutes(30)
+	if len(h.did) != 0 {
+		t.Errorf("a paused app was touched: %v", h.did)
+	}
+}
+
+func TestButtonsNeverRunBesideAFix(t *testing.T) {
+	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Bad}, hold: make(chan struct{})}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	web := rules.App{Host: "tower", Name: "web"}
+	for range 3 {
+		r.Pass(t.Context(), h, time.Second)
+		r.now = r.now.Add(time.Minute)
+	}
+	if err := r.Press(t.Context(), web, "stop", "admin"); !errors.Is(err, rules.ErrBusy) {
+		t.Errorf("press beside a fix: %v", err)
+	}
+	close(h.hold)
+	r.running.Wait()
+	if err := r.Press(t.Context(), web, "stop", "admin"); err != nil {
+		t.Error(err)
+	}
+	r.running.Wait()
+	if got := strings.Join(h.did, ","); got != "restart web,stop web" {
+		t.Error(got)
+	}
+	if err := r.Press(t.Context(), rules.App{Host: "tower", Name: "nope"}, "stop", "admin"); !errors.Is(err, ErrNoApp) {
+		t.Error(err)
+	}
+}
+
+func TestRemovedAppsAreForgotten(t *testing.T) {
+	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Good}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	r.minutes(1)
+	h.apps = nil
+	r.minutes(20)
+	if got, _ := r.file.Records(t.Context()); len(got) != 1 {
+		t.Error("forgotten while an update could still be running")
+	}
+	r.minutes(20)
+	if got, _ := r.file.Records(t.Context()); len(got) != 0 {
+		t.Errorf("still remembered: %v", got)
+	}
+}

@@ -1,0 +1,262 @@
+// Package watch looks at every Docker host on its own, applies the rules to what it
+// sees, saves each decision and runs the fixes. A slow or offline host never holds
+// up another, and an action always goes to the host the app is on.
+package watch
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"chowkidar/internal/rules"
+	"chowkidar/internal/store"
+)
+
+// Host is one machine with apps on it.
+type Host interface {
+	Name() string
+	Look(ctx context.Context) (map[string]rules.Reading, error) // by app name
+	Act(ctx context.Context, app, action string) error
+}
+
+// Check is a check with everything the watcher needs to follow it.
+type Check struct {
+	rules.Check
+	rules.Policy
+	Every   time.Duration
+	Timeout time.Duration // for one action
+}
+
+// Setup is what the settings ask for at this moment.
+type Setup struct {
+	Checks     []Check
+	PausedApps []rules.App
+	Windows    []rules.Window
+}
+
+// Memory is where records and decisions are kept.
+type Memory interface {
+	Records(ctx context.Context) (map[rules.App]rules.Record, error)
+	Save(ctx context.Context, a rules.App, r rules.Record, made []store.Entry) error
+	Forget(ctx context.Context, a rules.App) error
+}
+
+// Watcher follows the apps of all its hosts.
+type Watcher struct {
+	Memory Memory
+	Setup  func() Setup
+	Log    *slog.Logger
+	Tell   func(store.Entry) // hears every decision; must not block
+	Now    func() time.Time
+
+	hosts   map[string]Host
+	slots   chan struct{} // how many fixes may run side by side
+	running sync.WaitGroup
+
+	mu   sync.Mutex
+	apps map[rules.App]*app
+}
+
+type app struct {
+	record rules.Record
+	next   time.Time // when its check is due
+	seen   time.Time
+}
+
+// New returns a watcher that runs at most `fixes` actions at a time.
+func New(m Memory, setup func() Setup, log *slog.Logger, tell func(store.Entry), fixes int, hosts ...Host) *Watcher {
+	w := &Watcher{Memory: m, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}}
+	for _, h := range hosts {
+		w.hosts[h.Name()] = h
+	}
+	return w
+}
+
+// Load reads back what was remembered. Call it once, before Run.
+func (w *Watcher) Load(ctx context.Context) error {
+	records, err := w.Memory.Records(ctx)
+	if err != nil {
+		return err
+	}
+	setup, now := w.Setup(), w.Now()
+	for a, r := range records {
+		c, _ := setup.owner(a)
+		w.apps[a] = &app{record: rules.Wake(r, c.Policy, now), seen: now}
+	}
+	return nil
+}
+
+// Run watches until ctx ends, then waits for running actions to finish.
+func (w *Watcher) Run(ctx context.Context, tick, lookTimeout time.Duration) {
+	var hosts sync.WaitGroup
+	for _, h := range w.hosts {
+		hosts.Go(func() {
+			t := time.NewTicker(tick)
+			defer t.Stop()
+			for {
+				w.Pass(ctx, h, lookTimeout)
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+			}
+		})
+	}
+	hosts.Wait()
+	w.running.Wait()
+}
+
+// Pass looks at one host once and steps every app whose check is due.
+func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
+	setup := w.Setup()
+	lookCtx, cancel := context.WithTimeout(ctx, timeout)
+	seen, err := h.Look(lookCtx)
+	cancel()
+	if ctx.Err() != nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := w.Now()
+	if err != nil {
+		seen = map[string]rules.Reading{}
+		for a := range w.apps {
+			if a.Host == h.Name() {
+				seen[a.Name] = rules.Reading{Result: rules.CantTell, Why: h.Name() + " can't be reached: " + err.Error()}
+			}
+		}
+	}
+	for name, in := range seen {
+		a := rules.App{Host: h.Name(), Name: name}
+		if c, ok := setup.owner(a); ok {
+			w.step(ctx, a, c, in, setup.held(a, c), now)
+		}
+	}
+	w.forgetGone(ctx, h, setup, seen, now)
+}
+
+func (w *Watcher) step(ctx context.Context, a rules.App, c Check, in rules.Reading, held string, now time.Time) {
+	st := w.apps[a]
+	if st == nil {
+		st = &app{record: rules.Record{State: rules.Healthy}}
+		w.apps[a] = st
+	}
+	st.seen = now
+	pauseChanged := (held != "") != (st.record.State == rules.Paused)
+	if now.Before(st.next) && !pauseChanged && in.Result != rules.CantTell {
+		return
+	}
+	st.next = now.Add(c.Every)
+	was := st.record
+	next, made := rules.Step(was, in, held, c.Policy, now)
+	if next != was || len(made) > 0 {
+		w.keep(ctx, a, c, st, next, made, now)
+	}
+}
+
+// keep saves a step before acting on it, so a crash can never lose a try.
+func (w *Watcher) keep(ctx context.Context, a rules.App, c Check, st *app, next rules.Record, made []rules.Event, now time.Time) {
+	entries := make([]store.Entry, len(made))
+	for i, e := range made {
+		entries[i] = store.Entry{At: now, App: a, Check: c.Name, Event: e}
+	}
+	if err := w.Memory.Save(context.WithoutCancel(ctx), a, next, entries); err != nil {
+		w.Log.Error("could not save, so nothing was done", "app", a.Name, "host", a.Host, "err", err)
+		return
+	}
+	st.record = next
+	for _, e := range entries {
+		w.line(e, c)
+		w.Tell(e)
+		if e.Kind == rules.Fix {
+			w.running.Go(func() { w.act(ctx, a, c, e.Action) })
+		}
+	}
+}
+
+func (w *Watcher) act(ctx context.Context, a rules.App, c Check, action string) {
+	w.slots <- struct{}{}
+	defer func() { <-w.slots }()
+	actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
+	defer cancel()
+	err := w.hosts[a.Host].Act(actCtx, a.Name, action)
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now, st := w.Now(), w.apps[a]
+	next, made := rules.Done(st.record, err, c.Policy, now)
+	w.keep(ctx, a, c, st, next, made, now)
+}
+
+// Press runs an action someone asked for, through the same path as the fixes.
+func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) error {
+	setup := w.Setup()
+	c, _ := setup.owner(a)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := w.apps[a]
+	if st == nil {
+		return ErrNoApp
+	}
+	now := w.Now()
+	next, made, err := rules.Press(st.record, action, who, now)
+	if err != nil {
+		return err
+	}
+	w.keep(ctx, a, c, st, next, made, now)
+	return nil
+}
+
+// forgetGone drops apps that were removed from a host that does answer. They get
+// the healthy time first, because an update removes and remakes a container.
+func (w *Watcher) forgetGone(ctx context.Context, h Host, setup Setup, seen map[string]rules.Reading, now time.Time) {
+	for a, st := range w.apps {
+		if _, here := seen[a.Name]; here || a.Host != h.Name() || st.record.State == rules.Fixing {
+			continue
+		}
+		if c, _ := setup.owner(a); now.Sub(st.seen) < c.ForgetAfter {
+			continue
+		}
+		if err := w.Memory.Forget(ctx, a); err != nil {
+			w.Log.Error("could not forget a removed app", "app", a.Name, "host", a.Host, "err", err)
+			continue
+		}
+		delete(w.apps, a)
+	}
+}
+
+// line writes one decision: which app, which host, which check, what, why, what next.
+func (w *Watcher) line(e store.Entry, c Check) {
+	args := []any{"app", e.App.Name, "host", e.App.Host, "check", e.Check, "why", e.Why}
+	if e.Action != "" {
+		args = append(args, "action", e.Action)
+	}
+	if e.Try > 0 {
+		args = append(args, "try", e.Try, "of", c.MaxTries)
+	}
+	if !e.Until.IsZero() {
+		args = append(args, "next", e.Until.Format(time.TimeOnly))
+	}
+	w.Log.Info(strings.ToUpper(string(e.Kind)), args...)
+}
+
+func (s Setup) owner(a rules.App) (Check, bool) {
+	checks := make([]rules.Check, len(s.Checks))
+	for i, c := range s.Checks {
+		checks[i] = c.Check
+	}
+	own, ok := rules.Owner(checks, a)
+	for _, c := range s.Checks {
+		if ok && c.ID == own.ID {
+			return c, true
+		}
+	}
+	return Check{Policy: rules.Defaults(), Every: time.Minute, Timeout: time.Minute}, false
+}
+
+func (s Setup) held(a rules.App, c Check) string {
+	return rules.HeldBy(a, c.Check, s.PausedApps, s.Windows)
+}
