@@ -25,6 +25,11 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
   await page.getByRole('button', { name: 'Add this check' }).click();
   await expect(page).toHaveURL(/\/settings\/checks$/);
   await expect(page.getByText('2 containers')).toBeVisible({ timeout: 30_000 });
+  await page.goto('/settings/checks');
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Change' }).click();
+  await expect(page.getByLabel('Check every')).toHaveValue('5 seconds');
+  await expect(page.getByLabel('Wait after each try')).toHaveValue('5 seconds');
   await page.goto('/apps/local/e2e-sick');
   await expect(page.getByText(/Restarted, recovered first time/)).toBeVisible({ timeout: 120_000 });
 });

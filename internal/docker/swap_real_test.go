@@ -44,7 +44,7 @@ func TestSwapKeepsEverythingAndCanGoBack(t *testing.T) {
 	ctx := t.Context()
 	facts := func() string {
 		return run("inspect", "-f", "{{.Config.Image}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.Memory}} {{index .Config.Labels \"team\"}} v{{index .Config.Labels \"v\"}} {{.Config.Cmd}}", "ck-swap") +
-			" " + run("exec", "ck-swap", "sh", "-c", "echo $MINE $VERSION $(cat /data/f /conf/f)") + " " + run("run", "--rm", "--network=ck-net", "busybox", "sh", "-c", "nslookup shop >/dev/null 2>&1 && echo found")
+			" " + run("exec", "ck-swap", "sh", "-c", "echo $MINE $VERSION $(cat /data/f /conf/f)") + " " + run("run", "--rm", "--network=ck-net", "busybox", "sh", "-c", "ping -c1 -W2 shop >/dev/null 2>&1 && echo found")
 	}
 	before := facts()
 	if want := "ck-img:1 unless-stopped 67108864 media v1 [sleep 1000] yes 1 old old found"; before != want {

@@ -6,6 +6,7 @@ import { signal } from '@preact/signals';
 import type { Settings, Trial } from '../api/types';
 import { problem } from '../lib/live';
 import { go, link, parts, path } from '../lib/router';
+import { useLatest } from '../lib/latest';
 import { narrow } from '../lib/screen';
 import { change, dirty, draft, edit, problems, save, saved, saving, undo } from '../lib/settings';
 import { attempt, confirm, say } from '../parts/controls';
@@ -176,18 +177,14 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
 /** The form for one thing in a list. A new one is kept apart until it is added. */
 function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; base: string }): JSX.Element {
   const s = draft.value!;
-  const [fresh, setFresh] = useState(() => (id ? null : list.fresh(s))), [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState('');
+  const form = useLatest(() => (id ? { id: '' } : list.fresh(s))), fresh = id ? null : form.now, [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState('');
+  const newest = () => (id ? list.of(draft.value!).find((x) => x.id === id) : form.get());
   const item = fresh ?? list.of(s).find((x) => x.id === id);
   if (!item) return <p class="mute">That isn’t here any more.</p>;
   const set = (f: (x: { id: string }) => void) => {
     setNote(null);
-    if (fresh) {
-      const next = structuredClone(fresh);
-      f(next);
-      setFresh(next);
-    } else {
-      edit((x) => list.of(x).filter((y) => y.id === id).forEach(f));
-    }
+    if (id) edit((x) => list.of(x).filter((y) => y.id === id).forEach(f));
+    else form.change(f);
   };
   const clean = (x: { id: string }) => {
     const { by: _, ...rest } = x as { id: string; by?: string };
@@ -195,12 +192,12 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
   };
   const test = async () => {
     setBusy(true);
-    setNote(await tryOut(list, item));
+    setNote(await tryOut(list, newest()!));
     setBusy(false);
   };
   const add = async () => {
     try {
-      await change((x) => list.put(x, [...list.of(x), clean(item)]));
+      await change((x) => list.put(x, [...list.of(x), clean(form.get())]));
       say('Added.');
       go(base);
     } catch (e) {

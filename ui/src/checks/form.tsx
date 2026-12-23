@@ -7,6 +7,7 @@ import { api, Refusal } from '../api/client';
 import type { Check, Settings, Trial } from '../api/types';
 import { apps, hostName, lookSoon } from '../lib/live';
 import { go, link } from '../lib/router';
+import { useLatest } from '../lib/latest';
 import { narrow } from '../lib/screen';
 import { change, newID, saved } from '../lib/settings';
 import { fromSpan, plural, sayEvery } from '../lib/time';
@@ -30,13 +31,11 @@ function fresh(s: Settings): Check {
 
 export function CheckForm({ id }: { id?: string }): JSX.Element {
   const s = saved.value!.settings, old = s.checks?.find((c) => c.id === id);
-  const [c, setC] = useState(() => structuredClone(old ?? fresh(s))), [wrong, setWrong] = useState<string[]>([]), [tried, setTried] = useState<Trial | null>(null), [busy, setBusy] = useState(false);
+  const form = useLatest(() => structuredClone(old ?? fresh(s))), c = form.now, [wrong, setWrong] = useState<string[]>([]), [tried, setTried] = useState<Trial | null>(null), [busy, setBusy] = useState(false);
   if (id && !old) return <p class="mute">That check isn’t here any more.</p>;
   const kind = kindBy(c.kind);
   const set: Set = (f) => {
-    const next = structuredClone(c);
-    f(next);
-    setC(next);
+    form.change(f);
     setTried(null);
   };
   const pickKind = (k: Kind) => set((x) => {
@@ -47,15 +46,16 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
   const test = async () => {
     setBusy(true);
     try {
-      setTried(await api.tryCheck(c));
+      setTried(await api.tryCheck(form.get()));
     } catch (e) {
       say((e as Error).message);
     }
     setBusy(false);
   };
   const keep = async () => {
+    const mine = form.get();
     try {
-      await change((x) => (x.checks = old ? (x.checks ?? []).map((y) => (y.id === c.id ? c : y)) : [...(x.checks ?? []), c]));
+      await change((x) => (x.checks = old ? (x.checks ?? []).map((y) => (y.id === mine.id ? mine : y)) : [...(x.checks ?? []), mine]));
       say(old ? 'Saved.' : 'Added. It’s on your dashboard.');
       lookSoon();
       go(kind.key === 'heartbeat' && !old ? `/settings/checks/${c.id}` : '/settings/checks');
