@@ -47,12 +47,13 @@ export function sayWindow(w: Window, clock: Clock, now: number): string {
 }
 
 /** A moment as a date-and-time box wants it, in the viewer's own time. */
-const toBox = (iso?: string | null) => {
+export const toBox = (iso?: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * MINUTE).toISOString().slice(0, 16);
 };
-const fromBox = (v: string) => (v ? new Date(v).toISOString() : null);
+/** And back again. */
+export const fromBox = (v: string) => (v ? new Date(v).toISOString() : null);
 const span = (minutes: number) => `${minutes}m`;
 const minutes = (s: string) => Math.max(1, Math.round((Number(/^(\d+)ms$/.exec(s)?.[1] ?? 0)) / MINUTE));
 

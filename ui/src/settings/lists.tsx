@@ -3,14 +3,14 @@
 
 import type { Agent, Host, Login, Registry, Script, Settings, Trial, Window } from '../api/types';
 import { api } from '../api/client';
-import { apps, clock, lost, now, trouble } from '../lib/live';
+import { apps, clock, lost, now, sent, trouble } from '../lib/live';
 import { newID } from '../lib/settings';
 import { DAY, HOUR, plural } from '../lib/time';
 import { options } from '../parts/controls';
 import { agentOptions, PLACE_SECRET } from './fields';
 import type { Block, Row } from './rows';
 import { SERVICES } from './services';
-import { sayWindow, windowForm } from './windows';
+import { fromBox, sayWindow, toBox, windowForm } from './windows';
 import { openWording } from './wording';
 
 export interface Card {
@@ -87,6 +87,15 @@ const hosts: List<Host & { by?: string }> = {
 };
 
 const day = (at: string | null) => (at ? Date.parse(at) : 0);
+
+/** When a pause that starts now is over. */
+function pauseEnd(kind: string): Date {
+  const t = new Date();
+  if (kind === 'midnight') return new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+  if (kind === 'month') return new Date(t.getFullYear(), t.getMonth() + 1, 1);
+  return new Date(t.getTime() + ({ hour: HOUR, day: DAY, week: 7 * DAY }[kind] ?? HOUR));
+}
+
 const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
 
 const agents: List<Agent> = {
@@ -104,7 +113,7 @@ const agents: List<Agent> = {
   fresh: (s) => ({ id: newID(), name: '', service: 'telegram', details: {}, off: false, everyCheck: !(s.agents ?? []).length, level: '', burstLimit: 0, burstWindow: '5m', dailyLimit: 0, dropQuietly: false, pauseOnFull: true, pausedUntil: null, wording: null }),
   card: (a, s) => {
     const used = (s.checks ?? []).filter((c) => c.tell?.includes(a.id)).length, service = SERVICES[a.service]?.name ?? a.service;
-    return { id: a.id, title: a.name, text: `${service}, used by ${a.everyCheck ? 'every check' : plural(used, 'check')}`, note: a.off ? 'Turned off' : (trouble.value[a.id] ?? (pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : '')), on: !a.off && !trouble.value[a.id] && !pausedNow(a) };
+    return { id: a.id, title: a.name, text: `${service}, used by ${a.everyCheck ? 'every check' : plural(used, 'check')}`, note: a.off ? 'Turned off' : (trouble.value[a.id] ?? (pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : `${plural(sent.value[a.id] ?? 0, 'message')} in the last day`)), on: !a.off && !trouble.value[a.id] && !pausedNow(a) };
   },
   form: (a, set, _, isNew) => {
     const service = SERVICES[a.service];
@@ -119,16 +128,17 @@ const agents: List<Agent> = {
     return [
       {
         rows: [
-          ...(isNew ? [{ kind: 'pick', label: 'Service', hint: service?.about, value: a.service, options: Object.entries(SERVICES).map(([value, x]) => ({ value, label: x.name })), set: (v) => set((x) => { x.service = v; x.details = {}; }) } as Row] : []),
-          { kind: 'text', label: 'Name', value: a.name, placeholder: `For example ${service?.name} – me`, set: (v) => set((x) => (x.name = v)) },
+          ...(isNew || !service ? [{ kind: 'pick', label: 'Service', hint: service?.about, value: a.service, options: [...(service ? [] : [{ value: a.service, label: 'No longer there, pick another' }]), ...Object.entries(SERVICES).map(([value, x]) => ({ value, label: x.name }))], set: (v) => set((x) => { x.service = v; x.details = {}; }) } as Row] : []),
+          { kind: 'text', label: 'Name', value: a.name, placeholder: `For example ${service?.name ?? 'Telegram'} – me`, set: (v) => set((x) => (x.name = v)) },
           ...fields,
           { kind: 'switch', label: 'Turned on', value: !a.off, set: (v) => set((x) => (x.off = !v)) },
           { kind: 'switch', label: 'Use it for every check', hint: 'You can still pick others for a single check', value: a.everyCheck, set: (v) => set((x) => (x.everyCheck = v)) },
           {
             kind: 'pick', label: 'Pause it', value: until,
-            options: [{ value: '', label: 'Not paused' }, ...(until ? [{ value: 'kept', label: `Until ${clock.value.when(day(a.pausedUntil), now.value)}` }] : []), { value: 'hour', label: 'For 1 hour' }, { value: 'day', label: 'For 24 hours' }, { value: 'week', label: 'For a week' }],
-            set: (v) => set((x) => (x.pausedUntil = v === 'kept' ? x.pausedUntil : v ? new Date(Date.now() + { hour: HOUR, day: DAY, week: 7 * DAY }[v]!).toISOString() : null)),
+            options: [{ value: '', label: 'Not paused' }, ...(until ? [{ value: 'kept', label: `Until ${clock.value.when(day(a.pausedUntil), now.value)}` }] : []), { value: 'hour', label: 'For 1 hour' }, { value: 'day', label: 'For 24 hours' }, { value: 'week', label: 'For a week' }, { value: 'midnight', label: 'Until midnight' }, { value: 'month', label: 'Until the end of the month' }],
+            set: (v) => set((x) => (x.pausedUntil = v === 'kept' ? x.pausedUntil : v ? pauseEnd(v).toISOString() : null)),
           },
+          ...(until ? [{ kind: 'text', type: 'datetime-local', label: 'Paused until', hint: 'In your own time', value: toBox(a.pausedUntil), set: (v) => v && set((x) => (x.pausedUntil = fromBox(v))) } as Row] : []),
           { kind: 'pick', label: 'What it gets', value: a.level, options: options({ '': 'Same as for all', needed: 'Only when I’m needed', problems: 'Every problem', everything: 'Everything', summary: 'Daily summary only' }), more: true, set: (v) => set((x) => (x.level = v)) },
           { kind: 'count', label: 'Most at once', hint: 'Messages that need you are always sent', value: a.burstLimit, none: 'No limit', more: true, set: (v) => set((x) => (x.burstLimit = v)) },
           ...(a.burstLimit ? [{ kind: 'length', label: 'Counted over', value: a.burstWindow, more: true, set: (v) => set((x) => (x.burstWindow = v)) } as Row] : []),
