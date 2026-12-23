@@ -286,7 +286,7 @@ func TestWords(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 	c.s.Agents[0].Wording = nil
-	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Text != "It took 3 tries and 6 minutes. On This machine.\nFrom tower." {
+	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Text != "It took 3 tries and 6 minutes. On Local Docker.\nFrom tower." {
 		t.Errorf("%+v", m)
 	}
 }

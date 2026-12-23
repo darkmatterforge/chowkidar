@@ -335,7 +335,7 @@ function Fix({ c, set }: { c: Check; set: Set }): JSX.Element {
 }
 
 function Timing({ c, set }: { c: Check; set: Set }): JSX.Element {
-  const [open, setOpen] = useState(false), fixes = !!c.action;
+  const fixes = !!c.action;
   const length = (label: string, key: 'every' | 'wait' | 'timeout' | 'forgetAfter' | 'giveUpAfter' | 'stuckAfter', none?: string) => (
     <Labelled label={label}>{(id) => <Length id={id} span={c[key]} none={none} set={(v) => set((x) => (x[key] = v))} />}</Labelled>
   );
@@ -344,25 +344,18 @@ function Timing({ c, set }: { c: Check; set: Set }): JSX.Element {
   );
   return (
     <div>
-      <p class="mute">
-        Checked every {sayEvery(fromSpan(c.every))}. It fails after {plural(c.badChecks, 'bad check')} in a row.{' '}
-        <button type="button" class="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide' : 'Change'}
-        </button>
-      </p>
-      {open && (
-        <div class="fields small">
-          {length('Check every', 'every')}
-          {count('Fails after, bad checks', 'badChecks')}
-          {count('Fixed after, good checks', 'goodChecks')}
-          {fixes && count('Give up after, tries', 'maxTries', 'Never')}
-          {fixes && length('Or give up after this long', 'giveUpAfter', 'No limit')}
-          {fixes && length('Forget tries after being healthy for', 'forgetAfter')}
-          {fixes && length('Wait after each try', 'wait', 'No wait')}
-          {length(c.kind ? 'Give up on an answer after' : 'Time limit for a fix or script', 'timeout')}
-          {!c.kind && length('Tell me if Docker keeps restarting it for', 'stuckAfter')}
-        </div>
-      )}
+      <h4>How often, and when to give up</h4>
+      <div class="fields small">
+        {length('Check every', 'every')}
+        {count('Fails after, bad checks', 'badChecks')}
+        {count('Fixed after, good checks', 'goodChecks')}
+        {fixes && count('Give up after, tries', 'maxTries', 'Never')}
+        {fixes && length('Or give up after this long', 'giveUpAfter', 'No limit')}
+        {fixes && length('Forget tries after being healthy for', 'forgetAfter')}
+        {fixes && length('Wait after each try', 'wait', 'No wait')}
+        {length(c.kind ? 'Give up on an answer after' : 'Time limit for a fix or script', 'timeout')}
+        {!c.kind && length('Tell me if Docker keeps restarting it for', 'stuckAfter')}
+      </div>
     </div>
   );
 }

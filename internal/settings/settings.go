@@ -273,6 +273,9 @@ const day = Span(24 * time.Hour)
 const (
 	Local   = "local"   // the machine Chowkidar runs on
 	Outside = "outside" // everything that isn't in Docker
+
+	// LocalName is what the first host is called until Docker says its real name.
+	LocalName = "Local Docker"
 )
 
 // Defaults are the settings of a new install.
@@ -282,7 +285,7 @@ func Defaults() Settings {
 		NewChecks: Starts{Every: c.Every, BadChecks: c.BadChecks, GoodChecks: c.GoodChecks, MaxTries: c.MaxTries, Wait: c.Wait, Timeout: c.Timeout, ForgetAfter: c.ForgetAfter},
 		Server:    Server{ScheduleZone: "UTC", SideBySide: 2, WebTimeout: Span(15 * time.Second), IdleConns: 20, IdlePerHost: 10, IdleFor: Span(90 * time.Second)},
 		Look:      Look{Graph: "cards", Theme: "auto", Period: "7d", GroupBy: "app", RefreshEvery: Span(30 * time.Second)},
-		Hosts:     []Host{NewHost(Local, "This machine", "/var/run/docker.sock")},
+		Hosts:     []Host{NewHost(Local, LocalName, "/var/run/docker.sock")},
 		Groups:    Groups{By: "label"},
 		Messages:  Messages{Level: OnlyWhenNeeded, Quiet: true, QuietFrom: "22:00", QuietTo: "07:00", Summary: true, SummaryAt: "08:00", WaitFirst: Span(30 * time.Second), RemindEvery: Span(4 * time.Hour)},
 		Updates:   Updates{LookEvery: Span(4 * time.Hour), Do: "install", Install: "day", At: "03:00", MinAge: 3 * day, KeepOld: 7 * day},

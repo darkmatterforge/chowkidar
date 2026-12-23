@@ -8,10 +8,10 @@ import { newID } from '../lib/settings';
 import { DAY, HOUR, plural } from '../lib/time';
 import { options } from '../parts/controls';
 import { agentOptions, PLACE_SECRET } from './fields';
-import type { Block, Row } from './rows';
+import { Cards, type Block, type Row } from './rows';
 import { SERVICES } from './services';
 import { fromBox, sayWindow, toBox, windowForm } from './windows';
-import { openWording } from './wording';
+import { Templates } from './templates';
 
 export interface Card {
   id: string;
@@ -23,6 +23,7 @@ export interface Card {
 
 export interface List<T extends { id: string }> {
   add: string; // the button
+  empty?: string; // what to say when there is none
   remove: string;
   removeText: (item: T) => string;
   of: (s: Settings) => T[];
@@ -38,7 +39,7 @@ export interface List<T extends { id: string }> {
 
 const facts = (t: Trial) => (t.facts ?? []).map((f) => (f.name === 'Containers' ? plural(Number(f.value), 'container') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
 
-const BY = options({ socket: 'Socket on this machine', tls: 'TCP with TLS', tcp: 'TCP without TLS' });
+const BY = options({ socket: 'Local socket', tls: 'TCP with TLS', tcp: 'TCP without TLS' });
 const bySocket = (h: Host) => h.address.startsWith('/') || h.address.startsWith('unix:') || h.address.startsWith('npipe:');
 const connectBy = (h: Host) => (bySocket(h) ? 'socket' : h.ca || h.cert || h.address.startsWith('https:') || h.skipVerify ? 'tls' : 'tcp');
 
@@ -51,7 +52,7 @@ const hosts: List<Host & { by?: string }> = {
   fresh: () => ({ id: newID(), name: '', off: false, address: 'tcp://', ca: '', cert: '', key: '', skipVerify: false, lookEvery: '10s', lookTimeout: '5s', offlineAfter: '30s', tell: null, downText: '', backText: '', by: 'tls' }),
   card: (h) => {
     const n = apps.value.filter((a) => a.host === h.id).length;
-    return { id: h.id, title: h.name, text: `${bySocket(h) ? 'This machine' : h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'container'), on: !h.off && !lost.value[h.id] };
+    return { id: h.id, title: h.name, text: `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'container'), on: !h.off && !lost.value[h.id] };
   },
   form: (h, set, s) => {
     const by = h.by ?? connectBy(h);
@@ -71,14 +72,19 @@ const hosts: List<Host & { by?: string }> = {
           ...(by === 'tls'
             ? (['ca', 'cert', 'key'] as const).map((k): Row => ({ kind: 'long', label: { ca: 'CA certificate', cert: 'Client certificate', key: 'Client key' }[k], hint: k === 'ca' ? 'Paste each one. They are kept encrypted' : '', value: h[k], placeholder: k === 'key' ? '-----BEGIN PRIVATE KEY-----' : '-----BEGIN CERTIFICATE-----', set: (v) => set((x) => (x[k] = v)) }))
             : []),
+          ...(by === 'tls' ? [{ kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: h.skipVerify, set: (v) => set((x) => (x.skipVerify = v)) } as Row] : []),
           { kind: 'switch', label: 'Watch this host', value: !h.off, set: (v) => set((x) => (x.off = !v)) },
-          { kind: 'length', label: 'Look at its containers every', value: h.lookEvery, more: true, set: (v) => set((x) => (x.lookEvery = v)) },
-          { kind: 'length', label: 'Call it offline after', hint: 'Avoids a message for a short blip', value: h.offlineAfter, more: true, set: (v) => set((x) => (x.offlineAfter = v)) },
-          { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, more: true, set: (v) => set((x) => (x.lookTimeout = v)) },
-          { kind: 'many', label: 'Tell', hint: 'When it goes offline, and when it’s back', none: 'Whoever its checks tell', value: h.tell ?? [], options: agentOptions(s), more: true, set: (v) => set((x) => (x.tell = v)) },
-          { kind: 'text', label: 'Message when it goes offline', value: h.downText, placeholder: '{{.HostName}} has gone offline', more: true, set: (v) => set((x) => (x.downText = v)) },
-          { kind: 'text', label: 'Message when it’s back', value: h.backText, placeholder: '{{.HostName}} is back', more: true, set: (v) => set((x) => (x.backText = v)) },
-          ...(by === 'tls' ? [{ kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: h.skipVerify, more: true, set: (v) => set((x) => (x.skipVerify = v)) } as Row] : []),
+          { kind: 'length', label: 'Look at its containers every', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
+          { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, set: (v) => set((x) => (x.lookTimeout = v)) },
+        ],
+      },
+      {
+        title: 'When it can’t be reached',
+        rows: [
+          { kind: 'length', label: 'Call it offline after', hint: 'Avoids a message for a short blip', value: h.offlineAfter, set: (v) => set((x) => (x.offlineAfter = v)) },
+          { kind: 'many', label: 'Tell', hint: 'When it goes offline, and when it’s back', none: 'Whoever its checks tell', value: h.tell ?? [], options: agentOptions(s), set: (v) => set((x) => (x.tell = v)) },
+          { kind: 'text', label: 'Message when it goes offline', value: h.downText, placeholder: '{{.HostName}} has gone offline', set: (v) => set((x) => (x.downText = v)) },
+          { kind: 'text', label: 'Message when it’s back', value: h.backText, placeholder: '{{.HostName}} is back', set: (v) => set((x) => (x.backText = v)) },
         ],
       },
     ];
@@ -100,6 +106,7 @@ const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
 
 const agents: List<Agent> = {
   add: 'Add an agent',
+  empty: `Nobody is told yet. Add an agent for ${Object.values(SERVICES).map((x) => x.name).slice(0, -1).join(', ')} or a webhook, then send it a test.`,
   remove: 'Remove this agent',
   removeText: (a) => `Checks that tell ${a.name} no longer do.`,
   of: (s) => s.agents ?? [],
@@ -118,7 +125,7 @@ const agents: List<Agent> = {
   form: (a, set, _, isNew) => {
     const service = SERVICES[a.service];
     const fields = (service?.fields ?? []).filter((f) => !f.when || f.when(a.details)).map((f): Row => {
-      const value = a.details[f.name] ?? '', put = (v: string) => set((x) => (x.details[f.name] = v)), base = { label: f.label, hint: f.hint, more: f.more };
+      const value = a.details[f.name] ?? '', put = (v: string) => set((x) => (x.details[f.name] = v)), base = { label: f.label, hint: f.hint };
       if (f.yes) return { ...base, kind: 'switch', value: value === 'true', set: (v) => put(v ? 'true' : '') };
       if (f.options) return { ...base, kind: 'pick', value, options: f.options, set: put };
       if (f.long) return { ...base, kind: 'long', value, set: put };
@@ -127,8 +134,9 @@ const agents: List<Agent> = {
     const until = pausedNow(a) ? 'kept' : '';
     return [
       {
+        tab: 'Setup',
         rows: [
-          ...(isNew || !service ? [{ kind: 'pick', label: 'Service', hint: service?.about, value: a.service, options: [...(service ? [] : [{ value: a.service, label: 'No longer there, pick another' }]), ...Object.entries(SERVICES).map(([value, x]) => ({ value, label: x.name }))], set: (v) => set((x) => { x.service = v; x.details = {}; }) } as Row] : []),
+          ...(isNew || !service ? [{ kind: 'wide', label: 'Service', hint: service ? '' : 'The one it had is no longer there, so pick another', body: () => <Cards label="Service" value={a.service} options={Object.entries(SERVICES).map(([value, x]) => ({ value, title: x.name, text: x.about }))} pick={(v) => set((x) => { x.service = v; x.details = {}; })} /> } as Row] : []),
           { kind: 'text', label: 'Name', value: a.name, placeholder: `For example ${service?.name ?? 'Telegram'} – me`, set: (v) => set((x) => (x.name = v)) },
           ...fields,
           { kind: 'switch', label: 'Turned on', value: !a.off, set: (v) => set((x) => (x.off = !v)) },
@@ -139,14 +147,22 @@ const agents: List<Agent> = {
             set: (v) => set((x) => (x.pausedUntil = v === 'kept' ? x.pausedUntil : v ? pauseEnd(v).toISOString() : null)),
           },
           ...(until ? [{ kind: 'text', type: 'datetime-local', label: 'Paused until', hint: 'In your own time', value: toBox(a.pausedUntil), set: (v) => v && set((x) => (x.pausedUntil = fromBox(v))) } as Row] : []),
-          { kind: 'pick', label: 'What it gets', value: a.level, options: options({ '': 'Same as for all', needed: 'Only when I’m needed', problems: 'Every problem', everything: 'Everything', summary: 'Daily summary only' }), more: true, set: (v) => set((x) => (x.level = v)) },
-          { kind: 'count', label: 'Most at once', hint: 'Messages that need you are always sent', value: a.burstLimit, none: 'No limit', more: true, set: (v) => set((x) => (x.burstLimit = v)) },
-          ...(a.burstLimit ? [{ kind: 'length', label: 'Counted over', value: a.burstWindow, more: true, set: (v) => set((x) => (x.burstWindow = v)) } as Row] : []),
-          { kind: 'count', label: 'Most in a day', value: a.dailyLimit, none: 'No limit', more: true, set: (v) => set((x) => (x.dailyLimit = v)) },
-          { kind: 'pick', label: 'When it hits a limit', value: a.dropQuietly ? 'drop' : 'pause', options: options({ pause: 'Pause it and show it on the bell', drop: 'Drop the rest quietly' }), more: true, set: (v) => set((x) => (x.dropQuietly = v === 'drop')) },
-          { kind: 'switch', label: 'Pause it if the service says it’s had too many', value: a.pauseOnFull, more: true, set: (v) => set((x) => (x.pauseOnFull = v)) },
-          { kind: 'button', label: 'Wording', hint: Object.keys(a.wording ?? {}).length ? 'You changed some of the words' : 'Your own words for each kind of message', button: 'Change the words', more: true, press: () => openWording(a, set) },
         ],
+      },
+      {
+        tab: 'What it gets',
+        rows: [
+          { kind: 'pick', label: 'What it gets', value: a.level, options: options({ '': 'Same as for all', needed: 'Only when I’m needed', problems: 'Every problem', everything: 'Everything', summary: 'Daily summary only' }), set: (v) => set((x) => (x.level = v)) },
+          { kind: 'count', label: 'Most at once', hint: 'Messages that need you are always sent', value: a.burstLimit, none: 'No limit', set: (v) => set((x) => (x.burstLimit = v)) },
+          ...(a.burstLimit ? [{ kind: 'length', label: 'Counted over', value: a.burstWindow, set: (v) => set((x) => (x.burstWindow = v)) } as Row] : []),
+          { kind: 'count', label: 'Most in a day', value: a.dailyLimit, none: 'No limit', set: (v) => set((x) => (x.dailyLimit = v)) },
+          { kind: 'pick', label: 'When it hits a limit', value: a.dropQuietly ? 'drop' : 'pause', options: options({ pause: 'Pause it and show it on the bell', drop: 'Drop the rest quietly' }), set: (v) => set((x) => (x.dropQuietly = v === 'drop')) },
+          { kind: 'switch', label: 'Pause it if the service says it’s had too many', value: a.pauseOnFull, set: (v) => set((x) => (x.pauseOnFull = v)) },
+        ],
+      },
+      {
+        tab: 'Message templates',
+        rows: [{ kind: 'wide', label: 'Your own words', hint: 'For each kind of message. What you leave empty keeps Chowkidar’s words', body: () => <Templates agent={a} set={set} /> }],
       },
     ];
   },
@@ -173,7 +189,7 @@ const registries: List<Registry> = {
         { kind: 'text', label: 'Address', hint: 'The first part of the image’s name. It’s how an app is matched to its login', value: r.address, placeholder: 'registry.example.com', set: (v) => set((x) => (x.address = v.trim())) },
         { kind: 'text', label: 'Username', hint: 'A read-only account is enough', value: r.user, set: (v) => set((x) => (x.user = v)) },
         { kind: 'text', type: 'password', label: 'Password or token', value: r.password, placeholder: PLACE_SECRET, set: (v) => set((x) => (x.password = v)) },
-        { kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: r.skipVerify, more: true, set: (v) => set((x) => (x.skipVerify = v)) },
+        { kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: r.skipVerify, set: (v) => set((x) => (x.skipVerify = v)) },
       ],
     },
   ],

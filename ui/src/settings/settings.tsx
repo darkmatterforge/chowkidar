@@ -17,12 +17,14 @@ import { Groups } from './groups';
 import { LISTS, type List } from './lists';
 import { countOf, PAGES, type Page } from './pages';
 import { Password } from './password';
-import { Blocks, RowView, type Row } from './rows';
+import { Blocks, RowView, Tabs, useTab, type Row } from './rows';
 import { Story } from './story';
-import { Wording } from './wording';
 
 const query = signal('');
 const NEW = 'new';
+// the two halves of the Notifications page
+const AGENTS = 'Notification agents';
+const WHEN = 'When to message';
 
 export function SettingsPage(): JSX.Element {
   const [, slug, item] = (void path.value, parts());
@@ -44,7 +46,6 @@ export function SettingsPage(): JSX.Element {
       {words ? <Results words={words} /> : page && <Section key={page.slug + (item ?? '')} page={page} item={item} />}
       <SaveBar />
       <Password />
-      <Wording />
     </main>
   );
 }
@@ -80,6 +81,7 @@ function Nav({ at }: { at?: Page }): JSX.Element {
 function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
   const s = draft.value!, list = LISTS[page.slug], base = `/settings/${page.slug}`, up = item ? base : `/settings${page.parent ? `/${page.parent}` : ''}`;
   const upName = item ? page.title : page.parent ? 'Advanced' : 'Settings';
+  const tabs = page.slug === 'notifications' ? [AGENTS, WHEN] : [], [tab, openTab] = useTab(tabs);
   const add = page.slug === 'checks' ? 'Add a check' : list?.add;
   return (
     <section class="section" aria-label={page.title}>
@@ -106,10 +108,11 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
         <Item list={list} id={item === NEW ? undefined : item} base={base} />
       ) : (
         <>
-          {list && <Cards list={list} base={base} />}
+          <Tabs names={tabs} at={tab} open={openTab} />
+          {list && tab !== WHEN && <Cards list={list} base={base} />}
           {page.slug === 'groups' && <Groups />}
-          {page.blocks && <Blocks blocks={page.blocks(s)} />}
-          {page.slug === 'notifications' && <Story level={s.messages.level} />}
+          {page.blocks && tab !== AGENTS && <Blocks blocks={page.blocks(s)} />}
+          {tab === WHEN && <Story level={s.messages.level} />}
         </>
       )}
     </section>
@@ -118,7 +121,7 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
 
 function Cards({ list, base }: { list: List<{ id: string }>; base: string }): JSX.Element | null {
   const s = saved.value!.settings, items = list.of(s);
-  if (!items.length) return <p class="panel nothing mute">None yet.</p>;
+  if (!items.length) return <p class="panel nothing mute">{list.empty ?? 'None yet.'}</p>;
   return (
     <div class="panel">
       {items.map((x) => (

@@ -19,7 +19,6 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
   await page.getByLabel('Names, separated by commas').fill('e2e-');
   await page.getByRole('button', { name: 'Try it now' }).click();
   await expect(page.getByText('e2e-sick')).toBeVisible();
-  await page.getByRole('button', { name: 'Change' }).click();
   await page.getByLabel('Check every').fill('5 seconds');
   await page.getByLabel('Wait after each try').fill('5 seconds');
   await page.getByRole('button', { name: 'Add this check' }).click();
@@ -27,7 +26,6 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
   await expect(page.getByText('2 containers')).toBeVisible({ timeout: 30_000 });
   await page.goto('/settings/checks');
   await page.getByRole('link', { name: 'Edit' }).click();
-  await page.getByRole('button', { name: 'Change' }).click();
   await expect(page.getByLabel('Check every')).toHaveValue('5 seconds');
   await expect(page.getByLabel('Wait after each try')).toHaveValue('5 seconds');
   await page.goto('/apps/local/e2e-sick');
@@ -99,7 +97,7 @@ test('an agent, a registry, a window and a login are added, changed and removed'
     await expect(page.locator('.item', { hasText: name })).toHaveCount(0);
   };
   await add('notifications', 'Add an agent', 'Hook', async (p) => {
-    await p.getByLabel('Service').selectOption('webhook');
+    await p.getByRole('radio', { name: /Webhook/ }).click();
     await p.getByLabel('Name', { exact: true }).fill('Hook');
     await p.getByLabel('Address').fill('http://127.0.0.1:1/');
     await p.getByRole('button', { name: 'Send a test' }).click();

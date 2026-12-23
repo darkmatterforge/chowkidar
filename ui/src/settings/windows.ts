@@ -97,14 +97,14 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
   if (lasts) rows.push({ kind: 'length', label: 'Lasts', value: span(lasts.durationMinutes), set: (v) => set((x) => ((repeating(x) ?? x.cron)!.durationMinutes = minutes(v))) });
   rows.push(
     { kind: 'switch', label: w.strategy === 'manual' ? 'On now' : 'Turned on', value: w.active, set: (v) => set((x) => (x.active = v)) },
-    { kind: 'text', label: 'Note', value: w.description ?? '', placeholder: 'Optional', more: true, set: (v) => set((x) => (x.description = v)) },
-    { kind: 'pick', label: 'Fixes already running', hint: 'Stopping one can leave a container half restarted', value: w.onStart || 'allow-finish', options: options({ 'allow-finish': 'Let them finish', 'force-cancel': 'Stop them' }), more: true, set: (v) => set((x) => (x.onStart = v)) },
+    { kind: 'text', label: 'Note', value: w.description ?? '', placeholder: 'Optional', set: (v) => set((x) => (x.description = v)) },
+    { kind: 'pick', label: 'Fixes already running', hint: 'Stopping one can leave a container half restarted', value: w.onStart || 'allow-finish', options: options({ 'allow-finish': 'Let them finish', 'force-cancel': 'Stop them' }), set: (v) => set((x) => (x.onStart = v)) },
   );
   if (lasts)
     rows.push(
-      { kind: 'pick', label: 'Time zone', value: w.timezone || 'UTC', options: ZONES, more: true, set: (v) => set((x) => (x.timezone = v)) },
-      { kind: 'text', type: 'datetime-local', label: 'Not before', hint: 'Leave it empty for any date', value: toBox(w.effectiveFrom), more: true, set: (v) => set((x) => (x.effectiveFrom = fromBox(v))) },
-      { kind: 'text', type: 'datetime-local', label: 'Not after', hint: 'Leave it empty for no end', value: toBox(w.effectiveTo), more: true, set: (v) => set((x) => (x.effectiveTo = fromBox(v))) },
+      { kind: 'pick', label: 'Time zone', value: w.timezone || 'UTC', options: ZONES, set: (v) => set((x) => (x.timezone = v)) },
+      { kind: 'text', type: 'datetime-local', label: 'Not before', hint: 'Leave it empty for any date', value: toBox(w.effectiveFrom), set: (v) => set((x) => (x.effectiveFrom = fromBox(v))) },
+      { kind: 'text', type: 'datetime-local', label: 'Not after', hint: 'Leave it empty for no end', value: toBox(w.effectiveTo), set: (v) => set((x) => (x.effectiveTo = fromBox(v))) },
     );
   return [{ rows }];
 }

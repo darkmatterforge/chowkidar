@@ -13,12 +13,15 @@ import (
 	"time"
 	_ "time/tzdata" // the image has no zone files
 
+	"chowkidar/internal/docker"
 	"chowkidar/internal/legacy"
 	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
 	"chowkidar/internal/web"
 )
+
+const askName = 3 * time.Second // for Docker to say what its machine is called
 
 // version is set when it is built.
 var version = "dev"
@@ -88,12 +91,13 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 		return keep, err
 	}
 	if !legacy.Found(dir, getenv) {
-		return keep, keep.Change(ctx, func(s *settings.Settings) error {
+		err := keep.Change(ctx, func(s *settings.Settings) error {
 			if at := getenv("DOCKER_HOST"); at != "" {
 				s.Hosts[0].Address = at
 			}
 			return nil
 		})
+		return keep, errors.Join(err, nameHost(ctx, keep))
 	}
 	began := time.Now()
 	notes, err := legacy.Import(ctx, dir, getenv, file, box)
@@ -104,6 +108,29 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 	for _, n := range notes {
 		slog.Info("IMPORTED", "note", n)
 	}
-	keep, _, err = settings.Load(ctx, file, box)
-	return keep, err
+	if keep, _, err = settings.Load(ctx, file, box); err != nil {
+		return nil, err
+	}
+	return keep, nameHost(ctx, keep)
+}
+
+// nameHost calls the first host what its machine is called, such as Tower. When Docker
+// doesn't answer, the name stays as it is for a person to change.
+func nameHost(ctx context.Context, keep *settings.Keeper) error {
+	first := keep.Get().Hosts[0]
+	d, err := docker.New(docker.Config{Name: first.Name, Address: first.Address})
+	if err != nil {
+		return nil //nolint:nilerr // a wrong address is shown on the Docker hosts page
+	}
+	defer func() { _ = d.Close() }()
+	ctx, stop := context.WithTimeout(ctx, askName)
+	defer stop()
+	name, err := d.Name(ctx)
+	if err != nil || name == "" {
+		return nil //nolint:nilerr // an offline host is not an error
+	}
+	return keep.Change(context.WithoutCancel(ctx), func(s *settings.Settings) error {
+		s.Hosts[0].Name = name
+		return nil
+	})
 }

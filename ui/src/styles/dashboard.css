@@ -1028,6 +1028,17 @@ p.nothing {
   padding: 22px 24px 0;
 }
 
+.detail-head .close {
+  position: absolute;
+  top: 18px;
+  right: 10px;
+}
+
+.detail-head:has(.close) {
+  position: relative;
+  padding-right: 64px;
+}
+
 .detail-head .grow {
   flex-basis: 240px;
 }

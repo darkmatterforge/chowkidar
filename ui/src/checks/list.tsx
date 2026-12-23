@@ -10,6 +10,7 @@ import { change, loadSettings, saved } from '../lib/settings';
 import { plural } from '../lib/time';
 import { isBad, isWarning } from '../lib/words';
 import { attempt, options, Select, Switch } from '../parts/controls';
+import { Pause, Play } from '../parts/icons';
 import { ACTIONS, ACTIONS_OUTSIDE, kindBy } from './kinds';
 
 const words = signal(''), state = signal(''), action = signal('any'), host = signal('');
@@ -85,6 +86,7 @@ function CheckRow({ check: c, tells }: { check: Check; tells: string }): JSX.Ele
       </div>
       {!c.off && (
         <button type="button" class="button" onClick={pause}>
+          {c.paused ? <Play /> : <Pause />}
           {c.paused ? 'Resume' : 'Pause'}
           {n > 1 && ` all ${n}`}
         </button>

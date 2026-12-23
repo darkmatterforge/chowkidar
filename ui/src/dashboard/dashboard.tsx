@@ -169,7 +169,7 @@ function Waiting(): JSX.Element {
     <main class="empty">
       <h1>Monitoring starts in {plural(waiting.value, 'second')}</h1>
       <p class="mute">
-        Chowkidar gives your server time to boot first. You can change this wait in <a {...link('/settings/advanced')}>Settings, Advanced</a>.
+        Chowkidar gives everything time to boot first. You can change this wait in <a {...link('/settings/advanced')}>Settings, Advanced</a>.
       </p>
     </main>
   );

@@ -1,10 +1,8 @@
-// The editor for an agent's own words, one kind of message at a time.
+// An agent's own words, one kind of message at a time, with what each will look like.
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
 import type { Agent } from '../api/types';
-import { Dialog } from '../parts/controls';
 
 interface Kind {
   key: string;
@@ -33,30 +31,19 @@ const FACTS: [string, string, string][] = [
   ['BaseURL', 'Web address', 'https://chowkidar.example.com'],
 ];
 
-type Change = (f: (a: Agent) => void) => void;
-const open = signal<{ agent: Agent; set: Change } | null>(null);
-export const openWording = (agent: Agent, set: Change) => (open.value = { agent, set });
-
 const example = (text: string) => FACTS.reduce((t, [k, , v]) => t.replaceAll(`{{.${k}}}`, v), text);
 
-export function Wording(): JSX.Element | null {
+export function Templates({ agent, set }: { agent: Agent; set: (f: (a: Agent) => void) => void }): JSX.Element {
   const [at, setAt] = useState(KINDS[0]!);
-  const [words, setWords] = useState<Record<string, { title: string; text: string }> | null>(null);
-  if (!open.value) return null;
-  const { agent, set } = open.value, all = words ?? agent.wording ?? {}, mine = all[at.key], now = { title: mine?.title || at.title, text: mine?.text || at.text };
-  const close = () => {
-    open.value = null;
-    setWords(null);
-  };
-  const put = (x: Partial<{ title: string; text: string }>) => setWords({ ...all, [at.key]: { title: mine?.title ?? '', text: mine?.text ?? '', ...x } });
-  const done = () => {
-    const kept = Object.fromEntries(Object.entries(all).filter(([, w]) => w.title || w.text));
-    set((a) => (a.wording = Object.keys(kept).length ? kept : null));
-    close();
-  };
+  const all = agent.wording ?? {}, mine = all[at.key];
+  const put = (x: Partial<{ title: string; text: string }>) => set((a) => {
+    const words = { title: '', text: '', ...a.wording?.[at.key], ...x }, { [at.key]: _, ...others } = a.wording ?? {};
+    const kept = words.title || words.text ? { ...others, [at.key]: words } : others;
+    a.wording = Object.keys(kept).length ? kept : null;
+  });
   return (
-    <Dialog title={`Words for ${agent.name || 'this agent'}`} close={close}>
-      <div class="pills">
+    <div class="templates">
+      <div class="pills" role="group" aria-label="Kind of message">
         {KINDS.map((k) => (
           <button key={k.key} type="button" aria-pressed={k === at} onClick={() => setAt(k)}>
             {k.name}
@@ -72,37 +59,21 @@ export function Wording(): JSX.Element | null {
         Text
         <textarea class="field" rows={3} value={mine?.text ?? ''} placeholder={at.text || 'How long it took'} onInput={(e) => put({ text: e.currentTarget.value })} />
       </label>
-      <div class="pills" aria-label="Add a fact to the text">
+      <div class="pills" role="group" aria-label="Add a fact to the text">
         {FACTS.map(([k, label]) => (
           <button key={k} type="button" onClick={() => put({ text: `${mine?.text ?? ''}{{.${k}}}` })}>
             + {label}
           </button>
         ))}
       </div>
+      <p class="mute small">What it will look like</p>
       <div class="bubble" aria-live="polite">
-        <strong>{example(now.title)}</strong>
-        <p>{example(now.text)}</p>
+        <strong>{example(mine?.title || at.title)}</strong>
+        <p>{example(mine?.text || at.text)}</p>
       </div>
-      <div class="ends">
-        <button
-          type="button"
-          class="text-button"
-          disabled={!mine}
-          onClick={() => {
-            const { [at.key]: _, ...others } = all;
-            setWords(others);
-          }}
-        >
-          Back to Chowkidar’s words
-        </button>
-        <span class="grow" />
-        <button type="button" class="button" onClick={close}>
-          Cancel
-        </button>
-        <button type="button" class="button main" onClick={done}>
-          Use these
-        </button>
-      </div>
-    </Dialog>
+      <button type="button" class="button" disabled={!mine} onClick={() => put({ title: '', text: '' })}>
+        Back to Chowkidar’s words
+      </button>
+    </div>
   );
 }

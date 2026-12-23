@@ -171,6 +171,26 @@ main.settings {
   background: var(--panel-2);
 }
 
+/* Parts of a long page */
+.settings .tabs {
+  flex-wrap: wrap;
+  padding: 0;
+  margin-bottom: 16px;
+}
+
+/* An agent's own words */
+.templates {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 8px 0 6px;
+}
+
+.templates .stack,
+.templates .bubble {
+  width: 100%;
+}
+
 /* Large choices */
 .cards[role] {
   display: grid;

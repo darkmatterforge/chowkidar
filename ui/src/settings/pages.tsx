@@ -41,8 +41,8 @@ function updates(s: Settings): Block[] {
       rows: [
         { kind: 'pick', label: 'Look for new versions', hint: 'Docker Hub limits how often anyone may ask', value: u.lookEvery, options: known ? LOOK_EVERY : [...LOOK_EVERY, { value: u.lookEvery, label: `Every ${sayLength(fromSpan(u.lookEvery))}` }], set: (v) => set((x) => (x.lookEvery = v)) },
         { kind: 'button', label: 'Look now', hint: looked.value ? `Last looked ${ago(now.value - Date.parse(looked.value))}` : 'It hasn’t looked yet', button: 'Look now', press: lookNow },
-        { kind: 'pick', label: 'Which versions count', value: u.sameTag ? 'same' : 'newer', options: options({ newer: 'Newer version numbers too', same: 'Same tag, newer image' }), more: true, set: (v) => set((x) => (x.sameTag = v === 'same')) },
-        { kind: 'length', label: 'Wait until a version is at least', hint: 'Lets others find the bad ones first', value: u.minAge, none: 'No wait', more: true, set: (v) => set((x) => (x.minAge = v)) },
+        { kind: 'pick', label: 'Which versions count', value: u.sameTag ? 'same' : 'newer', options: options({ newer: 'Newer version numbers too', same: 'Same tag, newer image' }), set: (v) => set((x) => (x.sameTag = v === 'same')) },
+        { kind: 'length', label: 'Wait until a version is at least', hint: 'Lets others find the bad ones first', value: u.minAge, none: 'No wait', set: (v) => set((x) => (x.minAge = v)) },
       ],
     },
     {
@@ -55,9 +55,9 @@ function updates(s: Settings): Block[] {
           ? { kind: 'text', label: 'Cron schedule', hint: 'Minute, hour, day, month, weekday', value: u.cron, set: (v) => set((x) => (x.cron = v)) }
           : { kind: 'text', type: 'time', label: 'At', hint: `In ${s.server.scheduleZone.replaceAll('_', ' ')} time`, value: u.at, set: (v) => set((x) => (x.at = v)) },
         { kind: 'switch', label: 'Update databases too', hint: 'Off unless you turn it on. Going back isn’t always safe, so a copy of the data is taken first', value: u.databases, set: (v) => set((x) => (x.databases = v)) },
-        { kind: 'pick', label: 'Big version jumps, like 4 to 5', value: u.major ? 'too' : 'wait', options: options({ wait: 'Wait for my OK', too: 'Install them too' }), more: true, set: (v) => set((x) => (x.major = v === 'too')) },
-        { kind: 'switch', label: 'Go back if the new one isn’t healthy', hint: 'The old one is kept until the new one is healthy', value: !u.keepBroken, more: true, set: (v) => set((x) => (x.keepBroken = !v)) },
-        { kind: 'length', label: 'Keep old images for', value: u.keepOld, more: true, set: (v) => set((x) => (x.keepOld = v)) },
+        { kind: 'pick', label: 'Big version jumps, like 4 to 5', value: u.major ? 'too' : 'wait', options: options({ wait: 'Wait for my OK', too: 'Install them too' }), set: (v) => set((x) => (x.major = v === 'too')) },
+        { kind: 'switch', label: 'Go back if the new one isn’t healthy', hint: 'The old one is kept until the new one is healthy', value: !u.keepBroken, set: (v) => set((x) => (x.keepBroken = !v)) },
+        { kind: 'length', label: 'Keep old images for', value: u.keepOld, set: (v) => set((x) => (x.keepOld = v)) },
       ],
     },
   ];
@@ -78,11 +78,11 @@ export function messages(s: Settings): Block[] {
           : []),
         { kind: 'switch', label: 'Daily summary', hint: 'Uptime, problems and image updates', value: m.summary, set: (v) => set((x) => (x.summary = v)) },
         ...(m.summary ? [{ kind: 'text', type: 'time', label: 'Summary at', value: m.summaryAt, set: (v) => set((x) => (x.summaryAt = v)) } as Row] : []),
-        { kind: 'pick', label: 'If several things fail together', value: m.separate ? 'each' : 'one', options: options({ one: 'Send one message for all of them', each: 'Send one for each' }), more: true, set: (v) => set((x) => (x.separate = v === 'each')) },
-        { kind: 'length', label: 'Wait before the first message', hint: 'A blip that fixes itself stays quiet', value: m.waitFirst, none: 'No wait', more: true, set: (v) => set((x) => (x.waitFirst = v)) },
-        { kind: 'length', label: 'Remind me while it’s still broken, every', value: m.remindEvery, none: 'Never', more: true, set: (v) => set((x) => (x.remindEvery = v)) },
-        { kind: 'switch', label: 'Say when Chowkidar starts', value: m.sayStart, more: true, set: (v) => set((x) => (x.sayStart = v)) },
-        ...(m.sayStart ? [{ kind: 'many', label: 'Who hears that', none: 'Every agent', value: m.startTell ?? [], options: agentOptions(s), more: true, set: (v) => set((x) => (x.startTell = v)) } as Row] : []),
+        { kind: 'pick', label: 'If several things fail together', value: m.separate ? 'each' : 'one', options: options({ one: 'Send one message for all of them', each: 'Send one for each' }), set: (v) => set((x) => (x.separate = v === 'each')) },
+        { kind: 'length', label: 'Wait before the first message', hint: 'A blip that fixes itself stays quiet', value: m.waitFirst, none: 'No wait', set: (v) => set((x) => (x.waitFirst = v)) },
+        { kind: 'length', label: 'Remind me while it’s still broken, every', value: m.remindEvery, none: 'Never', set: (v) => set((x) => (x.remindEvery = v)) },
+        { kind: 'switch', label: 'Say when Chowkidar starts', value: m.sayStart, set: (v) => set((x) => (x.sayStart = v)) },
+        ...(m.sayStart ? [{ kind: 'many', label: 'Who hears that', none: 'Every agent', value: m.startTell ?? [], options: agentOptions(s), set: (v) => set((x) => (x.startTell = v)) } as Row] : []),
       ],
     },
   ];
@@ -130,10 +130,10 @@ function appearance(s: Settings): Block[] {
         },
         { kind: 'pick', label: 'Theme', value: l.theme, options: options({ auto: 'Match my device', light: 'Light', dark: 'Dark' }), set: (v) => set((x) => (x.theme = v as Look['theme'])) },
         { kind: 'pick', label: 'Period', value: l.period, options: PERIODS.map((p) => ({ value: p.key, label: p.label })), set: (v) => set((x) => (x.period = v)) },
-        { kind: 'pick', label: 'Group by', value: l.groupBy, options: options({ app: 'Group', host: 'Host', type: 'Type' }), more: true, set: (v) => set((x) => (x.groupBy = v as Look['groupBy'])) },
-        { kind: 'switch', label: 'Open healthy groups too', value: l.openHealthy, more: true, set: (v) => set((x) => (x.openHealthy = v)) },
-        { kind: 'length', label: 'Refresh every', value: l.refreshEvery, more: true, set: (v) => set((x) => (x.refreshEvery = v)) },
-        { kind: 'pick', label: 'Time zone', value: l.zone, options: [{ value: '', label: 'My device’s own' }, ...ZONES], more: true, set: (v) => set((x) => (x.zone = v)) },
+        { kind: 'pick', label: 'Group by', value: l.groupBy, options: options({ app: 'Group', host: 'Host', type: 'Type' }), set: (v) => set((x) => (x.groupBy = v as Look['groupBy'])) },
+        { kind: 'switch', label: 'Open healthy groups too', value: l.openHealthy, set: (v) => set((x) => (x.openHealthy = v)) },
+        { kind: 'length', label: 'Refresh every', value: l.refreshEvery, set: (v) => set((x) => (x.refreshEvery = v)) },
+        { kind: 'pick', label: 'Time zone', value: l.zone, options: [{ value: '', label: 'My device’s own' }, ...ZONES], set: (v) => set((x) => (x.zone = v)) },
       ],
     },
   ];
@@ -151,7 +151,7 @@ function account(s: Settings): Block[] {
       rows: [
         { kind: 'button', label: 'Password', hint: 'Changing it signs you out everywhere else', button: 'Change it', press: openPassword },
         { kind: 'button', label: 'Sign out', button: 'Sign out', press: out },
-        { kind: 'button', label: 'Turn the sign-in off', hint: 'Anyone who can reach this page could then control your containers', button: 'Turn off', red: true, more: true, press: off },
+        { kind: 'button', label: 'Turn the sign-in off', hint: 'Anyone who can reach this page could then control your containers', button: 'Turn off', red: true, press: off },
       ],
     },
   ];
@@ -170,19 +170,20 @@ function advanced(s: Settings): Block[] {
   };
   return [
     {
-      title: 'This server',
+      tab: 'General',
       rows: [
         { kind: 'text', type: 'url', label: 'Web address', hint: 'Used for the links in messages', value: v.webAddress, placeholder: 'https://chowkidar.example.com', set: (x) => set((y) => (y.webAddress = x.trim())) },
         { kind: 'button', label: 'Find the web address for me', hint: `It is ${location.origin} here`, button: 'Use this one', disabled: v.webAddress === location.origin, press: () => set((y) => (y.webAddress = location.origin)) },
         { kind: 'text', label: 'Name in messages', value: v.name, placeholder: 'Tower', set: (x) => set((y) => (y.name = x)) },
         { kind: 'pick', label: 'Time zone for schedules', value: v.scheduleZone, options: ZONES, set: (x) => set((y) => (y.scheduleZone = x)) },
-        { kind: 'length', label: 'Give up on a web request after', value: v.webTimeout, more: true, set: (x) => set((y) => (y.webTimeout = x)) },
-        { kind: 'count', label: 'Open connections kept ready', value: v.idleConns, min: 1, more: true, set: (x) => set((y) => (y.idleConns = x)) },
-        { kind: 'count', label: 'Kept ready for each address', value: v.idlePerHost, min: 1, more: true, set: (x) => set((y) => (y.idlePerHost = x)) },
-        { kind: 'length', label: 'Close an unused one after', value: v.idleFor, more: true, set: (x) => set((y) => (y.idleFor = x)) },
+        { kind: 'length', label: 'Give up on a web request after', value: v.webTimeout, set: (x) => set((y) => (y.webTimeout = x)) },
+        { kind: 'count', label: 'Open connections kept ready', value: v.idleConns, min: 1, set: (x) => set((y) => (y.idleConns = x)) },
+        { kind: 'count', label: 'Kept ready for each address', value: v.idlePerHost, min: 1, set: (x) => set((y) => (y.idlePerHost = x)) },
+        { kind: 'length', label: 'Close an unused one after', value: v.idleFor, set: (x) => set((y) => (y.idleFor = x)) },
       ],
     },
     {
+      tab: 'New checks',
       title: 'What a new check starts with',
       rows: [
         { kind: 'length', label: 'Check every', value: n.every, set: (x) => fresh((y) => (y.every = x)) },
@@ -190,18 +191,20 @@ function advanced(s: Settings): Block[] {
         { kind: 'count', label: 'Fixed after this many good checks', value: n.goodChecks, min: 1, set: (x) => fresh((y) => (y.goodChecks = x)) },
         { kind: 'count', label: 'Give up fixing after this many tries', value: n.maxTries, none: 'Never', set: (x) => fresh((y) => (y.maxTries = x)) },
         { kind: 'length', label: 'Forget earlier tries after being healthy for', hint: 'If an app breaks again sooner, it carries on counting', value: n.forgetAfter, set: (x) => fresh((y) => (y.forgetAfter = x)) },
-        { kind: 'length', label: 'Wait after each try', value: n.wait, more: true, set: (x) => fresh((y) => (y.wait = x)) },
-        { kind: 'length', label: 'Time limit for a fix', value: n.timeout, more: true, set: (x) => fresh((y) => (y.timeout = x)) },
+        { kind: 'length', label: 'Wait after each try', value: n.wait, set: (x) => fresh((y) => (y.wait = x)) },
+        { kind: 'length', label: 'Time limit for a fix', value: n.timeout, set: (x) => fresh((y) => (y.timeout = x)) },
       ],
     },
     {
+      tab: 'General',
       title: 'Fixing',
       rows: [
         { kind: 'count', label: 'Fixes running side by side', value: v.sideBySide, min: 1, set: (x) => set((y) => (y.sideBySide = x)) },
-        { kind: 'length', label: 'Wait after starting up', hint: 'Gives your server time to boot', value: v.startDelay, none: 'No wait', set: (x) => set((y) => (y.startDelay = x)) },
+        { kind: 'length', label: 'Wait after starting up', hint: 'Gives everything time to boot', value: v.startDelay, none: 'No wait', set: (x) => set((y) => (y.startDelay = x)) },
       ],
     },
     {
+      tab: 'Logins and scripts',
       title: 'Shared by your checks',
       rows: [
         { kind: 'button', label: 'Saved logins', hint: 'For databases and websites. Kept encrypted', button: `Manage ${s.logins?.length ?? 0}`, press: () => go('/settings/logins') },
@@ -209,14 +212,14 @@ function advanced(s: Settings): Block[] {
       ],
     },
     {
-      title: 'Data',
+      tab: 'Data and logs',
       rows: [
         { kind: 'length', label: 'Keep history for', value: d.keepHistory, set: (x) => data((y) => (y.keepHistory = x)) },
         { kind: 'button', label: 'Back up settings and history', hint: 'One file. Keep the secret key with it, or its passwords can’t be opened', button: 'Download', press: () => location.assign('/api/backup') },
-        { kind: 'pick', label: 'Log detail', value: d.logLevel, options: options({ info: 'Info', debug: 'Debug', warn: 'Warnings', error: 'Errors' }), more: true, set: (x) => data((y) => (y.logLevel = x)) },
-        { kind: 'switch', label: 'Save logs to files', value: d.logToFile, more: true, set: (x) => data((y) => (y.logToFile = x)) },
-        { kind: 'length', label: 'Keep log files for', value: d.keepLogs, none: 'For ever', more: true, set: (x) => data((y) => (y.keepLogs = x)) },
-        { kind: 'button', label: 'Clear all history', hint: 'Bars, uptime and activity start again from nothing', button: 'Clear it', red: true, more: true, press: clear },
+        { kind: 'pick', label: 'Log detail', value: d.logLevel, options: options({ info: 'Info', debug: 'Debug', warn: 'Warnings', error: 'Errors' }), set: (x) => data((y) => (y.logLevel = x)) },
+        { kind: 'switch', label: 'Save logs to files', value: d.logToFile, set: (x) => data((y) => (y.logToFile = x)) },
+        { kind: 'length', label: 'Keep log files for', value: d.keepLogs, none: 'For ever', set: (x) => data((y) => (y.keepLogs = x)) },
+        { kind: 'button', label: 'Clear all history', hint: 'Bars, uptime and activity start again from nothing', button: 'Clear it', red: true, press: clear },
       ],
     },
   ];

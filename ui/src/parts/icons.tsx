@@ -14,6 +14,21 @@ const line = (size: number, d: string, width = 1.9, box = 24) =>
     );
   };
 
+/** A filled shape in a 16 by 16 box, for the buttons that act on an app. */
+const solid = (d: string) =>
+  function Icon(p: Props): JSX.Element {
+    const s = p.size ?? 14;
+    return (
+      <svg class={p.class} width={s} height={s} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d={d} />
+      </svg>
+    );
+  };
+
+export const Play = solid('M3.5 1.8v12.4a.8.8 0 0 0 1.2.7l9.6-6.2a.8.8 0 0 0 0-1.4L4.7 1.1a.8.8 0 0 0-1.2.7z');
+export const Halt = solid('M3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9A1.5 1.5 0 0 1 3.5 2z');
+export const Pause = solid('M3.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM10.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z');
+
 export const Bell = line(19, 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0');
 export const Leave = line(19, 'M14 4H5v16h9M10 12h11M18 9l3 3-3 3');
 export const Again = line(17, 'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5', 2.2);

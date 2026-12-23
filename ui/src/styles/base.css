@@ -232,6 +232,7 @@ b {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--line-2);
@@ -274,11 +275,6 @@ a.button.main:hover {
 .button.red {
   border-color: var(--down);
   color: var(--down-text);
-}
-
-.button.square {
-  width: 44px;
-  padding: 0;
 }
 
 .button.full {

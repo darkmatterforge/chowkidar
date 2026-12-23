@@ -83,7 +83,7 @@ func echoSocket(ip net.IP) (*icmp.PacketConn, net.Addr, error) {
 		return conn, &net.UDPAddr{IP: ip}, nil
 	}
 	if conn, err = icmp.ListenPacket("ip4:icmp", "0.0.0.0"); err != nil {
-		return nil, nil, errors.New("this machine doesn't let Chowkidar ping")
+		return nil, nil, errors.New("the system doesn't let Chowkidar ping")
 	}
 	return conn, &net.IPAddr{IP: ip}, nil
 }

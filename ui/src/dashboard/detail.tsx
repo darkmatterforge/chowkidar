@@ -11,7 +11,7 @@ import { brief, DAY, fromSpan, sayEvery } from '../lib/time';
 import { DOWN, outages, percentUp, sayPercent, spent, strip } from '../lib/uptime';
 import { isBad, kindOf, stateWord, toneOf } from '../lib/words';
 import { attempt, Strip } from '../parts/controls';
-import { Cross, PausedAll, PausedOne } from '../parts/icons';
+import { Again, Cross, Halt, Pause, PausedAll, PausedOne, Play } from '../parts/icons';
 import { apps } from '../lib/live';
 import { Charts } from './charts';
 import { inSlot, markOf } from './feed';
@@ -97,34 +97,39 @@ function Head({ app }: { app: App }): JSX.Element {
       <div class="actions">
         {app.kind ? (
           <button type="button" class="button main" onClick={() => press('check', `Checking ${app.name} now.`)}>
+            <Again size={16} />
             Check now
           </button>
         ) : (
           <button type="button" class="button main" disabled={app.state === 'fixing' || app.doing} onClick={() => press(down ? 'start' : 'restart', `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`)}>
+            {down ? <Play /> : <Again size={16} />}
             {down ? 'Start' : 'Restart'}
           </button>
         )}
         {!app.kind && !down && (
           <button type="button" class="button" disabled={app.state === 'fixing' || app.doing} onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}>
+            <Halt />
             Stop
           </button>
         )}
         {!back.value && app.check && !app.alone && (
           <button type="button" class="button" onClick={pause}>
+            <Pause />
             Pause this app
           </button>
         )}
         {app.state === 'needs-you' && !app.kind && (
           <button type="button" class="button" onClick={() => press('resume', `Watching ${app.name} again, with a fresh count of tries.`)}>
+            <Play />
             Resume monitoring
           </button>
         )}
-        {!narrow.value && (
-          <button type="button" class="button square" aria-label="Close, and show everything’s activity" title="Show everything’s activity" onClick={leave}>
-            <Cross size={14} />
-          </button>
-        )}
       </div>
+      {!narrow.value && (
+        <button type="button" class="tool close" aria-label="Close, and show everything’s activity" title="Show everything’s activity" onClick={leave}>
+          <Cross size={16} />
+        </button>
+      )}
     </div>
   );
 }
@@ -152,6 +157,7 @@ function HeldBar({ app }: { app: App }): JSX.Element | null {
         </p>
       </div>
       <button type="button" class="button" onClick={resume}>
+        <Play />
         {app.alone || mates < 2 ? `Resume ${app.alone ? app.name : name}` : `Resume all ${mates}`}
       </button>
     </div>

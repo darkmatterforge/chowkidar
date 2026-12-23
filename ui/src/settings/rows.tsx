@@ -1,5 +1,5 @@
-// The rows every settings page is built from. A page only describes its rows; how one
-// looks, and what hides under "More options", is decided here.
+// The rows every settings page is built from. A page only describes its rows, in blocks;
+// how one looks is decided here. Blocks of a long page are spread over tabs.
 
 import type { ComponentChildren, JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
@@ -8,7 +8,6 @@ import { Count, Length, Select, Switch, type Option } from '../parts/controls';
 interface Common {
   label: string;
   hint?: string;
-  more?: boolean; // under "More options"
 }
 
 export type Row = Common &
@@ -26,13 +25,40 @@ export type Row = Common &
 
 export interface Block {
   title?: string;
+  tab?: string; // when a page has several
   rows: Row[];
 }
 
+/** Which tab is open. The address keeps it, so a refresh comes back to it. */
+export function useTab(names: string[]): [string, (name: string) => void] {
+  const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
+  const [at, setAt] = useState(() => names.find((n) => `#${slug(n)}` === location.hash) ?? names[0] ?? '');
+  const open = (name: string) => {
+    history.replaceState(null, '', `#${slug(name)}`);
+    setAt(name);
+  };
+  return [names.includes(at) ? at : (names[0] ?? ''), open];
+}
+
+export function Tabs(p: { names: string[]; at: string; open: (name: string) => void }): JSX.Element | null {
+  if (p.names.length < 2) return null;
+  return (
+    <div role="group" aria-label="Section" class="tabs">
+      {p.names.map((n) => (
+        <button key={n} type="button" aria-pressed={n === p.at} onClick={() => p.open(n)}>
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Blocks(p: { blocks: Block[] }): JSX.Element {
+  const names = [...new Set(p.blocks.map((b) => b.tab ?? ''))], [at, open] = useTab(names);
   return (
     <>
-      {p.blocks.map((b, i) => (
+      <Tabs names={names} at={at} open={open} />
+      {p.blocks.filter((b) => (b.tab ?? '') === at).map((b, i) => (
         <BlockView key={(b.title ?? '') + i} block={b} />
       ))}
     </>
@@ -40,18 +66,12 @@ export function Blocks(p: { blocks: Block[] }): JSX.Element {
 }
 
 function BlockView({ block }: { block: Block }): JSX.Element {
-  const [all, setAll] = useState(false), hidden = block.rows.some((r) => r.more);
   return (
     <div class="panel">
       {block.title && <h3>{block.title}</h3>}
-      {block.rows.filter((r) => all || !r.more).map((r) => (
+      {block.rows.map((r) => (
         <RowView key={r.label} row={r} />
       ))}
-      {hidden && (
-        <button type="button" class="more" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Fewer options' : 'More options'}
-        </button>
-      )}
     </div>
   );
 }

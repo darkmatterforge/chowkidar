@@ -153,7 +153,7 @@ func replicaLag(ctx context.Context, db *sql.DB) (time.Duration, error) {
 	defer func() { _ = rows.Close() }()
 	names, err := rows.Columns()
 	if err != nil || !rows.Next() {
-		return 0, errors.Join(err, rows.Err(), errors.New("this server isn't a replica"))
+		return 0, errors.Join(err, rows.Err(), errors.New("it isn't a replica"))
 	}
 	vals, into := make([]sql.NullString, len(names)), make([]any, len(names))
 	for i := range vals {

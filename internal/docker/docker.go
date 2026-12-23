@@ -105,6 +105,12 @@ func (c Config) tls() (*tls.Config, error) {
 // ID returns the host's ID.
 func (h *Host) ID() string { return h.id }
 
+// Name asks Docker what its machine is called.
+func (h *Host) Name(ctx context.Context) (string, error) {
+	res, err := h.api.Info(ctx, client.InfoOptions{})
+	return res.Info.Name, err
+}
+
 // Pace says how often to look, and how long to wait for an answer.
 func (h *Host) Pace() (every, timeout time.Duration) { return h.every, h.timeout }
 
