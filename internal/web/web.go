@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"chowkidar/internal/rules"
 	"chowkidar/internal/script"
 	"chowkidar/internal/settings"
+	"chowkidar/internal/sso"
 	"chowkidar/internal/store"
 	"chowkidar/internal/tell"
 	"chowkidar/internal/update"
@@ -53,13 +55,14 @@ type Server struct {
 	file     *store.Store
 	parts    Parts
 	who      *sessions
+	sso      *sso.Desk
 	began    time.Time
 }
 
 // New returns the server, with everyone who was signed in still signed in.
 func New(ctx context.Context, p Parts) (*Server, error) {
-	s := &Server{settings: p.Settings, file: p.File, parts: p, who: &sessions{Until: map[string]time.Time{}}, began: time.Now()}
-	_, err := p.File.State(ctx, sessionKey, &s.who.Until)
+	s := &Server{settings: p.Settings, file: p.File, parts: p, who: &sessions{In: map[string]session{}}, sso: &sso.Desk{Web: p.Web}, began: time.Now()}
+	_, err := p.File.State(ctx, sessionKey, &s.who.In)
 	return s, err
 }
 
@@ -79,34 +82,43 @@ type handler func(http.ResponseWriter, *http.Request) error
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	open := func(pattern string, h handler) { mux.Handle(pattern, s.wrap(h)) }
-	closed := func(pattern string, h handler) {
+	guarded := func(pattern string, h handler, enough ...string) {
 		open(pattern, func(w http.ResponseWriter, r *http.Request) error {
-			if !s.signedIn(r) {
+			switch _, may := s.visitor(r); {
+			case may == "":
 				return refuse(http.StatusUnauthorized, "Sign in first.")
+			case !slices.Contains(enough, may):
+				return refuse(http.StatusForbidden, "This key may not do that.")
 			}
 			return h(w, r)
 		})
 	}
+	closed := func(pattern string, h handler) { guarded(pattern, h, everything) }
+	looks := func(pattern string, h handler) { guarded(pattern, h, everything, settings.MayAct, settings.MayLook) }
+	acts := func(pattern string, h handler) { guarded(pattern, h, everything, settings.MayAct) }
 	open("GET /api/health", s.health)
 	open("GET /api/hello", s.hello)
 	open("POST /api/sign-in", s.signIn)
 	open("POST /api/sign-out", s.signOut)
+	open("GET "+ssoStart, s.ssoSend)
+	open("GET "+ssoBack, s.ssoWelcome)
 	open("GET /beat/{token}", s.beat)
 	open("POST /beat/{token}", s.beat)
 
-	closed("GET /api/apps", s.apps)
-	closed("GET /api/uptime", s.uptime)
-	closed("GET /api/metrics", s.metrics)
-	closed("GET /api/history", s.history)
-	closed("GET /api/alerts", s.alerts)
+	looks("GET /api/apps", s.apps)
+	looks("GET /api/uptime", s.uptime)
+	looks("GET /api/metrics", s.metrics)
+	looks("GET /api/history", s.history)
+	looks("GET /api/alerts", s.alerts)
 	closed("POST /api/alerts", s.bell)
 	closed("GET /api/settings", s.getSettings)
 	closed("PUT /api/settings", s.putSettings)
 	closed("POST /api/password", s.password)
-	closed("POST /api/act", s.act)
-	closed("POST /api/pause", s.pause)
-	closed("POST /api/look", s.look)
-	closed("POST /api/update", s.update)
+	closed("POST /api/keys", s.makeKey)
+	acts("POST /api/act", s.act)
+	acts("POST /api/pause", s.pause)
+	acts("POST /api/look", s.look)
+	acts("POST /api/update", s.update)
 	closed("POST /api/try/check", s.tryCheck)
 	closed("POST /api/try/agent", s.tryAgent)
 	closed("POST /api/try/host", s.tryHost)

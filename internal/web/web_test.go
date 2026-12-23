@@ -187,8 +187,8 @@ func TestASessionSurvivesARestart(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	s, err := New(t.Context(), r.parts)
-	if err != nil || len(s.who.Until) != 1 {
-		t.Errorf("%v %v", s.who.Until, err)
+	if err != nil || len(s.who.In) != 1 {
+		t.Errorf("%v %v", s.who.In, err)
 	}
 }
 
@@ -256,7 +256,7 @@ func TestTheBellPausesAnAgentAndABannerNamesTheWindow(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	err := r.keep.Change(t.Context(), func(s *settings.Settings) error {
 		s.Agents = []settings.Agent{{ID: "tg", Name: "Telegram", Service: "telegram"}}
-		s.Windows = []maintenance.Window{{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual}}
+		s.Windows = []maintenance.Window{{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"}}
 		return nil
 	})
 	if err != nil {

@@ -90,8 +90,8 @@ func (e email) write(from *mail.Address, m Message) ([]byte, error) {
 	header("Content-Transfer-Encoding", "quoted-printable")
 	b.WriteString("\r\n")
 	text := m.Title + "\n\n" + m.Text
-	if m.Link != "" {
-		text += "\n\n" + m.Link
+	for _, l := range m.links() {
+		text += "\n\n" + l.name + ": " + l.to
 	}
 	q := quotedprintable.NewWriter(&b)
 	_, _ = q.Write([]byte(text)) // a buffer never fails

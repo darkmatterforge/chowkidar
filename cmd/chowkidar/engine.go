@@ -16,6 +16,7 @@ import (
 	"chowkidar/internal/logfile"
 	"chowkidar/internal/maintenance"
 	"chowkidar/internal/measure"
+	"chowkidar/internal/press"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/registry"
 	"chowkidar/internal/rules"
@@ -106,7 +107,27 @@ func (e *engine) work(ctx context.Context, s settings.Settings) {
 	parts.Go(func() { e.meter.Run(ctx) })
 	parts.Go(func() { e.tidy(ctx) })
 	parts.Go(func() { e.releases.run(ctx) })
+	parts.Go(func() { e.buttons().Run(ctx) })
 	parts.Wait()
+}
+
+// buttons restarts an app when someone presses the button in a Telegram message.
+func (e *engine) buttons() press.Listener {
+	return press.Listener{
+		Settings: e.keep.Get, Web: e.client.Transport, Log: e.log,
+		Needing: func() (out []rules.App) {
+			apps, _ := e.watcher.Snapshot()
+			for _, a := range apps {
+				if a.Record.State == rules.NeedsYou && a.App.Host != settings.Outside {
+					out = append(out, a.App)
+				}
+			}
+			return out
+		},
+		Restart: func(ctx context.Context, a rules.App, who string) error {
+			return e.watcher.Press(ctx, a, "restart", who)
+		},
+	}
 }
 
 // restless ends this engine once settings changed that it was built with. An update

@@ -22,8 +22,18 @@ func (t telegram) body(m Message) map[string]any {
 		text += "\n" + html.EscapeString(m.Text)
 	}
 	b := map[string]any{"chat_id": t.get("chatid"), "text": text, "parse_mode": "HTML", "link_preview_options": map[string]bool{"is_disabled": true}}
+	var row []map[string]string
+	switch {
+	case m.Press != "" && t.yes("buttons"):
+		row = append(row, map[string]string{"text": restartIt, "callback_data": m.Press})
+	case m.Restart != "":
+		row = append(row, map[string]string{"text": restartIt, "url": m.Restart})
+	}
 	if m.Link != "" {
-		b["reply_markup"] = map[string]any{"inline_keyboard": [][]map[string]string{{{"text": "Open it", "url": m.Link}}}}
+		row = append(row, map[string]string{"text": openIt, "url": m.Link})
+	}
+	if row != nil {
+		b["reply_markup"] = map[string]any{"inline_keyboard": [][]map[string]string{row}}
 	}
 	return b
 }
@@ -75,6 +85,9 @@ var colours = map[Tone]int{Info: 0x9db8ff, Good: 0x3fa08e, Bad: 0xff3d6e}
 
 func (d discord) body(m Message) map[string]any {
 	embed := map[string]any{"title": m.Title, "description": m.Text, "color": colours[m.Tone]}
+	if m.Restart != "" {
+		embed["description"] = strings.TrimSpace(m.Text + "\n\n[" + restartIt + "](" + m.Restart + ")")
+	}
 	if m.Link != "" {
 		embed["url"] = m.Link
 	}
@@ -106,8 +119,8 @@ type slack struct {
 func (s slack) Post(ctx context.Context, m Message) (string, error) {
 	safe := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 	text := "*" + safe.Replace(m.Title) + "*\n" + safe.Replace(m.Text)
-	if m.Link != "" {
-		text += "\n<" + m.Link + "|Open it>"
+	for _, l := range m.links() {
+		text += "\n<" + l.to + "|" + l.name + ">"
 	}
 	b := map[string]any{"text": text}
 	for field, key := range map[string]string{"username": "username", "iconemoji": "icon_emoji", "channel": "channel"} {

@@ -40,6 +40,30 @@ func server(t *testing.T, code int, answer string) (*httptest.Server, *[]got) {
 
 var bad = Message{Title: "sonarr needs you", Text: "3 restarts didn't help <b>", Link: "https://c.example/apps/sonarr", Tone: Bad}
 
+func TestTheRestartButton(t *testing.T) {
+	srv, calls := server(t, 200, `{"id":"77","result":{"message_id":42}}`)
+	m, hook := bad, secret.Text(srv.URL)
+	m.Restart, m.Press = bad.Link+"?do=restart", "restart abc"
+	for want, s := range map[string]Service{
+		`"callback_data":"restart abc"`:            telegram{details{"buttons": "true"}, srv.Client(), srv.URL},
+		`"text":"Restart it","url":"` + m.Restart:  telegram{details{}, srv.Client(), srv.URL},
+		`[Restart it](` + m.Restart + `)`:          discord{details{"webhookurl": hook}, srv.Client()},
+		`|Restart it>`:                             slack{noEdit{}, details{"webhookurl": hook}, srv.Client()},
+		`"label":"Restart it","url":"` + m.Restart: ntfy{noEdit{}, details{"host": hook}, srv.Client()},
+		`Restart it: ` + m.Restart:                 gotify{noEdit{}, details{"host": hook}, srv.Client()},
+		`"url_title":"Restart it"`:                 pushover{noEdit{}, details{}, srv.Client(), srv.URL},
+		`"restart":"` + m.Restart:                  webhook{noEdit{}, details{"url": hook}, srv.Client()},
+	} {
+		if _, err := s.Post(t.Context(), m); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal((*calls)[len(*calls)-1].body)
+		if got := strings.NewReplacer(`\u003e`, ">", `\u003c`, "<", `\u0026`, "&").Replace(string(raw)); !strings.Contains(got, want) {
+			t.Errorf("no %s in %s", want, got)
+		}
+	}
+}
+
 func TestEachService(t *testing.T) {
 	srv, calls := server(t, 200, `{"id":"77","result":{"message_id":42}}`)
 	for _, tc := range []struct {

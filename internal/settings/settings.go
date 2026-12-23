@@ -3,6 +3,8 @@
 package settings
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"chowkidar/internal/maintenance"
@@ -77,7 +79,42 @@ type SignIn struct {
 	Off  bool        `json:"off"`
 	User string      `json:"user"`
 	Hash secret.Text `json:"-"` // bcrypt
+	SSO  SSO         `json:"sso"`
+	Keys []Key       `json:"keys"`
 }
+
+// SSO is signing in through a person's own sign-in server, over OpenID Connect.
+type SSO struct {
+	On       bool        `json:"on"`
+	Name     string      `json:"name"` // on the button
+	Issuer   string      `json:"issuer"`
+	ClientID string      `json:"clientID"`
+	Secret   secret.Text `json:"secret"`
+	Everyone bool        `json:"everyone"` // whoever the server lets through
+	People   []string    `json:"people"`   // else these names, addresses or groups
+}
+
+// Allows says whether someone known by any of these names may enter.
+func (s SSO) Allows(is []string) bool {
+	return s.On && (s.Everyone || slices.ContainsFunc(s.People, func(p string) bool {
+		return slices.ContainsFunc(is, func(i string) bool { return strings.EqualFold(p, i) })
+	}))
+}
+
+// Key lets a script or another app in, without a sign-in.
+type Key struct {
+	ID   string    `json:"id"`
+	Name string    `json:"name"`
+	May  string    `json:"may"` // look, or act as well
+	Made time.Time `json:"made"`
+	Hash string    `json:"-"`
+}
+
+// What a key may do.
+const (
+	MayLook = "look"
+	MayAct  = "act"
+)
 
 // Host is a Docker host.
 type Host struct {

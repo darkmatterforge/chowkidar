@@ -32,6 +32,30 @@ type Message struct {
 	Text  string
 	Link  string // where "Open it" goes, or empty
 	Tone  Tone
+
+	// For an app that needs a person: where "Restart it" goes, and what a button that
+	// answers by itself says back. Either may be empty.
+	Restart string
+	Press   string
+}
+
+// The words on the buttons.
+const (
+	openIt    = "Open it"
+	restartIt = "Restart it"
+)
+
+type link struct{ name, to string }
+
+// links are the places a message leads to, the most useful first.
+func (m Message) links() (out []link) {
+	if m.Restart != "" {
+		out = append(out, link{restartIt, m.Restart})
+	}
+	if m.Link != "" {
+		out = append(out, link{openIt, m.Link})
+	}
+	return out
 }
 
 // Service delivers messages to one place.

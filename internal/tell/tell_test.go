@@ -276,12 +276,12 @@ func TestWords(t *testing.T) {
 	c.hear("local", "my app", rules.GaveUp, "crashed with code 2", 3)
 	th := &Thread{Agent: "tg", Problems: []string{"local/my app"}}
 	m := c.d.write(c.s.Agents[0], th, c.s, c.now)
-	if m.Title != "my app needs you" || m.Text != "{{.Broken\nFrom tower." || m.Link != "https://c.example/apps/local/my%20app" || m.Tone != send.Bad {
+	if m.Title != "my app needs you" || m.Text != "{{.Broken\nFrom tower." || m.Link != "https://c.example/apps/local/my%20app" || m.Restart != m.Link+"?do=restart" || m.Press == "" || m.Tone != send.Bad {
 		t.Errorf("%+v", m)
 	}
 	c.now = c.now.Add(6 * time.Minute)
 	c.hear("local", "my app", rules.Recovered, "", 3)
-	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Title != "my app OK" || m.Text != "after 3 on tower, https://c.example/\nFrom tower." || m.Tone != send.Good {
+	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Title != "my app OK" || m.Text != "after 3 on tower, https://c.example/\nFrom tower." || m.Restart+m.Press != "" || m.Tone != send.Good {
 		t.Errorf("%+v", m)
 	}
 	c.s.Agents[0].Wording = nil

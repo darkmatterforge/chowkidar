@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 	"chowkidar/internal/settings"
 )
 
+const everything = "everything" // what a person who is signed in may do
+
 const (
 	cookie     = "chowkidar"
 	shortStay  = 12 * time.Hour
@@ -22,16 +25,23 @@ const (
 	fewest     = 8 // characters in a password
 	guesses    = 5 // wrong ones in a row before a pause
 	guessPause = time.Minute
-	sessionKey = "sessions"
+	sessionKey = "signed-in"
 )
 
 // sessions remembers who is signed in, by the hash of their cookie, so the file alone
 // lets nobody in.
 type sessions struct {
 	mu    sync.Mutex
-	Until map[string]time.Time
+	In    map[string]session
 	wrong int
 	open  time.Time // when guessing is allowed again
+}
+
+// session is one browser that is signed in.
+type session struct {
+	Until time.Time
+	Name  string
+	Is    []string // through single sign-on: what the person can be listed by
 }
 
 // same compares without telling how much of it was right.
@@ -42,18 +52,36 @@ func hashed(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (s *Server) signedIn(r *http.Request) bool {
+// visitor says who is asking, and what they may do. A person who is signed in may do
+// everything; a key only looks, or acts as well.
+func (s *Server) visitor(r *http.Request) (name, may string) {
 	set := s.settings.Get().SignIn
+	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		for _, k := range set.Keys {
+			if same(k.Hash, hashed(token)) {
+				return "the key " + k.Name, k.May
+			}
+		}
+	}
 	if set.Off {
-		return true
+		return or(set.User, "someone"), everything
 	}
 	c, err := r.Cookie(cookie)
 	if err != nil || set.User == "" {
-		return false
+		return "", ""
 	}
 	s.who.mu.Lock()
 	defer s.who.mu.Unlock()
-	return time.Now().Before(s.who.Until[hashed(c.Value)])
+	in, ok := s.who.In[hashed(c.Value)]
+	if !ok || !time.Now().Before(in.Until) || in.Is != nil && !set.SSO.Allows(in.Is) {
+		return "", ""
+	}
+	return in.Name, everything
+}
+
+func (s *Server) signedIn(r *http.Request) bool {
+	_, may := s.visitor(r)
+	return may == everything
 }
 
 type login struct {
@@ -123,12 +151,20 @@ func (s *Server) setPassword(r *http.Request, user, password string) error {
 		return err
 	}
 	return s.settings.Change(r.Context(), func(n *settings.Settings) error {
-		n.SignIn = settings.SignIn{User: user, Hash: secret.Text(hash)}
+		n.SignIn.Off, n.SignIn.User, n.SignIn.Hash = false, user, secret.Text(hash)
 		return nil
 	})
 }
 
 func (s *Server) enter(w http.ResponseWriter, r *http.Request, stay bool) error {
+	if err := s.admit(w, r, stay, session{Name: s.settings.Get().SignIn.User}); err != nil {
+		return err
+	}
+	return answer(w, map[string]bool{"ok": true})
+}
+
+// admit remembers a browser that signed in, and gives it its cookie.
+func (s *Server) admit(w http.ResponseWriter, r *http.Request, stay bool, in session) error {
 	token, length := secret.New().Reveal(), shortStay
 	c := &http.Cookie{Name: cookie, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: secure(r)}
 	if stay {
@@ -138,17 +174,18 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request, stay bool) error 
 	s.who.mu.Lock()
 	defer s.who.mu.Unlock()
 	now := time.Now()
-	for k, until := range s.who.Until {
-		if now.After(until) {
-			delete(s.who.Until, k)
+	for k, old := range s.who.In {
+		if now.After(old.Until) {
+			delete(s.who.In, k)
 		}
 	}
-	s.who.Until[hashed(token)] = now.Add(length)
-	if err := s.file.SaveState(r.Context(), sessionKey, s.who.Until); err != nil {
+	in.Until = now.Add(length)
+	s.who.In[hashed(token)] = in
+	if err := s.file.SaveState(r.Context(), sessionKey, s.who.In); err != nil {
 		return err
 	}
 	http.SetCookie(w, c)
-	return answer(w, map[string]bool{"ok": true})
+	return nil
 }
 
 // secure says whether the browser came over https, also through a proxy.
@@ -159,8 +196,8 @@ func secure(r *http.Request) bool {
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request) error {
 	if c, err := r.Cookie(cookie); err == nil {
 		s.who.mu.Lock()
-		delete(s.who.Until, hashed(c.Value))
-		err := s.file.SaveState(r.Context(), sessionKey, s.who.Until)
+		delete(s.who.In, hashed(c.Value))
+		err := s.file.SaveState(r.Context(), sessionKey, s.who.In)
 		s.who.mu.Unlock()
 		if err != nil {
 			return err
@@ -184,7 +221,7 @@ func (s *Server) password(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.who.mu.Lock()
-	s.who.Until = map[string]time.Time{}
+	s.who.In = map[string]session{}
 	s.who.mu.Unlock()
 	return s.enter(w, r, false)
 }

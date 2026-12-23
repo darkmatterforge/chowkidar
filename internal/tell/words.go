@@ -8,6 +8,7 @@ import (
 	"text/template"
 	"time"
 
+	"chowkidar/internal/press"
 	"chowkidar/internal/send"
 	"chowkidar/internal/settings"
 )
@@ -29,6 +30,12 @@ func (d *Desk) write(a settings.Agent, t *Thread, s settings.Settings, now time.
 		own(&m, a, p, s)
 		if m.Link != "" && p.App.Name != "" {
 			m.Link = strings.TrimRight(m.Link, "/") + "/apps/" + url.PathEscape(p.App.Host) + "/" + url.PathEscape(p.App.Name)
+		}
+		if p.Phase == Needs && p.App.Name != "" && p.App.Host != settings.Outside {
+			m.Press = press.Key(p.App)
+			if m.Link != "" {
+				m.Restart = m.Link + "?do=restart" // the page asks first
+			}
 		}
 	} else {
 		m.Title, m.Text = many(list, s)

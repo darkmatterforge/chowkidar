@@ -25,6 +25,9 @@ func (n ntfy) Post(ctx context.Context, m Message) (string, error) {
 	if m.Link != "" {
 		b["click"] = m.Link
 	}
+	if m.Restart != "" {
+		b["actions"] = []map[string]string{{"action": "view", "label": restartIt, "url": m.Restart}}
+	}
 	auth := map[string]string{}
 	switch n.get("authMethod") {
 	case "userpass":
@@ -43,7 +46,11 @@ type gotify struct {
 }
 
 func (g gotify) Post(ctx context.Context, m Message) (string, error) {
-	b := map[string]any{"title": m.Title, "message": m.Text, "priority": map[Tone]int{Info: 2, Good: 4, Bad: 8}[m.Tone]}
+	text := m.Text
+	if m.Restart != "" {
+		text += "\n" + restartIt + ": " + m.Restart
+	}
+	b := map[string]any{"title": m.Title, "message": text, "priority": map[Tone]int{Info: 2, Good: 4, Bad: 8}[m.Tone]}
 	if m.Link != "" {
 		b["extras"] = map[string]any{"client::notification": map[string]any{"click": map[string]string{"url": m.Link}}}
 	}
@@ -86,8 +93,10 @@ func (p pushover) Post(ctx context.Context, m Message) (string, error) {
 			}
 		}
 	}
-	if m.Link != "" {
-		b["url"], b["url_title"] = m.Link, "Open it"
+	if m.Restart != "" {
+		b["url"], b["url_title"] = m.Restart, restartIt // it has room for one
+	} else if m.Link != "" {
+		b["url"], b["url_title"] = m.Link, openIt
 	}
 	return "", call(ctx, p.web, http.MethodPost, p.api+"/1/messages.json", b, nil, nil)
 }
@@ -100,6 +109,6 @@ type webhook struct {
 }
 
 func (w webhook) Post(ctx context.Context, m Message) (string, error) {
-	b := map[string]string{"title": m.Title, "message": m.Text, "type": map[Tone]string{Info: "info", Good: "success", Bad: "failure"}[m.Tone], "link": m.Link}
+	b := map[string]string{"title": m.Title, "message": m.Text, "type": map[Tone]string{Info: "info", Good: "success", Bad: "failure"}[m.Tone], "link": m.Link, "restart": m.Restart}
 	return "", call(ctx, w.web, http.MethodPost, w.get("url"), b, nil, nil)
 }

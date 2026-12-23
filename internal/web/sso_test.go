@@ -1,0 +1,151 @@
+package web
+
+import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"chowkidar/internal/settings"
+)
+
+// signInServer is a stand-in for authentik: it lets everyone through at once, as the
+// person it was made with.
+func signInServer(t *testing.T, person map[string]any) *httptest.Server {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc := func(v any) string { raw, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(raw) }
+	b64 := base64.RawURLEncoding.EncodeToString
+	var srv *httptest.Server
+	asked := url.Values{}
+	mux := http.NewServeMux()
+	say := func(w http.ResponseWriter, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		say(w, map[string]any{"issuer": srv.URL, "authorization_endpoint": srv.URL + "/ask", "token_endpoint": srv.URL + "/token", "jwks_uri": srv.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"}})
+	})
+	mux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
+		say(w, map[string]any{"keys": []any{map[string]string{"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "k", "n": b64(key.N.Bytes()), "e": b64(big.NewInt(int64(key.E)).Bytes())}}})
+	})
+	mux.HandleFunc("/ask", func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Query()
+		http.Redirect(w, r, asked.Get("redirect_uri")+"?code=C&state="+url.QueryEscape(asked.Get("state")), http.StatusFound)
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		sum := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
+		if r.Form.Get("code") != "C" || b64(sum[:]) != asked.Get("code_challenge") {
+			http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+			return
+		}
+		claims := map[string]any{"iss": srv.URL, "sub": "1", "aud": "chowkidar", "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix(), "nonce": asked.Get("nonce")}
+		for k, v := range person {
+			claims[k] = v
+		}
+		text := enc(map[string]string{"alg": "RS256", "kid": "k"}) + "." + enc(claims)
+		hash := sha256.Sum256([]byte(text))
+		sign, _ := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, hash[:])
+		say(w, map[string]any{"access_token": "A", "token_type": "Bearer", "id_token": text + "." + b64(sign)})
+	})
+	srv = httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func (r *rig) useSSO(issuer string, people ...string) {
+	r.t.Helper()
+	err := r.keep.Change(r.t.Context(), func(s *settings.Settings) error {
+		s.SignIn.SSO = settings.SSO{On: true, Name: "authentik", Issuer: issuer, ClientID: "chowkidar", Secret: "hush", People: people}
+		return nil
+	})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func TestSingleSignOnLetsInOnlyWhoIsListed(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	r.want(200, "ok", "POST", "/api/sign-out", "")
+	idp := signInServer(t, map[string]any{"preferred_username": "Ashish", "email": "boss@example.com", "email_verified": false, "groups": []string{"admins"}})
+
+	r.useSSO(idp.URL, "someone-else", "boss@example.com") // an address nobody checked doesn't count
+	r.want(200, `"sso":"authentik"`, "GET", "/api/hello", "")
+	r.want(403, "Ashish, who isn&#39;t on", "GET", "/api/sso/start", "")
+	r.want(401, "Sign in", "GET", "/api/apps", "")
+
+	r.useSSO(idp.URL, "admins")
+	r.want(200, "url=/apps/local/plex", "GET", "/api/sso/start?to=/apps/local/plex", "")
+	r.want(200, "plex", "GET", "/api/apps", "")
+	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
+	<-r.did
+	if text := r.want(200, "", "GET", "/api/history", ""); !strings.Contains(text, "asked for by Ashish") {
+		t.Error("history doesn't say who:", text)
+	}
+
+	r.useSSO(idp.URL, "ashish") // still listed, by name
+	r.want(200, "plex", "GET", "/api/apps", "")
+	r.useSSO(idp.URL, "someone-else")
+	r.want(401, "Sign in", "GET", "/api/apps", "") // off the list, out at once
+}
+
+func TestSingleSignOnCantBeForged(t *testing.T) {
+	r := newRig(t)
+	r.want(404, "isn't set up", "GET", "/api/sso/start", "")
+	r.want(403, "wasn&#39;t started in this browser", "GET", "/api/sso/back?code=C&state=S", "")
+	for to, want := range map[string]string{"/settings": "/settings", "//evil.example": "/", "https://evil.example": "/", `/\evil.example`: "/", "javascript:alert(1)": "/", "": "/"} {
+		if got := local(to); got != want {
+			t.Errorf("%q goes to %q", to, got)
+		}
+	}
+}
+
+func TestAKeyDoesOnlyWhatItMay(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	key := func(may string) string {
+		var out struct{ Key string }
+		_ = json.Unmarshal([]byte(r.want(200, "chowkidar_", "POST", "/api/keys", `{"name":"Home Assistant `+may+`","may":"`+may+`"}`)), &out)
+		return "Bearer " + out.Key
+	}
+	look, act := key("look"), key("act")
+	r.want(400, "may do", "POST", "/api/keys", `{"name":"x","may":"everything"}`)
+	saved := r.want(200, "Home Assistant look", "GET", "/api/settings", "")
+	if strings.Contains(saved, hashed(strings.TrimPrefix(look, "Bearer "))) {
+		t.Error("the page gets the hash of a key")
+	}
+	r.want(200, "ok", "POST", "/api/sign-out", "")
+
+	const restart = `{"host":"local","app":"plex","action":"restart"}`
+	r.want(200, "plex", "GET", "/api/apps", "", "Authorization", look)
+	r.want(403, "may not", "POST", "/api/act", restart, "Authorization", look)
+	r.want(200, "ok", "POST", "/api/act", restart, "Authorization", act)
+	<-r.did
+	r.want(200, "asked for by the key Home Assistant act", "GET", "/api/history", "", "Authorization", look)
+	for _, path := range []string{"/api/settings", "/api/backup"} {
+		r.want(403, "may not", "GET", path, "", "Authorization", act)
+	}
+	r.want(401, "Sign in", "GET", "/api/apps", "", "Authorization", "Bearer wrong")
+
+	// A form can drop a key, but never add one.
+	n := r.keep.Get()
+	n.SignIn.Keys = append(n.SignIn.Keys[1:], settings.Key{ID: "mine", Name: "forged", May: "act"})
+	n.KeepSecrets(r.keep.Get())
+	if len(n.SignIn.Keys) != 1 || n.SignIn.Keys[0].Hash == "" {
+		t.Errorf("%+v", n.SignIn.Keys)
+	}
+}

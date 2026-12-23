@@ -35,6 +35,7 @@ export const SERVICES: Record<string, Service> = {
       { name: 'chatid', label: 'Chat', placeholder: '-1001234', hint: 'The number of the chat, or @name of a channel' },
       { name: 'threadid', label: 'Thread', placeholder: 'Optional' },
       { name: 'silent', label: 'Send silently', yes: true },
+      { name: 'buttons', label: 'Restart right from the chat', hint: 'Anyone in the chat can press the button. Use a bot that nothing else listens to', yes: true },
     ],
   },
   discord: { name: 'Discord', about: 'A channel’s webhook', edits: true, fields: [{ name: 'webhookurl', label: 'Webhook address', secret: true, hint: 'Channel settings, Integrations, Webhooks' }] },

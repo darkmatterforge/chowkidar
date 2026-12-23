@@ -27,9 +27,12 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) error {
 
 // hello tells the page what to show first.
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) error {
-	set := s.settings.Get()
+	set, button := s.settings.Get(), ""
+	if set.SignIn.SSO.On {
+		button = or(set.SignIn.SSO.Name, "single sign-on")
+	}
 	return answer(w, map[string]any{
-		"version": s.parts.Version, "signedIn": s.signedIn(r), "first": !set.SignIn.Off && set.SignIn.User == "", "open": set.SignIn.Off, "look": set.Look,
+		"version": s.parts.Version, "signedIn": s.signedIn(r), "first": !set.SignIn.Off && set.SignIn.User == "", "open": set.SignIn.Off, "look": set.Look, "sso": button,
 	})
 }
 
@@ -178,13 +181,13 @@ func (s *Server) clearHistory(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) error {
 	set := s.settings.Get()
 	beats := map[string]string{}
-	base := or(set.Server.WebAddress, map[bool]string{true: "https://", false: "http://"}[secure(r)]+r.Host)
+	base := s.base(r)
 	for _, c := range set.Checks {
 		if c.Kind == "heartbeat" {
 			beats[c.ID] = base + "/beat/" + c.Target.Beat.Reveal()
 		}
 	}
-	return answer(w, map[string]any{"settings": set, "version": s.settings.Version(), "beats": beats, "kinds": probe.Kinds()})
+	return answer(w, map[string]any{"settings": set, "version": s.settings.Version(), "beats": beats, "kinds": probe.Kinds(), "ssoBack": base + ssoBack})
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) error {
@@ -223,7 +226,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) error {
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	who := or(s.settings.Get().SignIn.User, "someone")
+	who, _ := s.visitor(r)
 	if in.Action == "resume" {
 		if err := s.parts.Watcher.Resume(r.Context(), rules.App{Host: in.Host, Name: in.App}, who); err != nil {
 			return err

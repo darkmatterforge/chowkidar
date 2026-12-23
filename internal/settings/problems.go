@@ -3,6 +3,7 @@ package settings
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,6 +39,17 @@ func (s Settings) Problems() []string {
 	oneOf("The theme", s.Look.Theme, "auto", "light", "dark")
 	say(s.Look.RefreshEvery < Span(5*time.Second), "The dashboard can refresh every 5 seconds at most.")
 	say(!s.SignIn.Off && s.SignIn.User != "" && s.SignIn.Hash == "", "The sign-in needs a password.")
+
+	if sso := s.SignIn.SSO; sso.On {
+		u, err := url.Parse(sso.Issuer)
+		say(err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http", "Single sign-on needs the address of your sign-in server, starting with https://.")
+		say(sso.ClientID == "", "Single sign-on needs the client ID your sign-in server gave you.")
+		say(!sso.Everyone && len(sso.People) == 0, "Say who may enter with single sign-on, or let everyone in that your sign-in server lets through.")
+	}
+	for _, k := range s.SignIn.Keys {
+		say(k.Name == "", "Give every key a name.")
+		oneOf("What the key "+k.Name+" may do", k.May, MayLook, MayAct)
+	}
 
 	hosts, agents := map[string]bool{}, map[string]bool{}
 	for _, h := range s.Hosts {
