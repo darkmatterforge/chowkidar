@@ -15,8 +15,10 @@ import (
 	"time"
 	_ "time/tzdata" // the image has no zone files
 
+	"chowkidar/internal/act"
 	"chowkidar/internal/docker"
 	"chowkidar/internal/legacy"
+	"chowkidar/internal/probe"
 	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
@@ -60,17 +62,22 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 		return err
 	}
 	s := keep.Get()
-	log := logger(s.Data)
-	hosts := connect(s)
-	voice, err := tell.NewRunner(ctx, file, keep.Get, web(s.Server), log)
+	log, client := logger(s.Data), web(s.Server)
+	dockers := connect(s)
+	outside := probe.NewOutside(settings.Outside, func() []probe.Check { return keep.Get().Probes() }, client)
+	hosts, does := []watch.Host{outside}, act.Doer{Hosts: map[string]act.Docker{}}
+	for _, h := range dockers {
+		hosts, does.Hosts[h.ID()] = append(hosts, h), h
+	}
+	voice, err := tell.NewRunner(ctx, file, keep.Get, client, log)
 	if err != nil {
 		return err
 	}
-	w := watch.New(file, func() watch.Setup { return keep.Get().Watch(time.Now()) }, log, voice.Hear, s.Server.SideBySide, hosts...)
+	w := watch.New(file, does, func() watch.Setup { return keep.Get().Watch(time.Now()) }, log, voice.Hear, s.Server.SideBySide, hosts...)
 	if err := w.Load(ctx); err != nil {
 		return err
 	}
-	log.Info("STARTED", "hosts", len(hosts), "checks", len(s.Checks), "delay", time.Duration(s.Server.StartDelay))
+	log.Info("STARTED", "hosts", len(dockers), "checks", len(s.Checks), "delay", time.Duration(s.Server.StartDelay))
 	select {
 	case <-ctx.Done():
 		return nil
@@ -109,7 +116,7 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 }
 
 // connect prepares every Docker host that is turned on.
-func connect(s settings.Settings) (out []watch.Host) {
+func connect(s settings.Settings) (out []*docker.Host) {
 	self, _ := os.Hostname() // in a container, the start of its own ID
 	for _, h := range s.Hosts {
 		if h.Off {

@@ -4,6 +4,7 @@ import "slices"
 
 // Facts are what a check can match a container by, beside its name.
 type Facts struct {
+	ID     string // the container's own ID
 	Image  string
 	Labels map[string]string
 	Env    []string

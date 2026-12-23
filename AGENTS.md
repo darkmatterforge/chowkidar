@@ -27,6 +27,9 @@ For a person, Claude or any other assistant.
 | `internal/rules` | When an app is failing, when to fix it, wait, or give up; who looks after it |
 | `internal/watch` | Follows every Docker host on its own and applies the rules |
 | `internal/docker` | Reads and controls one Docker host |
+| `internal/probe` | Looks at things outside Docker: websites, databases, ports, names, scripts |
+| `internal/act` | Carries out a fix on the right host |
+| `internal/script` | Runs the scripts people write |
 | `internal/tell` | Decides who hears what, and when |
 | `internal/send` | Delivers one message through one service |
 | `internal/settings` | Everything a person can set, its defaults, and what is wrong with it |
@@ -44,7 +47,7 @@ them, and don't use them from new code.
 - A change comes with its test, named after the behaviour it protects. A fixed fault gets a test that fails without
   the fix.
 - `./check.sh` must pass: formatting, vet, the linter, and all tests with the race detector.
-- The tests that need a real Docker are behind a tag: `go test -tags docker ./internal/docker`.
+- The tests that need a real Docker are behind a tag: `go test -tags docker ./internal/docker ./internal/probe`.
 
 ## Changes
 

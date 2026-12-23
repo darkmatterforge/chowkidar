@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-new=(./cmd/chowkidar/... ./internal/{docker,legacy,maintenance,rules,secret,send,settings,store,tell,watch}/...)
+new=(./cmd/chowkidar/... ./internal/{act,docker,legacy,maintenance,probe,rules,script,secret,send,settings,store,tell,watch}/...)
 
 echo "Formatting"
 files=$(gofmt -l "${new[@]//\/.../}")
@@ -11,7 +11,7 @@ files=$(gofmt -l "${new[@]//\/.../}")
 
 echo "Vet"
 go vet "${new[@]}"
-go vet -tags docker ./internal/docker
+go vet -tags docker ./internal/docker ./internal/probe
 
 echo "Linter"
 go run honnef.co/go/tools/cmd/staticcheck@latest "${new[@]}"

@@ -17,6 +17,17 @@ import (
 	"chowkidar/internal/watch"
 )
 
+// dockerOnly does what Docker can do, and has no health scripts.
+type dockerOnly struct{ h *Host }
+
+func (d dockerOnly) Do(ctx context.Context, a rules.App, _ rules.Facts, _ watch.Check, action string) error {
+	return d.h.Act(ctx, a.Name, action)
+}
+
+func (dockerOnly) Judge(context.Context, rules.App, rules.Facts, watch.Check) rules.Reading {
+	return rules.Reading{Result: rules.Good}
+}
+
 // The rules against a real Docker: go test -tags docker ./internal/docker
 func TestAgainstRealDocker(t *testing.T) {
 	run := func(args ...string) string {
@@ -68,7 +79,7 @@ func TestAgainstRealDocker(t *testing.T) {
 		PausedApps: []rules.App{{Host: "here", Name: "ck-held"}},
 	}
 	var log bytes.Buffer
-	w := watch.New(file, func() watch.Setup { return setup }, slog.New(slog.NewTextHandler(&log, nil)), func(store.Entry, string) {}, 2, h)
+	w := watch.New(file, dockerOnly{h}, func() watch.Setup { return setup }, slog.New(slog.NewTextHandler(&log, nil)), func(store.Entry, string) {}, 2, h)
 	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
 	defer cancel()
 	w.Run(ctx)

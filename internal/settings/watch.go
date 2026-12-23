@@ -6,13 +6,14 @@ import (
 	"time"
 
 	"chowkidar/internal/maintenance"
+	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/watch"
 )
 
 // Watch turns the settings into what the watcher follows at this moment.
 func (s Settings) Watch(now time.Time) watch.Setup {
-	out := watch.Setup{HostNames: map[string]string{}}
+	out := watch.Setup{HostNames: map[string]string{Outside: "Outside Docker"}}
 	for _, h := range s.Hosts {
 		out.HostNames[h.ID] = h.Name
 	}
@@ -24,7 +25,7 @@ func (s Settings) Watch(now time.Time) watch.Setup {
 				GiveUpAfter: time.Duration(c.GiveUpAfter), Wait: time.Duration(c.Wait), ForgetAfter: time.Duration(c.ForgetAfter),
 				StuckAfter: time.Duration(c.StuckAfter), StartStopped: c.StartStopped,
 			},
-			Every: time.Duration(c.Every), Timeout: time.Duration(c.Timeout),
+			Every: time.Duration(c.Every), Timeout: time.Duration(c.Timeout), HealthScript: c.HealthScript, Script: c.Script, FixApp: rules.App(c.FixApp),
 		})
 	}
 	for _, a := range s.PausedApps {
@@ -36,9 +37,43 @@ func (s Settings) Watch(now time.Time) watch.Setup {
 	return out
 }
 
+// Probes are the checks that look outside Docker, ready to be asked.
+func (s Settings) Probes() (out []probe.Check) {
+	zone, err := time.LoadLocation(s.Server.ScheduleZone)
+	if err != nil {
+		zone = time.UTC
+	}
+	for _, c := range s.Checks {
+		if c.Kind == "" || c.Off {
+			continue
+		}
+		t := c.Target
+		p := probe.Target{
+			Kind: c.Kind, Address: t.Address, Port: t.Port, Method: t.Method, TLS: t.TLS, SkipVerify: t.SkipVerify, Database: t.Database,
+			Query: t.Query, Record: t.Record, Server: t.Server, Script: t.Script, Expect: t.Expect, Zone: zone,
+		}
+		for _, l := range s.Logins {
+			if l.ID == t.Login {
+				p.User, p.Password = l.User, l.Password.Reveal()
+				if l.User == "" {
+					p.Token = l.Password.Reveal()
+				}
+			}
+		}
+		out = append(out, probe.Check{Name: c.Name, Every: time.Duration(c.Every), Timeout: max(time.Duration(c.Timeout), time.Second), Target: p})
+	}
+	return out
+}
+
 // fit says whether the check covers an app. One full name and nothing else makes it
 // that app's own check.
 func (c Check) fit(a rules.App, f rules.Facts) rules.Fit {
+	if c.Kind != "" || a.Host == Outside {
+		if c.Kind != "" && a.Host == Outside && a.Name == c.Name {
+			return rules.Own
+		}
+		return rules.No
+	}
 	m := c.Match
 	if m.empty() || len(c.Hosts) > 0 && !slices.Contains(c.Hosts, a.Host) {
 		return rules.No

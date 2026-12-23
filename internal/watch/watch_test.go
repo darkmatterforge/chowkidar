@@ -38,7 +38,23 @@ func (h *host) Look(context.Context) (map[string]Seen, error) {
 
 func (h *host) Pace() (time.Duration, time.Duration) { return time.Second, time.Second }
 
-func (h *host) Act(_ context.Context, app, action string) error {
+// doer does what it is told on the stand-in hosts.
+type doer []*host
+
+func (d doer) Do(_ context.Context, a rules.App, _ rules.Facts, _ Check, action string) error {
+	for _, h := range d {
+		if h.name == a.Host {
+			return h.act(a.Name, action)
+		}
+	}
+	return errors.New("no such host")
+}
+
+func (d doer) Judge(_ context.Context, a rules.App, _ rules.Facts, c Check) rules.Reading {
+	return rules.Reading{Result: rules.Result(c.HealthScript), Why: "the script said so about " + a.Name}
+}
+
+func (h *host) act(app, action string) error {
 	if h.hold != nil {
 		<-h.hold
 	}
@@ -72,7 +88,7 @@ func newRig(t *testing.T, path string, hosts ...*host) *rig {
 	for i, h := range hosts {
 		list[i] = h
 	}
-	r.Watcher = New(file, func() Setup { return r.setup }, slog.New(slog.NewTextHandler(&r.log, nil)), func(store.Entry, string) {}, 2, list...)
+	r.Watcher = New(file, doer(hosts), func() Setup { return r.setup }, slog.New(slog.NewTextHandler(&r.log, nil)), func(store.Entry, string) {}, 2, list...)
 	r.Now = func() time.Time { return r.now }
 	if err := r.Load(t.Context()); err != nil {
 		t.Fatal(err)
@@ -166,6 +182,37 @@ func TestButtonsNeverRunBesideAFix(t *testing.T) {
 	}
 	if err := r.Press(t.Context(), rules.App{Host: "tower", Name: "nope"}, "stop", "admin"); !errors.Is(err, ErrNoApp) {
 		t.Error(err)
+	}
+}
+
+func TestAHealthScriptJudgesRunningApps(t *testing.T) {
+	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Good, "off": rules.StoppedClean}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	r.setup.Checks[0].HealthScript = string(rules.Bad)
+	r.minutes(3)
+	if got := strings.Join(h.did, ","); got != "restart web" || !strings.Contains(r.log.String(), "the script said so about web") {
+		t.Errorf("%q\n%s", got, r.log.String())
+	}
+}
+
+// slow is a host whose answers come at its own pace.
+type slow struct{ age Age }
+
+func (*slow) ID() string                           { return "outside" }
+func (*slow) Pace() (time.Duration, time.Duration) { return time.Second, time.Second }
+func (s *slow) Look(context.Context) (map[string]Seen, error) {
+	return map[string]Seen{"site": {Reading: rules.Reading{Result: rules.Bad, Why: "down"}, Age: s.age}}, nil
+}
+
+func TestAnAnswerIsJudgedOnce(t *testing.T) {
+	r, s := newRig(t, filepath.Join(t.TempDir(), "c.db")), &slow{Fresh}
+	site := rules.App{Host: "outside", Name: "site"}
+	for i, age := range []Age{Fresh, Judged, Judged, Fresh} {
+		s.age = age
+		r.Pass(t.Context(), s, time.Second)
+		if want := []int{1, 1, 1, 2}[i]; r.apps[site].record.Bad != want {
+			t.Errorf("look %d: %d bad checks, want %d", i, r.apps[site].record.Bad, want)
+		}
 	}
 }
 

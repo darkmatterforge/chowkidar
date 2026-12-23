@@ -32,6 +32,7 @@ type Settings struct {
 	Groups     Groups               `json:"groups"`
 	PausedApps []App                `json:"pausedApps"`
 	Scripts    []Script             `json:"scripts"`
+	Logins     []Login              `json:"logins"`
 	Agents     []Agent              `json:"agents"`
 	Messages   Messages             `json:"messages"`
 	Windows    []maintenance.Window `json:"windows"`
@@ -99,6 +100,8 @@ type Host struct {
 type Check struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
+	Kind         string   `json:"kind"`   // empty: containers; else one of probe.Kinds
+	Target       Target   `json:"target"` // for every other kind
 	Off          bool     `json:"off"`
 	Paused       bool     `json:"paused"`
 	Group        string   `json:"group"`
@@ -107,6 +110,7 @@ type Check struct {
 	HealthScript string   `json:"healthScript"` // empty: Docker's own health
 	Action       string   `json:"action"`       // restart, start, stop, script, or empty to only tell
 	Script       string   `json:"script"`
+	FixApp       App      `json:"fixApp"` // the container to restart when something outside Docker fails
 	Tell         []string `json:"tell"`
 	Every        Span     `json:"every"`
 	BadChecks    int      `json:"badChecks"`
@@ -118,6 +122,31 @@ type Check struct {
 	ForgetAfter  Span     `json:"forgetAfter"`
 	StuckAfter   Span     `json:"stuckAfter"`
 	StartStopped bool     `json:"startStopped"`
+}
+
+// Target is what a check outside Docker looks at.
+type Target struct {
+	Address    string            `json:"address"`
+	Port       string            `json:"port"`
+	Method     string            `json:"method"`
+	Login      string            `json:"login"` // a saved login's ID
+	TLS        string            `json:"tls"`
+	SkipVerify bool              `json:"skipVerify"`
+	Database   string            `json:"database"`
+	Query      string            `json:"query"`
+	Record     string            `json:"record"`
+	Server     string            `json:"server"`
+	Script     string            `json:"script"`
+	Expect     map[string]string `json:"expect"` // the rules that are on
+	Beat       secret.Text       `json:"-"`      // the secret part of a heartbeat's address
+}
+
+// Login is a username and password that checks share.
+type Login struct {
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	User     string      `json:"user"`
+	Password secret.Text `json:"password"` // or a token, when there is no user
 }
 
 // Match picks containers. Every part that is filled in must fit.
@@ -226,8 +255,11 @@ type Data struct {
 
 const day = Span(24 * time.Hour)
 
-// Local is the ID of the machine Chowkidar runs on.
-const Local = "local"
+// IDs of the two places that are always there.
+const (
+	Local   = "local"   // the machine Chowkidar runs on
+	Outside = "outside" // everything that isn't in Docker
+)
 
 // Defaults are the settings of a new install.
 func Defaults() Settings {

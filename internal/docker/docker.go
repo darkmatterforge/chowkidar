@@ -39,6 +39,7 @@ type Config struct {
 // Host is one Docker host.
 type Host struct {
 	id, selfID     string
+	at             string // for the docker command
 	every, timeout time.Duration
 	api            *client.Client
 	known          map[string]known // by container ID
@@ -64,7 +65,7 @@ func New(c Config) (*Host, error) {
 	if err != nil {
 		return nil, fmt.Errorf("address of %s: %w", c.Name, err)
 	}
-	return &Host{id: c.ID, selfID: c.SelfID, every: c.Every, timeout: c.Timeout, api: api}, nil
+	return &Host{id: c.ID, at: address(c.Address), selfID: c.SelfID, every: c.Every, timeout: c.Timeout, api: api}, nil
 }
 
 func address(a string) string {
@@ -135,7 +136,7 @@ func (h *Host) Look(ctx context.Context) (map[string]watch.Seen, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[strings.TrimPrefix(c.Names[0], "/")] = watch.Seen{Reading: in, Facts: rules.Facts{Image: c.Image, Labels: c.Labels, Env: k.env}}
+		out[strings.TrimPrefix(c.Names[0], "/")] = watch.Seen{Reading: in, Facts: rules.Facts{ID: c.ID, Image: c.Image, Labels: c.Labels, Env: k.env}}
 	}
 	h.known = still
 	return out, nil
@@ -217,6 +218,9 @@ func (h *Host) inspect(ctx context.Context, id string) (full container.InspectRe
 	}
 	return res.Container, false, err
 }
+
+// Environment lets a script's docker command reach this host.
+func (h *Host) Environment() []string { return []string{"DOCKER_HOST=" + h.at} }
 
 // Act runs one action on a container.
 func (h *Host) Act(ctx context.Context, app, action string) error {

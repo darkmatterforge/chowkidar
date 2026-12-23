@@ -175,3 +175,34 @@ func TestWatchCarriesTheRules(t *testing.T) {
 		t.Errorf("%+v", w)
 	}
 }
+
+func TestChecksOutsideDocker(t *testing.T) {
+	s := full()
+	c := NewCheck("site", "My shop")
+	c.Kind, c.Action, c.Target = "http", "", Target{Address: "https://shop.example", Login: "l1", Expect: map[string]string{"status": "200"}}
+	s.Checks, s.Logins = append(s.Checks, c), []Login{{ID: "l1", Name: "Shop", Password: "tok"}}
+	if p := s.Problems(); len(p) > 0 {
+		t.Fatal(p)
+	}
+	if got := s.Probes(); len(got) != 1 || got[0].Target.Token != "tok" || got[0].Target.Expect["status"] != "200" {
+		t.Errorf("%+v", got)
+	}
+	site := rules.App{Host: Outside, Name: "My shop"}
+	if s.Checks[1].fit(site, rules.Facts{}) != rules.Own || s.Checks[0].fit(rules.App{Host: Outside, Name: "plex"}, rules.Facts{}) != rules.No || c.fit(rules.App{Host: Local, Name: "My shop"}, rules.Facts{}) != rules.No {
+		t.Error("checks for containers and for the outside must not mix")
+	}
+	for want, spoil := range map[string]func(*Check){
+		"needs an address":   func(c *Check) { c.Target.Address = "" },
+		"needs a port":       func(c *Check) { c.Kind = "tcp" },
+		"isn't there any":    func(c *Check) { c.Target.Login = "gone" },
+		"which container to": func(c *Check) { c.Action = "restart" },
+		"not \"tea\"":        func(c *Check) { c.Kind = "tea" },
+	} {
+		bad := s
+		bad.Checks = append([]Check(nil), s.Checks...)
+		spoil(&bad.Checks[1])
+		if p := strings.Join(bad.Problems(), " "); !strings.Contains(p, want) {
+			t.Errorf("want %q in %q", want, p)
+		}
+	}
+}

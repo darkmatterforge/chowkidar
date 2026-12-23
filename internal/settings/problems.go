@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/adhocore/gronx"
 
 	"chowkidar/internal/maintenance"
+	"chowkidar/internal/probe"
 )
 
 // Problems lists everything that is wrong, each as a sentence saying what to change.
@@ -52,17 +54,33 @@ func (s Settings) Problems() []string {
 		}
 		agents[a.ID] = true
 	}
-	checks := map[string]bool{}
+	logins := map[string]bool{}
+	for _, l := range s.Logins {
+		say(l.Name == "", "Give every saved login a name.")
+		logins[l.ID] = true
+	}
+	checks, outside := map[string]bool{}, map[string]bool{}
 	for _, c := range s.Checks {
 		say(c.Name == "", "Give every check a name.")
 		say(checks[c.ID] || c.ID == "", "Two checks share the ID %q.", c.ID)
-		say(!c.Off && c.Match.empty(), "%s must say which containers it covers.", c.Name)
+		say(!c.Off && c.Kind == "" && c.Match.empty(), "%s must say which containers it covers.", c.Name)
 		oneOf("The fix of "+c.Name, c.Action, "", "restart", "start", "stop", "script")
 		say(!c.Off && c.Action == "script" && strings.TrimSpace(c.Script) == "", "%s runs a script, but there is none.", c.Name)
 		say(c.Every < Span(5*time.Second), "%s can check every 5 seconds at most.", c.Name)
 		say(c.BadChecks < 1 || c.GoodChecks < 1, "%s needs at least one bad and one good check to decide.", c.Name)
 		say(c.MaxTries < 0 || c.GiveUpAfter < 0 || c.Wait < 0 || c.ForgetAfter < 0, "%s has a negative number.", c.Name)
 		say(c.Timeout < Span(time.Second), "%s needs a time limit of at least a second.", c.Name)
+		if c.Kind != "" {
+			oneOf("The kind of "+c.Name, c.Kind, probe.Kinds()...)
+			t := c.Target
+			say(t.Address == "" && c.Kind != "script" && c.Kind != "heartbeat", "%s needs an address.", c.Name)
+			say(c.Kind == "tcp" && t.Port == "" && !hasPort(t.Address), "%s needs a port.", c.Name)
+			say(c.Kind == "script" && strings.TrimSpace(t.Script) == "", "%s runs a script, but there is none.", c.Name)
+			say(t.Login != "" && !logins[t.Login], "%s uses a saved login that isn't there any more.", c.Name)
+			say(outside[c.Name], "Two checks outside Docker are both called %s.", c.Name)
+			say(c.Action == "restart" && c.FixApp.Name == "", "%s must say which container to restart.", c.Name)
+			outside[c.Name] = true
+		}
 		for _, id := range c.Hosts {
 			say(!hosts[id], "%s is for a Docker host that isn't there any more.", c.Name)
 		}
@@ -97,6 +115,11 @@ func (s Settings) Problems() []string {
 	say(s.Data.KeepHistory < day, "History is kept for at least a day.")
 	oneOf("The log detail", s.Data.LogLevel, "debug", "info", "warn", "error")
 	return out
+}
+
+func hasPort(address string) bool {
+	_, _, err := net.SplitHostPort(address)
+	return err == nil
 }
 
 func (m Match) empty() bool { return len(m.Names) == 0 && m.Label == "" && m.Env == "" }

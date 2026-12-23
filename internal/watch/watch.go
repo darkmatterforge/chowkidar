@@ -19,14 +19,23 @@ import (
 type Seen struct {
 	rules.Reading
 	rules.Facts
+	Age Age
 }
+
+// Age says whether a reading may be judged now.
+type Age int
+
+const (
+	Current Age = iota // whenever its check is due
+	Fresh              // new since the last look, so judge it now
+	Judged             // the same as last time
+)
 
 // Host is one machine with apps on it.
 type Host interface {
 	ID() string
 	Look(ctx context.Context) (map[string]Seen, error) // by app name
-	Act(ctx context.Context, app, action string) error
-	Pace() (every, timeout time.Duration) // how often to look, and how long to wait
+	Pace() (every, timeout time.Duration)              // how often to look, and how long to wait
 }
 
 // Check is a check with everything the watcher needs to follow it.
@@ -34,7 +43,18 @@ type Check struct {
 	rules.Check
 	rules.Policy
 	Every   time.Duration
-	Timeout time.Duration // for one action
+	Timeout time.Duration // for one action, or one run of the health script
+
+	HealthScript string // judges a running app in place of Docker
+	Script       string // for the action "script"
+	FixApp       rules.App
+}
+
+// Doer carries out one action. The watcher decides, it does.
+type Doer interface {
+	Do(ctx context.Context, a rules.App, f rules.Facts, c Check, action string) error
+	// Judge runs a check's health script on an app.
+	Judge(ctx context.Context, a rules.App, f rules.Facts, c Check) rules.Reading
 }
 
 // Setup is what the settings ask for at this moment.
@@ -68,6 +88,7 @@ const (
 // Watcher follows the apps of all its hosts.
 type Watcher struct {
 	Memory Memory
+	Doer   Doer
 	Setup  func() Setup
 	Log    *slog.Logger
 	Tell   Listener
@@ -97,8 +118,8 @@ type app struct {
 }
 
 // New returns a watcher that runs at most `fixes` actions at a time.
-func New(m Memory, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}}
+func New(m Memory, do Doer, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
+	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}}
 	for _, h := range hosts {
 		w.hosts[h.ID()] = h
 	}
@@ -150,6 +171,7 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	if ctx.Err() != nil {
 		return
 	}
+	w.judge(ctx, h.ID(), seen, setup)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.Now()
@@ -158,7 +180,7 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 		seen = map[string]Seen{}
 		for a, st := range w.apps {
 			if a.Host == h.ID() {
-				seen[a.Name] = Seen{rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " can't be reached: " + err.Error()}, st.facts}
+				seen[a.Name] = Seen{rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " can't be reached: " + err.Error()}, st.facts, Current}
 			}
 		}
 	}
@@ -170,6 +192,43 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	}
 	w.forgetGone(ctx, h, seen, now)
 	w.mark(ctx, h.ID(), now)
+}
+
+// judge asks the health scripts of the apps that are running and due, side by side and
+// without holding anything else up.
+func (w *Watcher) judge(ctx context.Context, host string, seen map[string]Seen, setup Setup) {
+	type found struct {
+		name string
+		in   rules.Reading
+	}
+	results := make(chan found, len(seen))
+	var all sync.WaitGroup
+	for name, in := range seen {
+		a := rules.App{Host: host, Name: name}
+		c, ok := setup.owner(a, in.Facts)
+		if !ok || c.HealthScript == "" || !(in.Result == rules.Good || in.Result == rules.Bad && in.Why == "unhealthy") || !w.due(a, setup.held(a, c)) {
+			continue
+		}
+		all.Go(func() {
+			ctx, cancel := context.WithTimeout(ctx, c.Timeout)
+			defer cancel()
+			results <- found{name, w.Doer.Judge(ctx, a, in.Facts, c)}
+		})
+	}
+	all.Wait()
+	close(results)
+	for r := range results {
+		in := seen[r.name]
+		in.Reading = r.in
+		seen[r.name] = in
+	}
+}
+
+func (w *Watcher) due(a rules.App, held string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	st := w.apps[a]
+	return held == "" && (st == nil || !w.Now().Before(st.next))
 }
 
 // reach notes when a host is lost or comes back. The first answer after a start counts
@@ -205,7 +264,8 @@ func (w *Watcher) step(ctx context.Context, a rules.App, c Check, in Seen, setup
 	}
 	st.seen, st.facts, st.forget = now, in.Facts, c.ForgetAfter
 	pauseChanged := (held != "") != (st.record.State == rules.Paused)
-	if now.Before(st.next) && !pauseChanged && in.Result != rules.CantTell {
+	waiting := in.Age == Judged || in.Age == Current && now.Before(st.next)
+	if waiting && !pauseChanged && in.Result != rules.CantTell {
 		return
 	}
 	st.next = now.Add(c.Every)
@@ -231,17 +291,17 @@ func (w *Watcher) keep(ctx context.Context, a rules.App, c Check, st *app, next 
 		w.line(e, c)
 		w.Tell(e, c.ID)
 		if e.Kind == rules.Fix {
-			w.running.Go(func() { w.act(ctx, a, c, e.Action) })
+			w.running.Go(func() { w.act(ctx, a, st.facts, c, e.Action) })
 		}
 	}
 }
 
-func (w *Watcher) act(ctx context.Context, a rules.App, c Check, action string) {
+func (w *Watcher) act(ctx context.Context, a rules.App, f rules.Facts, c Check, action string) {
 	w.slots <- struct{}{}
 	defer func() { <-w.slots }()
 	actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
 	defer cancel()
-	err := w.hosts[a.Host].Act(actCtx, a.Name, action)
+	err := w.Doer.Do(actCtx, a, f, c, action)
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
