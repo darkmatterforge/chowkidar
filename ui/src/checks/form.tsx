@@ -401,6 +401,6 @@ function plain(c: Check, kind: Kind, s: Settings): string {
   const told = (s.agents ?? []).filter((a) => a.everyCheck || c.tell?.includes(a.id)).map((a) => a.name);
   const act = { '': '', restart: `restart ${kind.key ? c.fixApp.name || 'a container' : 'it'}`, start: 'start it', stop: 'stop it', script: 'run your script' }[c.action] ?? '';
   const tell = told.length ? `tell ${and(told)}` : 'show it here, but tell no one';
-  return `Every ${sayEvery(fromSpan(c.every))}, look at ${what}. It’s healthy when ${and(good) || 'it answers'}. If that fails ${c.badChecks} times in a row, ${act ? `${act}${c.maxTries ? `, up to ${plural(c.maxTries, 'time')}` : ''}. If that doesn’t help, ${tell}` : tell}.`;
+  return `Every ${sayEvery(fromSpan(c.every))}, look at ${what}. It’s healthy when ${and(good) || 'it answers'}. If that fails ${c.badChecks > 1 ? `${c.badChecks} times in a row` : 'once'}, ${act ? `${act}${c.maxTries ? `, up to ${plural(c.maxTries, 'time')}` : ''}. If that doesn’t help, ${tell}` : tell}.`;
 }
 

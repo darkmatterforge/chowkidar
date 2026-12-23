@@ -94,7 +94,7 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		v.Doing = doing != nil && doing.App == a.App
 		out = append(out, v)
 	}
-	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "trouble": s.parts.Voice.Trouble(), "sent": s.parts.Voice.Sent()})
+	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "trouble": s.parts.Voice.Trouble(), "sent": s.parts.Voice.Sent()})
 }
 
 // uptime answers with [host, app, since, until, mood] rows, which stay small.

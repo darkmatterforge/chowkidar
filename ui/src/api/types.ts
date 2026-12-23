@@ -57,6 +57,7 @@ export interface Apps {
   lost: Record<string, boolean>;
   now: string;
   looked: string | null;
+  begins: string | null;
   trouble: Record<string, string>;
   sent: Record<string, number>;
 }

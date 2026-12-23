@@ -273,7 +273,7 @@ func TestWhoHears(t *testing.T) {
 func TestWords(t *testing.T) {
 	c := newScene(t, "", true)
 	c.s.Server.WebAddress, c.s.Server.Name = "https://c.example/", "tower"
-	c.s.Agents[0].Wording = map[string]settings.Words{"containerRecovered": {Title: "{{.ContainerName}} OK", Text: "after {{.Cycle}}"}, "retryLimit": {Text: "{{.Broken"}}
+	c.s.Agents[0].Wording = map[string]settings.Words{"containerRecovered": {Title: "{{.ContainerName}} OK", Text: "after {{.Cycle}} on {{.ExternalHostname}}, {{.BaseURL}}"}, "retryLimit": {Text: "{{.Broken"}}
 	c.hear("local", "my app", rules.GaveUp, "crashed with code 2", 3)
 	th := &Thread{Agent: "tg", Problems: []string{"local/my app"}}
 	m := c.d.write(c.s.Agents[0], th, c.s, c.now)
@@ -282,7 +282,7 @@ func TestWords(t *testing.T) {
 	}
 	c.now = c.now.Add(6 * time.Minute)
 	c.hear("local", "my app", rules.Recovered, "", 3)
-	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Title != "my app OK" || m.Text != "after 3\nFrom tower." || m.Tone != send.Good {
+	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Title != "my app OK" || m.Text != "after 3 on tower, https://c.example/\nFrom tower." || m.Tone != send.Good {
 		t.Errorf("%+v", m)
 	}
 	c.s.Agents[0].Wording = nil

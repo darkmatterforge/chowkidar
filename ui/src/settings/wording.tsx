@@ -29,6 +29,8 @@ const FACTS: [string, string, string][] = [
   ['Cycle', 'Tries so far', '3'],
   ['MaxRetries', 'Most tries', '3'],
   ['Cooldown', 'Seconds between tries', '60'],
+  ['ExternalHostname', 'Server', 'tower'],
+  ['BaseURL', 'Web address', 'https://chowkidar.example.com'],
 ];
 
 type Change = (f: (a: Agent) => void) => void;

@@ -36,11 +36,12 @@ const (
 
 // engine is everything that works together, set up for one version of the settings.
 type engine struct {
-	file  *store.Store
-	keep  *settings.Keeper
-	logs  string
-	front *web.Front
-	first bool
+	file   *store.Store
+	keep   *settings.Keeper
+	logs   string
+	front  *web.Front
+	first  bool
+	begins time.Time // when it starts looking; only the first engine waits
 
 	log     *slog.Logger
 	client  *http.Client
@@ -96,7 +97,7 @@ func (e *engine) work(ctx context.Context, s settings.Settings) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(time.Duration(s.Server.StartDelay)):
+		case <-time.After(time.Until(e.begins)):
 		}
 	}
 	var parts sync.WaitGroup
@@ -135,6 +136,9 @@ func builtFrom(s settings.Settings) any {
 }
 
 func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
+	if e.first && s.Server.StartDelay > 0 {
+		e.begins = time.Now().Add(time.Duration(s.Server.StartDelay))
+	}
 	e.client = client(s.Server)
 	e.dockers = connect(s, e.log)
 	e.releases = &releases{client: e.client, address: latestRelease}
@@ -163,7 +167,7 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	}
 	pages, err := web.New(ctx, web.Parts{
 		Settings: e.keep, File: e.file, Watcher: e.watcher, Outside: e.outside, Voice: e.voice, Updates: e.updates,
-		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
+		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Begins: e.begins, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
 		TryRegistry: func(ctx context.Context, r settings.Registry) error {
 			return registry.Try(ctx, r.Address, registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify}, e.client.Transport)
 		},

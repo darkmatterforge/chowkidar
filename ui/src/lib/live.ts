@@ -14,6 +14,8 @@ export const hello = signal<Hello | null>(null);
 export const apps = signal<App[]>([]);
 export const lost = signal<Record<string, boolean>>({});
 export const looked = signal<string | null>(null);
+/** Seconds until the first look, for someone who asked for a wait after starting up. */
+export const waiting = signal(0);
 export const trouble = signal<Record<string, string>>({});
 /** Messages in the last day, by agent. */
 export const sent = signal<Record<string, number>>({});
@@ -45,6 +47,7 @@ export async function refresh(): Promise<void> {
     apps.value = a.apps;
     lost.value = a.lost;
     looked.value = a.looked;
+    waiting.value = a.begins ? Math.max(0, Math.ceil((Date.parse(a.begins) - Date.parse(a.now)) / 1000)) : 0;
     trouble.value = a.trouble;
     sent.value = a.sent;
     uptime.value = merge(uptime.value, spans);
@@ -59,7 +62,7 @@ export async function refresh(): Promise<void> {
   } finally {
     running = false;
     clearTimeout(timer);
-    const busy = Date.now() < quickUntil || apps.value.some((x) => x.doing || x.state === 'fixing');
+    const busy = Date.now() < quickUntil || waiting.value > 0 || apps.value.some((x) => x.doing || x.state === 'fixing');
     if (watching) timer = window.setTimeout(refresh, busy ? SOON : Math.max(fromSpan(look.value.refreshEvery), SOON));
   }
 }

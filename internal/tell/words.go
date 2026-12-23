@@ -114,6 +114,7 @@ func many(list []*Problem, s settings.Settings) (title, text string) {
 // facts are what a person's own wording can use. The names are those of version 0.x.
 type facts struct {
 	ContainerName, Action, Reason, RuleName string
+	BaseURL, ExternalHostname               string
 	Cycle, MaxRetries, Cooldown             int
 }
 
@@ -125,7 +126,7 @@ func own(m *send.Message, a settings.Agent, p *Problem, s settings.Settings) {
 	}
 	for _, k := range kinds {
 		if w, ok := a.Wording[k]; ok {
-			f := facts{ContainerName: p.App.Name, Reason: p.Why, Cycle: p.Tries}
+			f := facts{ContainerName: p.App.Name, Reason: p.Why, Cycle: p.Tries, BaseURL: s.Server.WebAddress, ExternalHostname: s.Server.Name}
 			for _, c := range s.Checks {
 				if c.ID == p.Check {
 					f.RuleName, f.Action, f.MaxRetries, f.Cooldown = c.Name, c.Action, c.MaxTries, int(time.Duration(c.Wait).Seconds())

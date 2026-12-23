@@ -3,10 +3,10 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api/client';
-import { activity, apps, clock, loaded, lookSoon, now, problem, updated } from '../lib/live';
+import { activity, apps, clock, loaded, lookSoon, now, problem, updated, waiting } from '../lib/live';
 import { narrow, phone } from '../lib/screen';
 import { saved } from '../lib/settings';
-import { ago } from '../lib/time';
+import { ago, plural } from '../lib/time';
 import { PERIODS } from '../lib/uptime';
 import { attempt, Choice } from '../parts/controls';
 import { Again, Back } from '../parts/icons';
@@ -32,7 +32,7 @@ export function Dashboard(): JSX.Element {
     return () => window.removeEventListener('keydown', key);
   }, []);
   if (!loaded.value) return <main class="silent">{problem.value || 'Looking at everything…'}</main>;
-  if (!apps.value.length) return <Empty />;
+  if (!apps.value.length) return waiting.value ? <Waiting /> : <Empty />;
   const latest = activity.value[0];
   return (
     <main>
@@ -161,6 +161,17 @@ function CheckNow(): JSX.Element {
       <Again class={busy ? 'spin' : ''} />
       <span class="desk">{words}</span>
     </button>
+  );
+}
+
+function Waiting(): JSX.Element {
+  return (
+    <main class="empty">
+      <h1>Monitoring starts in {plural(waiting.value, 'second')}</h1>
+      <p class="mute">
+        Chowkidar gives your server time to boot first. You can change this wait in <a {...link('/settings/advanced')}>Settings, Advanced</a>.
+      </p>
+    </main>
   );
 }
 
