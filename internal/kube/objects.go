@@ -81,6 +81,7 @@ type workload struct {
 		Ready      int         `json:"readyReplicas"`
 		Updated    int         `json:"updatedReplicas"`
 		Conditions []condition `json:"conditions"`
+		Revision   string      `json:"updateRevision"` // a StatefulSet's newest
 		// a DaemonSet has its own names for the same
 		Wanted      int `json:"desiredNumberScheduled"`
 		NodeReady   int `json:"numberReady"`

@@ -31,7 +31,7 @@ func object(kind, name, image string, extra string) map[string]any {
 	var out map[string]any
 	text := `{"metadata":{"name":"` + name + `","namespace":"media","generation":1,"labels":{"app":"` + name + `"},"annotations":{}},
 		"spec":{"replicas":2,"selector":{"matchLabels":{"app":"` + name + `"}},"template":{"metadata":{"labels":{"app":"` + name + `"},"annotations":{}},"spec":{"containers":[{"name":"` + name + `","image":"` + image + `","env":[{"name":"MODE","value":"fast"}]}]}}},
-		"status":{"observedGeneration":1,"replicas":2,"readyReplicas":2,"updatedReplicas":2,"desiredNumberScheduled":0}` + extra + `}`
+		"status":{"observedGeneration":1,"replicas":2,"readyReplicas":2,"updatedReplicas":2,"desiredNumberScheduled":0,"updateRevision":"new"}` + extra + `}`
 	if kind == "daemonsets" {
 		text = strings.Replace(strings.Replace(text, `"replicas":2,"selector"`, `"selector"`, 1), `"replicas":2,"readyReplicas":2,"updatedReplicas":2,"desiredNumberScheduled":0`, `"desiredNumberScheduled":3,"numberReady":3,"updatedNumberScheduled":3`, 1)
 	}
@@ -222,12 +222,12 @@ func TestActions(t *testing.T) {
 
 func TestAStuckStatefulSetIsFreed(t *testing.T) {
 	c, k := newCluster(t, nil)
-	c.pods = append(c.pods, podOf("db", "1", "postgres", false))
+	c.pods = append(c.pods, podOf("db", "1", "postgres", false), strings.Replace(podOf("db", "2", "postgres", false), `"app":"db"`, `"app":"db","controller-revision-hash":"new"`, 1))
 	if err := k.Act(t.Context(), "media/db", "restart"); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"patch statefulsets/db", "delete /api/v1/namespaces/media/pods/db-1"}; !slices.Equal(c.asked, want) {
-		t.Errorf("only the copy that isn't ready goes: %v", c.asked)
+		t.Errorf("only the broken copy from before goes: %v", c.asked)
 	}
 }
 

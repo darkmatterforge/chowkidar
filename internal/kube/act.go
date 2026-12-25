@@ -75,7 +75,7 @@ func (c *Cluster) scale(ctx context.Context, a *app, copies int, mark any) error
 	return c.api.patch(ctx, a.path(), map[string]any{"metadata": map[string]any{"annotations": map[string]any{copiesMark: mark}}, "spec": map[string]any{"replicas": copies}})
 }
 
-// unstick removes the copies of a StatefulSet that aren't ready, after it was changed.
+// unstick removes the broken copies of a StatefulSet that are from before a change.
 // Kubernetes waits for a broken copy to become healthy before it replaces it, which would
 // be forever. The other kinds replace theirs without help.
 func (c *Cluster) unstick(ctx context.Context, a *app) error {
@@ -85,8 +85,13 @@ func (c *Cluster) unstick(ctx context.Context, a *app) error {
 	if err := c.noticed(ctx, a); err != nil {
 		return err
 	}
+	// Read again, because an old copy may have been made just before the change was noticed.
+	a, err := c.find(ctx, a.id())
+	if err != nil {
+		return err
+	}
 	for _, p := range a.pods {
-		if !p.counts() || p.ready() {
+		if !p.counts() || p.ready() || p.Metadata.Labels["controller-revision-hash"] == a.Status.Revision {
 			continue
 		}
 		err := c.api.ask(ctx, http.MethodDelete, "/api/v1/namespaces/"+p.Metadata.Namespace+"/pods/"+p.Metadata.Name, "", nil, nil)

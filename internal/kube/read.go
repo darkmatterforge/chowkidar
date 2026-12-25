@@ -13,6 +13,7 @@ const (
 	// A container with no health check is ready the moment it starts, so one that keeps
 	// crashing looks fine for a few seconds each time.
 	provesItself = time.Minute
+	leavesBy     = time.Minute // after it should be gone; later than that its node is lost
 	loopAfter    = 2 // restarts, before it's a loop and not one bad moment
 )
 
@@ -35,18 +36,21 @@ func reading(w *workload, pods []*pod, now time.Time) rules.Reading {
 		return rules.Reading{Result: rules.StoppedClean, Why: "scaled down to no copies"}
 	}
 	var wrong *trouble
-	fresh, grace := 0, leastGrace
+	moving, grace := 0, leastGrace // copies that are starting, or making room for a new one
 	for _, c := range w.Spec.Template.Spec.Containers {
 		grace = max(grace, c.Startup.window()+c.Readiness.window())
 	}
 	for _, p := range pods {
+		if gone := p.Metadata.Deleted; gone != nil && now.Before(gone.Add(leavesBy)) {
+			moving++
+		}
 		if !p.counts() {
 			continue
 		}
 		if t := p.trouble(now); t != nil && (wrong == nil || wrong.loop && !t.loop) {
 			wrong = t
 		} else if t == nil && !p.ready() && now.Sub(p.began()) < grace {
-			fresh++
+			moving++
 		}
 	}
 	count := fmt.Sprintf("%d of %d copies ready", ready, want)
@@ -61,7 +65,7 @@ func reading(w *workload, pods []*pod, now time.Time) rules.Reading {
 		return rules.Reading{Result: rules.Restarting, Why: count + because(wrong)}
 	case wrong != nil:
 		return rules.Reading{Result: rules.Bad, Why: count + because(wrong)}
-	case ready+fresh >= want:
+	case ready+moving >= want:
 		return rules.Reading{Result: rules.Starting, Why: count, Grace: grace}
 	}
 	for _, c := range w.Status.Conditions {

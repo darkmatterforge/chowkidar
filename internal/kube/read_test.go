@@ -48,6 +48,8 @@ func TestReading(t *testing.T) {
 		{"crash loop", `{` + one + `}`, []string{waiting("CrashLoopBackOff", crash)}, rules.Restarting, "it crashed with code 1, 7 times"},
 		{"between two crashes", `{` + one + `}`, []string{`{"status":{"phase":"Running","containerStatuses":[{"restartCount":5,"state":{"terminated":{"exitCode":3}}}]}}`}, rules.Restarting, "it crashed with code 3, 6 times"},
 		{"set up, and now starting", `{` + one + `}`, []string{`{"metadata":{"creationTimestamp":"` + ago(time.Second) + `"},"status":{"initContainerStatuses":[{"state":{"terminated":{"exitCode":0}}}],"containerStatuses":[{"state":{"waiting":{"reason":"PodInitializing"}}}]}}`}, rules.Starting, "0 of 1"},
+		{"making room for a new one", `{` + one + `}`, []string{`{"metadata":{"deletionTimestamp":"` + ago(-20*time.Second) + `"}}`}, rules.Starting, "0 of 1"},
+		{"on a node that is lost", `{` + one + `}`, []string{`{"metadata":{"deletionTimestamp":"` + ago(time.Hour) + `"}}`}, rules.Bad, "0 of 1"},
 		{"just changed", `{"metadata":{"generation":3},` + one + `,"status":{"observedGeneration":2,"readyReplicas":1}}`, []string{ready}, rules.Starting, "taking in a change"},
 		{"out of memory", `{` + one + `}`, []string{waiting("CrashLoopBackOff", `"terminated":{"exitCode":137,"reason":"OOMKilled"}`)}, rules.Restarting, "ran out of memory"},
 		{"up for a moment between crashes", `{` + one + `,"status":{"readyReplicas":1,"replicas":1,"updatedReplicas":1}}`, []string{running(5*time.Second, "4", isUp, crash)}, rules.Restarting, "crashed"},
