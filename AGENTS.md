@@ -25,8 +25,10 @@ For a person, Claude or any other assistant.
 | --- | --- |
 | `cmd/chowkidar` | Starts everything and stops it cleanly |
 | `internal/rules` | When an app is failing, when to fix it, wait, or give up; who looks after it |
-| `internal/watch` | Follows every Docker host on its own and applies the rules |
+| `internal/watch` | Follows every host on its own and applies the rules |
 | `internal/docker` | Reads and controls one Docker host |
+| `internal/kube` | Reads and controls one Kubernetes cluster |
+| `internal/certs` | Turns pasted certificates into a secure connection |
 | `internal/probe` | Looks at things outside Docker: websites, databases, ports, names, scripts |
 | `internal/measure` | Notes what each app uses and how fast it answers, for the charts |
 | `internal/act` | Carries out a fix on the right host |
@@ -55,6 +57,8 @@ Version 0.x is on `main` until 1.0 is released; look there for how it did someth
 - `./check.sh` must pass: formatting, vet, the linter, and all tests with the race detector.
 - `./test.sh` works through the pages in a browser against a real Docker, on a desktop and a phone.
 - The tests that need a real Docker are behind a tag: `go test -tags docker ./internal/docker ./internal/probe`.
+- Those that need a real Kubernetes cluster are run by `./test-cluster.sh`, against the one `kubectl` points at. They
+  make a namespace `e2e` and remove it.
 
 ## Changes
 

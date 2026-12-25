@@ -16,7 +16,8 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - A Restart button in the messages, and in Telegram one that works right in the chat
 - Single sign-on with your own OpenID Connect server, and keys for scripts and other apps
 - Checks of how much memory an app uses, and of domain names about to run out
-- Docker hosts in the list, with their own uptime and history
+- Kubernetes clusters next to Docker hosts, with every Deployment, StatefulSet and DaemonSet as an app
+- Hosts in the list, with their own uptime and history
 - What a script printed, in the app's activity
 - `WATCH_ONLY` for a second copy that restarts, updates and sends nothing by itself
 - Every page has its own address

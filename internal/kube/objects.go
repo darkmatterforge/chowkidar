@@ -192,6 +192,9 @@ func (e *ended) why() string {
 	if e.Reason == "OOMKilled" {
 		return "ran out of memory"
 	}
+	if e.Code == 0 {
+		return "ended"
+	}
 	return "crashed with code " + itoa(e.Code)
 }
 
@@ -208,6 +211,7 @@ type containerStatus struct {
 		Running *struct {
 			Since time.Time `json:"startedAt"`
 		} `json:"running"`
+		Ended *ended `json:"terminated"`
 	} `json:"state"`
 	Last struct {
 		Ended *ended `json:"terminated"`

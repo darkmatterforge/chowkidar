@@ -51,6 +51,8 @@ func reading(w *workload, pods []*pod, now time.Time) rules.Reading {
 	}
 	count := fmt.Sprintf("%d of %d copies ready", ready, want)
 	switch {
+	case w.Status.Observed < w.Metadata.Generation: // these numbers are from before a change
+		return rules.Reading{Result: rules.Starting, Why: "taking in a change", Grace: grace}
 	case ready >= want && stalled(w):
 		return rules.Reading{Result: rules.Bad, Why: "its new version doesn't start" + because(wrong)}
 	case ready >= want && (wrong == nil || !wrong.loop || !w.rolledOut()):
@@ -117,9 +119,12 @@ func (p *pod) trouble(now time.Time) *trouble {
 			return &trouble{why: "no node can take it, " + c.Message}
 		}
 	}
-	for _, s := range append(p.Status.First[:len(p.Status.First):len(p.Status.First)], p.Status.Containers...) {
-		w, last := s.State.Waiting, s.Last.Ended
+	for i, s := range append(p.Status.First[:len(p.Status.First):len(p.Status.First)], p.Status.Containers...) {
+		w, last, end := s.State.Waiting, s.Last.Ended, s.State.Ended
+		first := i < len(p.Status.First) // one that must end before the others start
 		switch {
+		case end != nil && (end.Code != 0 || !first): // the moment between a crash and the next start
+			return &trouble{why: "it " + end.why() + ", " + times(s.Restarts+1), loop: true}
 		case w != nil && w.Reason == "CrashLoopBackOff":
 			if last == nil {
 				return &trouble{why: "it keeps crashing", loop: true}

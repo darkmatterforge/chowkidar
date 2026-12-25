@@ -11,7 +11,7 @@
 
 ## What it does
 
-- **Watches containers** on one or many Docker hosts: by Docker's own health check, or by a script of yours.
+- **Watches containers** on one or many Docker hosts and Kubernetes clusters: by their own health checks, or by a script of yours.
 - **Watches the rest too**: websites, certificates, PostgreSQL, MySQL, Redis, MongoDB, ports, pings, DNS, your own scripts, and jobs that must report in.
 - **Fixes by itself**: restart, start, stop or your script, with a number of tries, a wait after each, and Docker's own restart policy always first.
 - **Tells you once**: one message per problem that changes as things happen, quiet nights, a daily summary. Telegram, Discord, Slack, email, ntfy, Pushover, Gotify and webhooks.
@@ -32,6 +32,28 @@ docker run -d \
 ```
 
 Open `http://localhost:8080`, make your account, and add a first check. There is a `docker-compose.yml` too.
+
+## Kubernetes
+
+A cluster is a host like any other: k3s, MicroK8s, Talos, or one in the cloud. Each Deployment, StatefulSet and DaemonSet is one app, called by its namespace and name, as in `media/plex`. It's healthy when every copy it should have is ready. Jobs, pods that belong to nothing, and apps run by a kind of their own aren't shown.
+
+1. Pick what Chowkidar may do, and apply that file from [deploy/kubernetes](deploy/kubernetes):
+   - `look.yaml` only looks.
+   - `act.yaml` can also restart, stop, start and update apps.
+
+   Neither can read Secrets. The top of each file has the commands that print its token and CA certificate.
+2. Under Settings, Hosts, add a host, pick Kubernetes, and paste both.
+
+To run Chowkidar inside the cluster instead, apply `act.yaml` and then `chowkidar.yaml`. It finds that cluster by itself.
+
+What is different from Docker:
+
+- **Checks only tell you**, until you turn on "Let checks fix things here" for that host. Kubernetes already restarts what crashes.
+- **Stop** scales an app down to no copies, and Start brings back as many as it had. A DaemonSet can only be restarted.
+- **Updates** wait for you when Argo CD, Flux or Helm sets an app's version, because that tool may put the old one back. You can change this for each host or app.
+- **An update can't copy the data** in an app's volumes first, as it does on Docker. Databases are only updated by themselves when you turn that on.
+- **Only the main container's image** is looked up, not those of sidecars. Private images are downloaded with the cluster's own logins.
+- **Memory and processor charts** need a metrics server in the cluster. k3s comes with one.
 
 ## Coming from 0.x
 
@@ -69,6 +91,7 @@ Anyone who can open the page can control your containers, so it asks for a sign-
 | `./dev.sh` | Runs it from the source, with pages that change as you save |
 | `./check.sh` | Everything a change must pass |
 | `./test.sh` | Works through the pages in a browser, with a real Docker |
+| `./test-cluster.sh` | Tries it in the Kubernetes cluster that `kubectl` points at |
 | `./build.sh` | Builds the image |
 | `./production.sh` | Starts or updates it with docker compose |
 

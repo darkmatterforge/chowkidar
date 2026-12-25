@@ -8,7 +8,7 @@ services:
     environment:
       # Seals passwords in the settings. Without one, a key is made in ./config/data/secret.key.
       CHOWKIDAR_SECRET_KEY: ${CHOWKIDAR_SECRET_KEY:-}
-      # Only the first start reads this; later it is in Settings, Docker hosts.
+      # Only the first start reads this; later it is in Settings, Hosts.
       DOCKER_HOST: ${DOCKER_HOST:-}
     volumes:
       - ./config:/config

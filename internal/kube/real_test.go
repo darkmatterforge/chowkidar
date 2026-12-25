@@ -166,7 +166,7 @@ func TestAgainstARealCluster(t *testing.T) {
 	must(c.Act(ctx, "e2e/web", rules.Stop))
 	shows("e2e/web", rules.StoppedClean, "no copies")
 	must(c.Act(ctx, "e2e/web", rules.Start))
-	shows("e2e/web", rules.Good, "2 of 2")
+	settled("e2e/web")
 
 	for _, app := range []string{"e2e/web", "e2e/db", "e2e/agent"} {
 		was, err := c.Image(ctx, app)
