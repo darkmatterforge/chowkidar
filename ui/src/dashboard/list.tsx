@@ -7,7 +7,7 @@ import type { App } from '../api/types';
 import { activity, checkNames, hostName, look, lookSoon } from '../lib/live';
 import { brief, plural } from '../lib/time';
 import { percentUp, sayPercent, strip, together } from '../lib/uptime';
-import { isBad, isUnwatched, kindOf, OUTSIDE, shortImage, stateWord, toneOf } from '../lib/words';
+import { isBad, isHost, isUnwatched, kindOf, nameOf, OUTSIDE, shortImage, stateWord, toneOf } from '../lib/words';
 import { attempt, Select, Strip } from '../parts/controls';
 import { Turn } from '../parts/icons';
 import { saved } from '../lib/settings';
@@ -120,12 +120,12 @@ function view(a: App) {
 export const pausedWith = (a: App) => (a.held.includes('maintenance') ? 'In maintenance' : `Paused with ${checkNames.value[a.check] ?? 'its check'}`);
 
 function Card({ app }: { app: App }): JSX.Element {
-  const v = view(app), place = app.kind ? (by.value === 'type' ? '' : kindOf(app).one) : by.value !== 'host' && hosts.value.filter((h) => h !== OUTSIDE).length > 1 ? `on ${hostName(app.host)}` : '';
+  const v = view(app), place = isHost(app) ? app.address : app.kind ? (by.value === 'type' ? '' : kindOf(app).one) : by.value !== 'host' && hosts.value.filter((h) => h !== OUTSIDE).length > 1 ? `on ${hostName(app.host)}` : '';
   return (
     <div class={v.on ? 'card on' : 'card'}>
       <button type="button" aria-pressed={v.on} onClick={v.open}>
         <span class="line">
-          <strong>{app.name}</strong>
+          <strong>{nameOf(app)}</strong>
           <span class={`note ${v.tone}`}>{v.word}</span>
           <span class="mute">{place}</span>
           <span class="grow" />
@@ -145,7 +145,7 @@ function Row({ app }: { app: App }): JSX.Element {
   const v = view(app);
   return (
     <button type="button" class={v.on ? 'on' : ''} aria-pressed={v.on} onClick={v.open}>
-      <strong>{app.name}</strong>
+      <strong>{nameOf(app)}</strong>
       <span class={`note ${v.tone}`}>{v.word}</span>
       <span class="mute cut">{app.kind ? app.address : shortImage(app.image)}</span>
       <Strip bars={v.bars} slots={slots.value.count} height={15} />
@@ -158,7 +158,7 @@ function Tile({ app }: { app: App }): JSX.Element {
   const v = view(app);
   return (
     <button type="button" class={`${v.on ? 'on' : ''} ${v.tone}`} aria-pressed={v.on} onClick={v.open}>
-      <strong>{app.name}</strong>
+      <strong>{nameOf(app)}</strong>
       <span class={`note ${v.tone}`}>{v.word}</span>
       <span class="big">{v.up}</span>
       <Strip bars={v.bars} slots={slots.value.count} height={12} />

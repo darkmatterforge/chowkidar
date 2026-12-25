@@ -64,6 +64,12 @@ export const CHECK_KINDS: Kind[] = [
     what: (t) => `the certificate of ${at(t)}`,
   },
   {
+    key: 'domain', group: 'Websites', title: 'Domain name', about: 'Warns you before it runs out', name: 'myshop.example name',
+    fields: [{ key: 'address', label: 'Domain', placeholder: 'myshop.example', hint: 'Asks its registry. A few endings, such as .nz and .de, don’t say', wide: true }],
+    rules: [{ key: 'registered', label: 'It’s registered for at least', value: '30 days', on: true }],
+    what: (t) => `how long ${at(t)} is registered`,
+  },
+  {
     key: 'postgres', group: 'Databases', title: 'PostgreSQL', about: 'Also standby lag and connections', name: 'orders', login: true,
     fields: [...database('5432', ''), { key: 'database', label: 'Database', placeholder: 'postgres' }],
     rules: [fast('200 ms'), { key: 'connections', label: 'Connections used stay below', value: '80%', on: true }, { key: 'lag', label: 'The standby is behind by less than', value: '30 seconds', on: false }, { key: 'query', label: 'My own query returns', value: '1', on: false, ask: { key: 'query', label: 'Query', placeholder: 'SELECT count(*) FROM jobs' } }],

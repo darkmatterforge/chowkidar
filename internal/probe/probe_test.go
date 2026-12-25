@@ -135,7 +135,7 @@ func TestSlowIsCutOff(t *testing.T) {
 	if a := Ask(ctx, Target{Kind: "tea"}, nil); a.Healthy || !strings.Contains(a.Why, "tea") {
 		t.Errorf("%+v", a)
 	}
-	if !slices.IsSorted(Kinds()) || len(Kinds()) != 11 {
+	if !slices.IsSorted(Kinds()) || len(Kinds()) != 12 {
 		t.Error(Kinds())
 	}
 }

@@ -70,9 +70,9 @@ export function Length(p: { id?: string; label?: string; span: string; none?: st
 }
 
 /** A whole number, with what an empty or zero one means. */
-export function Count(p: { id?: string; label?: string; value: number; none?: string; min?: number; set: (n: number) => void }): JSX.Element {
+export function Count(p: { id?: string; label?: string; value: number; none?: string; min?: number; disabled?: boolean; set: (n: number) => void }): JSX.Element {
   return (
-    <input class="field" id={p.id} aria-label={p.label} type="number" min={p.min ?? 0} placeholder={p.none} value={!p.value && p.none ? '' : p.value} onChange={(e) => p.set(Math.max(p.min ?? 0, Math.round(Number(e.currentTarget.value)) || 0))} />
+    <input class="field" id={p.id} aria-label={p.label} type="number" disabled={p.disabled} min={p.min ?? 0} placeholder={p.none} value={!p.value && p.none ? '' : p.value} onChange={(e) => p.set(Math.max(p.min ?? 0, Math.round(Number(e.currentTarget.value)) || 0))} />
   );
 }
 
@@ -104,6 +104,22 @@ export function Toast(): JSX.Element {
       {toast.value && <p class="toast">{toast.value}</p>}
     </div>
   );
+}
+
+/** Copies text. Browsers offer the clipboard only over https, so there is an older way for
+ *  a page at home. */
+export async function copy(text: string): Promise<void> {
+  const byHand = () => {
+    const box = document.createElement('textarea');
+    box.value = text;
+    (document.querySelector('dialog[open]') ?? document.body).append(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    return ok;
+  };
+  const ok = navigator.clipboard ? await navigator.clipboard.writeText(text).then(() => true, byHand) : byHand();
+  say(ok ? 'Copied.' : 'The browser didn’t allow copying.');
 }
 
 /** Runs something, and says what went wrong if it did. */

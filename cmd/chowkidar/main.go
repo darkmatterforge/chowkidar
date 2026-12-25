@@ -75,7 +75,7 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 		served <- front.Run(ctx, ":"+port)
 	}()
 	for first := true; ctx.Err() == nil; first = false {
-		e := &engine{file: file, keep: keep, logs: filepath.Join(dir, "logs"), front: front, first: first}
+		e := &engine{file: file, keep: keep, logs: filepath.Join(dir, "logs"), front: front, first: first, only: getenv("WATCH_ONLY") == "true"}
 		if err := e.run(ctx); err != nil {
 			return err
 		}

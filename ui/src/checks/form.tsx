@@ -23,7 +23,7 @@ type Set = (f: (c: Check) => void) => void;
 function fresh(s: Settings): Check {
   const n = s.newChecks, wanted = new URLSearchParams(location.search).get('for');
   return {
-    id: newID(), name: wanted ?? '', kind: '', off: false, paused: false, group: '', hosts: null, match: { names: wanted ? [wanted] : [], label: '', env: '' }, healthScript: '', action: 'restart', script: '',
+    id: newID(), name: wanted ?? '', kind: '', off: false, paused: false, group: '', hosts: null, match: { names: wanted ? [wanted] : [], label: '', env: '' }, healthScript: '', memoryBelow: 0, action: 'restart', script: '',
     fixApp: { host: '', name: '' }, tell: [], every: n.every, badChecks: n.badChecks, goodChecks: n.goodChecks, maxTries: n.maxTries, giveUpAfter: '0s', wait: n.wait, timeout: n.timeout, forgetAfter: n.forgetAfter, stuckAfter: '5m0s', startStopped: false,
     target: { address: '', port: '', method: '', login: '', tls: '', skipVerify: false, database: '', query: '', record: '', server: '', script: '', expect: null },
   };
@@ -220,7 +220,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
             hint="Part of a name is enough. Any you add later that match are covered too"
             value={typed}
             placeholder="plex, radarr, sonarr"
-            list={apps.value.filter((a) => a.host !== OUTSIDE).map((a) => a.name)}
+            list={apps.value.filter((a) => !a.kind).map((a) => a.name)}
             set={(v) => {
               setTyped(v);
               set((x) => (x.match.names = v.split(',').map((n) => n.trim()).filter(Boolean)));
@@ -235,6 +235,9 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
         <Tick on fixed label="It’s running and hasn’t crashed" />
         <Tick on={!c.healthScript} label="Docker says it’s healthy, if its image has a health check" flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))} />
         <Tick on={c.startStopped} label="It hasn’t been stopped, even on purpose" flip={() => set((x) => (x.startStopped = !x.startStopped))} />
+        <Tick on={c.memoryBelow > 0} label="Its memory stays below, in percent of its limit" flip={() => set((x) => (x.memoryBelow = x.memoryBelow ? 0 : 90))}>
+          <Count label="Percent of its memory limit" value={c.memoryBelow || 90} min={1} disabled={!c.memoryBelow} set={(v) => set((x) => (x.memoryBelow = Math.min(v, 100)))} />
+        </Tick>
         <Tick on={!!c.healthScript} label="My own script says so, instead of Docker" flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))} />
         {c.healthScript && <ScriptBox label="Health script" hint="Exit code 0 is healthy. The last line it prints is shown on the dashboard." value={c.healthScript} templates={HEALTH} on={firstMatch(c)} set={(v) => set((x) => (x.healthScript = v))} />}
       </div>
@@ -390,7 +393,7 @@ function plain(c: Check, kind: Kind, s: Settings): string {
   const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? ''));
   const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   const names = c.match.names ?? [], what = kind.key ? kind.what(c.target) : names.length ? `every container with ${names.length > 1 ? and(names).replace(/ and ([^ ]+)$/, ' or $1') : names[0]} in its name` : c.match.label || c.match.env ? `every container with ${c.match.label || c.match.env}` : 'nothing yet';
-  const good = kind.key ? kind.rules.filter((r) => r.key in (c.target.expect ?? {})).map((r) => low(r.label) + (r.value === undefined ? '' : ` ${c.target.expect![r.key]}`)) : [c.healthScript ? 'your script says so' : 'Docker says so', ...(c.startStopped ? ['it is running'] : [])];
+  const good = kind.key ? kind.rules.filter((r) => r.key in (c.target.expect ?? {})).map((r) => low(r.label) + (r.value === undefined ? '' : ` ${c.target.expect![r.key]}`)) : [c.healthScript ? 'your script says so' : 'Docker says so', ...(c.startStopped ? ['it is running'] : []), ...(c.memoryBelow ? [`it uses less than ${c.memoryBelow}% of its memory`] : [])];
   const told = (s.agents ?? []).filter((a) => a.everyCheck || c.tell?.includes(a.id)).map((a) => a.name);
   const act = { '': '', restart: `restart ${kind.key ? c.fixApp.name || 'a container' : 'it'}`, start: 'start it', stop: 'stop it', script: 'run your script' }[c.action] ?? '';
   const tell = told.length ? `tell ${and(told)}` : 'show it here, but tell no one';

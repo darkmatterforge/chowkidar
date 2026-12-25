@@ -178,6 +178,35 @@ main.settings {
   margin-bottom: 16px;
 }
 
+/* Keys for other apps */
+.keys {
+  display: grid;
+  gap: 12px;
+  padding: 8px 0 6px;
+}
+
+.keys .row {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.keys form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.keys form .stack {
+  flex: 1 1 200px;
+}
+
+.new-key {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
 /* An agent's own words */
 .templates {
   display: grid;
@@ -578,6 +607,7 @@ main.settings {
   margin: 4px 0 8px;
 }
 
+.new-key code,
 .beat code {
   display: block;
   margin-bottom: 6px;

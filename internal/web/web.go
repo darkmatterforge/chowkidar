@@ -41,6 +41,8 @@ type Parts struct {
 	Pages    fs.FS
 	Newer    func() string // a newer release of Chowkidar itself, or empty
 	Begins   time.Time     // when it starts looking, for someone who made it wait after starting up
+	// WatchOnly says that nothing is done or sent by itself, for the dashboard to show.
+	WatchOnly bool
 	// TryHost connects to a Docker host as it is typed in a form.
 	TryHost func(ctx context.Context, h settings.Host) (containers int, err error)
 	// TryScript runs a script with DRY_RUN=1 for one container, which may be made up.

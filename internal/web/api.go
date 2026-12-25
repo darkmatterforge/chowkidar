@@ -14,6 +14,7 @@ import (
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
 	"chowkidar/internal/update"
+	"chowkidar/internal/watch"
 )
 
 const (
@@ -68,7 +69,7 @@ func when(t time.Time) *time.Time {
 
 func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 	set := s.settings.Get()
-	list, lost := s.parts.Watcher.Snapshot()
+	list, reached := s.parts.Watcher.Snapshot()
 	updates, doing, looked := s.parts.Updates.Apps()
 	answers := s.parts.Outside.Answers()
 	checks := map[string]settings.Check{}
@@ -98,8 +99,27 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		v.Doing = doing != nil && doing.App == a.App
 		out = append(out, v)
 	}
+	lost := map[string]bool{}
+	for _, h := range set.Hosts {
+		if r, ok := reached[h.ID]; ok && !h.Off {
+			lost[h.ID] = r.Lost
+			out = append(out, hostView(h, r))
+		}
+	}
 	trouble, _ := s.parts.Voice.Trouble()
-	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "sent": s.parts.Voice.Sent()})
+	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "watchOnly": s.parts.WatchOnly, "sent": s.parts.Voice.Sent()})
+}
+
+// hostView shows a Docker host as one more row. It has no name of its own among the apps.
+func hostView(h settings.Host, r watch.Reach) appView {
+	v := appView{Host: h.ID, Kind: "docker", State: rules.Healthy, Result: rules.Good, Address: h.Address, Held: r.Held}
+	switch {
+	case r.Held != "":
+		v.State = rules.Paused
+	case r.Lost:
+		v.State, v.Result, v.Why, v.Since = rules.Failing, rules.CantTell, r.Why, when(r.Since)
+	}
+	return v
 }
 
 type windowView struct {

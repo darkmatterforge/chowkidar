@@ -2,6 +2,7 @@ package watch
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 
@@ -42,8 +43,9 @@ func (w *Watcher) LookNow() {
 	}
 }
 
-// Snapshot lists every app on every host, also those no check covers.
-func (w *Watcher) Snapshot() (apps []Shown, lost map[string]bool) {
+// Snapshot lists every app on every host, also those no check covers, and the hosts that
+// were looked at.
+func (w *Watcher) Snapshot() (apps []Shown, hosts map[string]Reach) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for a, st := range w.apps {
@@ -59,9 +61,5 @@ func (w *Watcher) Snapshot() (apps []Shown, lost map[string]bool) {
 	slices.SortFunc(apps, func(a, b Shown) int {
 		return cmp.Or(cmp.Compare(a.App.Host, b.App.Host), cmp.Compare(a.App.Name, b.App.Name))
 	})
-	lost = map[string]bool{}
-	for h, is := range w.lost {
-		lost[h] = is
-	}
-	return apps, lost
+	return apps, maps.Clone(w.reached)
 }

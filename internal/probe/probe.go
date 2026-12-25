@@ -103,7 +103,7 @@ func (s *seen) within(rule, what string, got time.Duration) {
 
 var kinds = map[string]func(context.Context, Target, *http.Client, *seen) error{
 	"http": website, "certificate": certificate, "postgres": postgres, "mysql": mysqlDB, "redis": redis, "mongo": mongoDB,
-	"tcp": port, "ping": ping, "dns": dns, "script": ownScript, "heartbeat": heartbeat,
+	"domain": domain, "tcp": port, "ping": ping, "dns": dns, "script": ownScript, "heartbeat": heartbeat,
 }
 
 // Kinds lists what can be looked at.

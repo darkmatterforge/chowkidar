@@ -33,11 +33,13 @@ For a person, Claude or any other assistant.
 | `internal/script` | Runs the scripts people write |
 | `internal/tell` | Decides who hears what, and when |
 | `internal/send` | Delivers one message through one service |
+| `internal/press` | Hears the Restart button in Telegram messages |
 | `internal/registry` | Asks an image registry for newer versions |
 | `internal/update` | Finds newer images, installs them on a schedule, and goes back when one is unhealthy |
 | `internal/settings` | Everything a person can set, its defaults, and what is wrong with it |
 | `internal/maintenance` | When a maintenance window is open |
 | `internal/store` | The SQLite file: records, decisions, uptime, settings |
+| `internal/sso` | Signs people in with their own OpenID Connect server |
 | `internal/web` | Sign-in, the answers the pages ask for, and the pages themselves |
 | `internal/logfile` | One log file a day, and the old ones removed |
 | `internal/secret` | Keeps passwords sealed and out of sight |

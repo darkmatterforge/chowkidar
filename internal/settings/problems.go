@@ -84,6 +84,7 @@ func (s Settings) Problems() []string {
 		say(c.BadChecks < 1 || c.GoodChecks < 1, "%s needs at least one bad and one good check to decide.", c.Name)
 		say(c.MaxTries < 0 || c.GiveUpAfter < 0 || c.Wait < 0 || c.ForgetAfter < 0, "%s has a negative number.", c.Name)
 		say(c.Timeout < Span(time.Second), "%s needs a time limit of at least a second.", c.Name)
+		say(c.MemoryBelow < 0 || c.MemoryBelow > 100, "%s needs a memory limit between 1%% and 100%%.", c.Name)
 		if c.Kind != "" {
 			oneOf("The kind of "+c.Name, c.Kind, probe.Kinds()...)
 			t := c.Target

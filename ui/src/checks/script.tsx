@@ -6,7 +6,7 @@ import type { Trial } from '../api/types';
 import { api } from '../api/client';
 import { saved } from '../lib/settings';
 import { runFile } from '../settings/lists';
-import { say } from '../parts/controls';
+import { copy, say } from '../parts/controls';
 import type { Template } from './templates';
 
 export function ScriptBox(p: { label: string; hint: string; value: string; set: (v: string) => void; templates: Template[]; on?: { host: string; name: string } }): JSX.Element {
@@ -16,7 +16,6 @@ export function ScriptBox(p: { label: string; hint: string; value: string; set: 
     const t = p.templates.find((x) => x.name === v)?.text ?? (files.find((f) => f.id === v) && runFile(files.find((f) => f.id === v)!.path));
     if (t) p.set(t);
   };
-  const copy = () => navigator.clipboard.writeText(p.value).then(() => say('Copied.'), () => say('The browser didn’t allow copying.'));
   const run = async () => {
     setBusy(true);
     try {
@@ -54,7 +53,7 @@ export function ScriptBox(p: { label: string; hint: string; value: string; set: 
         <button type="button" class="button" disabled={busy || !p.value.trim()} onClick={run}>
           {busy ? 'Running…' : 'Dry run'}
         </button>
-        <button type="button" class="button" disabled={!p.value.trim()} onClick={copy}>
+        <button type="button" class="button" disabled={!p.value.trim()} onClick={() => copy(p.value)}>
           Copy
         </button>
         {out && <span class={out.ok ? 'note good' : 'note bad'}>{out.why}</span>}

@@ -61,6 +61,7 @@ export interface Apps {
   trouble: Record<string, string>;
   sent: Record<string, number>;
   windows: OpenWindow[];
+  watchOnly: boolean; // this copy does and sends nothing by itself
 }
 
 /** A maintenance window that is open now, and what it covers. */
@@ -108,6 +109,7 @@ export interface Hello {
   first: boolean;
   open: boolean;
   look: Look;
+  sso: string; // what its button says; empty when it is off
 }
 
 export interface Trial {
@@ -125,6 +127,24 @@ export interface Look {
   openHealthy: boolean;
   refreshEvery: Span;
   zone: string;
+}
+
+export interface SSO {
+  on: boolean;
+  name: string;
+  issuer: string;
+  clientID: string;
+  secret: string;
+  everyone: boolean;
+  people: string[] | null;
+}
+
+/** What lets a script or another app in. */
+export interface Key {
+  id: string;
+  name: string;
+  may: 'look' | 'act';
+  made: string;
 }
 
 export interface AppID {
@@ -175,6 +195,7 @@ export interface Check {
   hosts: string[] | null;
   match: { names: string[] | null; label: string; env: string };
   healthScript: string;
+  memoryBelow: number; // percent; 0: any
   action: string;
   script: string;
   fixApp: AppID;
@@ -266,7 +287,7 @@ export interface Settings {
     idleFor: Span;
   };
   look: Look;
-  signIn: { off: boolean; user: string };
+  signIn: { off: boolean; user: string; sso: SSO; keys: Key[] | null };
   hosts: Host[];
   checks: Check[] | null;
   newChecks: { every: Span; badChecks: number; goodChecks: number; maxTries: number; wait: Span; timeout: Span; forgetAfter: Span };
@@ -312,5 +333,6 @@ export interface Saved {
   settings: Settings;
   version: number;
   beats: Record<string, string>;
+  ssoBack: string; // what the sign-in server must be told
   kinds: string[];
 }

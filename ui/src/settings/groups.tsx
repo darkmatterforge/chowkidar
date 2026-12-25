@@ -6,6 +6,7 @@ import { apps, hostName } from '../lib/live';
 import { draft, edit } from '../lib/settings';
 import { plural } from '../lib/time';
 import { keyOf } from '../lib/uptime';
+import { isHost } from '../lib/words';
 import { options } from '../parts/controls';
 import { Blocks } from './rows';
 
@@ -15,7 +16,7 @@ export function Groups(): JSX.Element {
   const [picked, setPicked] = useState<string[]>([]), [added, setAdded] = useState<string[]>([]);
   const g = draft.value!.groups, placed = g.placed ?? {};
   const where = (key: string, now: string) => placed[key] ?? now;
-  const all = apps.value.map((a) => ({ key: keyOf(a.host, a.name), name: a.name, host: a.host, group: where(keyOf(a.host, a.name), a.group) }));
+  const all = apps.value.filter((a) => !isHost(a)).map((a) => ({ key: keyOf(a.host, a.name), name: a.name, host: a.host, group: where(keyOf(a.host, a.name), a.group) }));
   const twice = new Set(all.map((a) => a.name).filter((n, i, l) => l.indexOf(n) !== i));
   const order = g.order ?? [], names = [...new Set([...order, ...all.map((a) => a.group).filter(Boolean).sort((a, b) => a.localeCompare(b)), ...added])];
   const move = (to: string, keys: string[]) => edit((s) => (s.groups.placed = { ...s.groups.placed, ...Object.fromEntries(keys.map((k) => [k, to])) }));

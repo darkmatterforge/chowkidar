@@ -78,7 +78,7 @@ export const hosts = computed(() => {
 /** The app in the address bar, if one is open. */
 export const picked = computed(() => {
   const [page, host, name] = (void path.value, parts());
-  return page === 'apps' && host && name ? { host, name } : null;
+  return page === 'apps' && host ? { host, name: name ?? '' } : null;
 });
 export const pickedApp = computed(() => picked.value && apps.value.find((a) => a.host === picked.value!.host && a.name === picked.value!.name));
 

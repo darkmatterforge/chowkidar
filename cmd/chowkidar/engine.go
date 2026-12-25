@@ -42,6 +42,7 @@ type engine struct {
 	logs   string
 	front  *web.Front
 	first  bool
+	only   bool      // WATCH_ONLY: nothing is done or sent by itself
 	begins time.Time // when it starts looking; only the first engine waits
 
 	log     *slog.Logger
@@ -89,7 +90,7 @@ func (e *engine) run(ctx context.Context) error {
 
 // work starts watching, after the delay a person set for a machine that is starting up.
 func (e *engine) work(ctx context.Context, s settings.Settings) {
-	e.log.Info("STARTED", "version", version, "hosts", len(e.dockers), "checks", len(s.Checks))
+	e.log.Info("STARTED", "version", version, "hosts", len(e.dockers), "checks", len(s.Checks), "watch-only", e.only)
 	if e.first {
 		e.voice.Started()
 		if s.Server.StartDelay > 0 {
@@ -111,10 +112,19 @@ func (e *engine) work(ctx context.Context, s settings.Settings) {
 	parts.Wait()
 }
 
+// follow is what this copy lives by: the settings as saved, or without anything it would
+// do by itself when it may only watch.
+func (e *engine) follow() settings.Settings {
+	if e.only {
+		return e.keep.Get().WatchOnly()
+	}
+	return e.keep.Get()
+}
+
 // buttons restarts an app when someone presses the button in a Telegram message.
 func (e *engine) buttons() press.Listener {
 	return press.Listener{
-		Settings: e.keep.Get, Web: e.client.Transport, Log: e.log,
+		Settings: e.follow, Web: e.client.Transport, Log: e.log,
 		Needing: func() (out []rules.App) {
 			apps, _ := e.watcher.Snapshot()
 			for _, a := range apps {
@@ -171,15 +181,15 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 		hosts, updatable, e.meter.Hosts = append(hosts, h), append(updatable, h), append(e.meter.Hosts, h)
 		e.does.Hosts[h.ID()] = h
 	}
-	if e.voice, err = tell.NewRunner(ctx, e.file, e.keep.Get, e.client, e.log); err != nil {
+	if e.voice, err = tell.NewRunner(ctx, e.file, e.follow, e.client, e.log); err != nil {
 		return err
 	}
-	if e.updates, err = update.New(ctx, e.file, e.keep.Get, e.voice.Say, e.client.Transport, e.log, updatable...); err != nil {
+	if e.updates, err = update.New(ctx, e.file, e.follow, e.voice.Say, e.client.Transport, e.log, updatable...); err != nil {
 		return err
 	}
 	e.voice.More = e.updates.Lines
 	e.watcher = watch.New(e.file, e.does, func() watch.Setup {
-		now := e.keep.Get().Watch(time.Now())
+		now := e.follow().Watch(time.Now())
 		now.Busy = e.updates.Busy()
 		return now
 	}, e.log, e.voice.Hear, s.Server.SideBySide, hosts...)
@@ -188,7 +198,7 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	}
 	pages, err := web.New(ctx, web.Parts{
 		Settings: e.keep, File: e.file, Watcher: e.watcher, Outside: e.outside, Voice: e.voice, Updates: e.updates,
-		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Begins: e.begins, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
+		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Begins: e.begins, WatchOnly: e.only, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
 		TryRegistry: func(ctx context.Context, r settings.Registry) error {
 			return registry.Try(ctx, r.Address, registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify}, e.client.Transport)
 		},

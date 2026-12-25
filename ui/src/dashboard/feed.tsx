@@ -58,7 +58,7 @@ export function Feed(): JSX.Element {
         <div key={day} class="day">
           <h3>{day}</h3>
           {list.map((h) => (
-            <button key={h.id} type="button" disabled={!h.app} onClick={() => openApp({ host: h.host, name: h.app }, 'Overview')}>
+            <button key={h.id} type="button" onClick={() => openApp({ host: h.host, name: h.app }, 'Overview')}>
               <span class="mute time">{clock.value.time(h.at)}</span>
               <span class={markOf(h)} aria-hidden="true" />
               <span class="grow">

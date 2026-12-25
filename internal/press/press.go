@@ -181,7 +181,7 @@ func (l Listener) call(ctx context.Context, token, method string, body, out any)
 		if inner := errors.Unwrap(err); inner != nil {
 			return inner
 		}
-		return errors.New("Telegram doesn't answer")
+		return errors.New("no answer from Telegram")
 	}
 	defer func() { _ = res.Body.Close() }()
 	answer, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -191,7 +191,7 @@ func (l Listener) call(ctx context.Context, token, method string, body, out any)
 	case res.StatusCode == http.StatusConflict:
 		return errors.New("something else listens to this bot already, so give Chowkidar a bot of its own")
 	case res.StatusCode >= 300:
-		return fmt.Errorf("Telegram answered %d", res.StatusCode)
+		return fmt.Errorf("the answer from Telegram was %d", res.StatusCode)
 	case out == nil:
 		return nil
 	}

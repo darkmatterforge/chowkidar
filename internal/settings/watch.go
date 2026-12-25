@@ -25,7 +25,7 @@ func (s Settings) Watch(now time.Time) watch.Setup {
 				GiveUpAfter: time.Duration(c.GiveUpAfter), Wait: time.Duration(c.Wait), ForgetAfter: time.Duration(c.ForgetAfter),
 				StuckAfter: time.Duration(c.StuckAfter), StartStopped: c.StartStopped,
 			},
-			Every: time.Duration(c.Every), Timeout: time.Duration(c.Timeout), HealthScript: c.HealthScript, Script: c.Script, FixApp: rules.App(c.FixApp),
+			Every: time.Duration(c.Every), Timeout: time.Duration(c.Timeout), HealthScript: c.HealthScript, MemoryBelow: c.MemoryBelow, Script: c.Script, FixApp: rules.App(c.FixApp),
 		})
 	}
 	for _, a := range s.PausedApps {

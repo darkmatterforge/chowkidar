@@ -97,7 +97,7 @@ function Alerts(p: { close: () => void }): JSX.Element {
   const open = (a: Alert) => {
     p.close();
     void did({ read: [a.id] });
-    go(a.page || (a.app ? appPath(a.host, a.app) : '/settings/docker-hosts'));
+    go(a.page || appPath(a.host, a.app));
   };
   return (
     <section class="alerts" aria-label="Alerts">

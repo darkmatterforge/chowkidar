@@ -6,7 +6,7 @@ import type { App } from '../api/types';
 import { apps } from '../lib/live';
 import { narrow, phone } from '../lib/screen';
 import { plural } from '../lib/time';
-import { kindOf, stateWord, toneOf } from '../lib/words';
+import { kindOf, nameOf, stateWord, toneOf } from '../lib/words';
 import { Select } from '../parts/controls';
 import { Cross, Filter, Find } from '../parts/icons';
 import { countFacets } from './pick';
@@ -28,7 +28,7 @@ interface Suggestion {
 
 function suggest(word: string): Suggestion[] {
   if (!word) return [];
-  const byName: Suggestion[] = scoped.value.filter((a) => a.name.toLowerCase().includes(word)).slice(0, 4).map((a: App) => ({ text: a.name, kind: kindOf(a).one, note: stateWord(a), tone: toneOf(a), go: () => openApp(a) }));
+  const byName: Suggestion[] = scoped.value.filter((a) => nameOf(a).toLowerCase().includes(word)).slice(0, 4).map((a: App) => ({ text: nameOf(a), kind: kindOf(a).one, note: stateWord(a), tone: toneOf(a), go: () => openApp(a) }));
   const byFilter = countFacets(apps.value, tokens.value, facets.value, 200).flatMap((f) =>
     f.rows.filter((r) => r.count && !r.on && r.value.toLowerCase().includes(word)).map((r) => ({ text: r.value, kind: `Filter by ${f.facet.toLowerCase()}`, note: plural(r.count, 'app'), tone: 'quiet', go: () => flipToken(f.facet, r.value) })),
   );

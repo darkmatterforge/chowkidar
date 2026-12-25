@@ -5,7 +5,7 @@ import { activity, apps, clock, hostName, lost } from '../lib/live';
 import { phone } from '../lib/screen';
 import { plural } from '../lib/time';
 import { lane, stops, tickEvery } from '../lib/uptime';
-import { isUnwatched, OUTSIDE } from '../lib/words';
+import { isHost, isUnwatched, OUTSIDE } from '../lib/words';
 import { Left, Right } from '../parts/icons';
 import { back, flagged, hosts, hurt, lookBack, opened, pickedHosts, slot, slots, slotWords, stretches, tokens } from './state';
 
@@ -17,9 +17,9 @@ function lanes() {
     const mine = apps.value.filter((a) => !id || a.host === id), name = id ? (phone.value && id === OUTSIDE ? 'Others' : hostName(id)) : 'All hosts';
     const on = id ? picked.includes(hostName(id)) : !picked.length, red = mine.filter(hurt).length, orange = mine.filter(flagged).length - red;
     const away = !!id && lost.value[id] && !back.value;
-    const note = away ? 'Can’t be reached' : red ? `${red} ${back.value ? 'went down' : 'failing'}` : orange ? plural(orange, 'warning') : !back.value && mine.every(isUnwatched) ? 'Not checked' : 'Healthy';
+    const note = away ? 'Can’t be reached' : red ? `${red} ${back.value ? 'went down' : 'failing'}` : orange ? plural(orange, 'warning') : !back.value && mine.filter((a) => !isHost(a)).every(isUnwatched) ? 'Not checked' : 'Healthy';
     const updates = activity.value.filter((h) => h.sort === 'update' && (!id || h.host === id)).map((h) => Math.floor((h.at - slots.value.from(0)) / slots.value.width));
-    return { id, name, on, note, tone: away || red ? 'bad' : orange ? 'warn' : 'quiet', count: mine.length, dim: picked.length > 0 && !on, bars: lane(mine.map(stretches), slots.value), updates: [...new Set(updates)].filter((i) => i >= 0 && i < slots.value.count) };
+    return { id, name, on, note, tone: away || red ? 'bad' : orange ? 'warn' : 'quiet', count: mine.filter((a) => !isHost(a)).length, dim: picked.length > 0 && !on, bars: lane(mine.map(stretches), slots.value), updates: [...new Set(updates)].filter((i) => i >= 0 && i < slots.value.count) };
   });
 }
 

@@ -53,7 +53,7 @@ func (d *Desk) Recap(made []store.Entry, spans []store.Span, from, to time.Time,
 		if until.After(to) {
 			until = to
 		}
-		if sp.Mood == rules.Unmeasured || !until.After(since) {
+		if sp.App.Name == "" || sp.Mood == rules.Unmeasured || !until.After(since) {
 			continue
 		}
 		all += until.Sub(since)

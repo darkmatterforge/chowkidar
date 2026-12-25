@@ -3,11 +3,12 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api/client';
-import { activity, apps, checkNames, clock, hostName, loaded, lookSoon, now, openWindows, problem, updated, waiting } from '../lib/live';
+import { activity, apps, checkNames, clock, hostName, loaded, lookSoon, now, openWindows, problem, updated, waiting, watchOnly } from '../lib/live';
 import { narrow, phone } from '../lib/screen';
 import { saved } from '../lib/settings';
 import { ago, plural } from '../lib/time';
 import { PERIODS } from '../lib/uptime';
+import { isBad, isHost } from '../lib/words';
 import { attempt, Choice } from '../parts/controls';
 import { Again, Back, Pause } from '../parts/icons';
 import { link } from '../lib/router';
@@ -32,7 +33,7 @@ export function Dashboard(): JSX.Element {
     return () => window.removeEventListener('keydown', key);
   }, []);
   if (!loaded.value) return <main class="silent">{problem.value || 'Looking at everything…'}</main>;
-  if (!apps.value.length) return waiting.value ? <Waiting /> : <Empty />;
+  if (apps.value.every((a) => isHost(a) && !isBad(a))) return waiting.value ? <Waiting /> : <Empty />;
   const latest = activity.value[0];
   return (
     <main>
@@ -60,10 +61,10 @@ export function Dashboard(): JSX.Element {
         </div>
       )}
       {narrow.value && latest && (
-        <button type="button" class="latest" aria-label={`Open all activity. Latest: ${latest.app} ${latest.title}`} onClick={openActivity}>
+        <button type="button" class="latest" aria-label={`Open all activity. Latest: ${latest.app || hostName(latest.host)} ${latest.title}`} onClick={openActivity}>
           <span class={`dot square ${latest.sort === 'update' ? 'up' : latest.sort === 'note' ? 'none' : 'down'}`} aria-hidden="true" />
           <span class="cut grow">
-            <strong>{latest.app}</strong> {latest.title.toLowerCase()}
+            <strong>{latest.app || hostName(latest.host)}</strong> {latest.title.toLowerCase()}
           </span>
           <span class="mute">{clock.value.when(latest.at, now.value).replace('Today ', '')}</span>
         </button>
@@ -115,7 +116,7 @@ function Side(): JSX.Element | null {
 
 const MARKS: Record<string, string> = { Failing: 'down', 'Went down': 'down', Warning: 'warn', Healthy: 'ok', 'Not checked': 'none', Updates: 'up' };
 
-/** How many apps are in each state. Pressing one shows only those. */
+/** How many apps are in each state. A Docker host counts only while it's in trouble. Pressing one shows only those. */
 function States(): JSX.Element {
   const tests = states.value as Record<string, (typeof states.value)['All']>;
   return (
@@ -123,7 +124,7 @@ function States(): JSX.Element {
       {Object.keys(tests)
         .filter((k) => !phone.value || k !== 'All')
         .map((k) => {
-          const n = found.value.filter(tests[k]!).length, on = k === activeState.value;
+          const n = found.value.filter((a) => (!isHost(a) || (k !== 'All' && isBad(a))) && tests[k]!(a)).length, on = k === activeState.value;
           return (
             <button
               key={k}
@@ -156,7 +157,7 @@ function CheckNow(): JSX.Element {
     lookSoon();
     setTimeout(() => setBusy(false), 1200);
   };
-  const words = busy ? `Checking ${apps.value.length} apps` : `Checked ${ago(Math.max(0, time - updated.value))}`;
+  const words = busy ? `Checking ${apps.value.filter((a) => !isHost(a)).length} apps` : `Checked ${ago(Math.max(0, time - updated.value))}`;
   return (
     <button type="button" class="check-now" title="Check everything now" aria-label={`Check everything now. ${words}`} disabled={busy} onClick={press}>
       <Again class={busy ? 'spin' : ''} />
@@ -165,11 +166,19 @@ function CheckNow(): JSX.Element {
   );
 }
 
-/** Names the maintenance windows that are on, so a quiet dashboard is no surprise. */
+/** Says when this copy only watches, and names the maintenance windows that are on, so a quiet dashboard is no surprise. */
 function Maintenance(): JSX.Element {
   const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
   return (
     <>
+      {watchOnly.value && (
+        <div class="maintenance" role="status">
+          <Pause />
+          <p class="grow">
+            <strong>This copy only watches.</strong> It restarts, updates and sends nothing by itself.
+          </p>
+        </div>
+      )}
       {openWindows.value.map((w) => {
         const what = w.all ? 'Everything' : and([...(w.hosts ?? []).map(hostName), ...(w.checks ?? []).map((c) => checkNames.value[c] ?? c)]);
         return (

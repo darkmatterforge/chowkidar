@@ -69,6 +69,11 @@ export function SignIn(p: { first: boolean }): JSX.Element {
           <button type="submit" class="button main" disabled={busy}>
             {p.first ? 'Make the account' : 'Sign in'}
           </button>
+          {!p.first && hello.value?.sso && (
+            <a class="button" href={`/api/sso/start?to=${encodeURIComponent(location.pathname + location.search)}`}>
+              Sign in with {hello.value.sso}
+            </a>
+          )}
         </form>
       </main>
       <svg viewBox="0 0 90 100" height="90" preserveAspectRatio="none" aria-hidden="true">

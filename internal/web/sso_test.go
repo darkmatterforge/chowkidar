@@ -142,8 +142,7 @@ func TestAKeyDoesOnlyWhatItMay(t *testing.T) {
 	r.want(401, "Sign in", "GET", "/api/apps", "", "Authorization", "Bearer wrong")
 
 	// A form can drop a key, but never add one.
-	n := r.keep.Get()
-	n.SignIn.Keys = append(n.SignIn.Keys[1:], settings.Key{ID: "mine", Name: "forged", May: "act"})
+	n := settings.Settings{SignIn: settings.SignIn{Keys: []settings.Key{r.keep.Get().SignIn.Keys[1], {ID: "mine", Name: "forged", May: "act"}}}}
 	n.KeepSecrets(r.keep.Get())
 	if len(n.SignIn.Keys) != 1 || n.SignIn.Keys[0].Hash == "" {
 		t.Errorf("%+v", n.SignIn.Keys)

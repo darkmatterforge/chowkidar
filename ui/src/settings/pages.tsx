@@ -8,8 +8,9 @@ import { go } from '../lib/router';
 import { change, edit, saved } from '../lib/settings';
 import { ago, fromSpan, sayLength } from '../lib/time';
 import { PERIODS } from '../lib/uptime';
-import { attempt, confirm, options } from '../parts/controls';
-import { agentOptions, LEVELS, savedSettings, WEEKDAYS, ZONES } from './fields';
+import { attempt, confirm, copy, options } from '../parts/controls';
+import { agentOptions, LEVELS, PLACE_SECRET, savedSettings, WEEKDAYS, ZONES } from './fields';
+import { Keys } from './keys';
 import { openPassword } from './password';
 import { Cards, type Block, type Row } from './rows';
 
@@ -146,13 +147,32 @@ function account(s: Settings): Block[] {
     if (await confirm({ title: 'Turn the sign-in off?', text: 'Anyone who can reach this page could then control your containers. Only do this when something in front of Chowkidar asks for a sign-in.', yes: 'Turn it off' })) await attempt(async () => { await change((x) => (x.signIn.off = true)); hello.value = await api.hello(); }, 'The sign-in is off.');
   };
   const out = () => attempt(async () => { await api.signOut(); forget(); hello.value = await api.hello(); go('/'); });
+  const o = s.signIn.sso, set = at('signIn');
   return [
     {
+      tab: 'Sign-in',
       rows: [
         { kind: 'button', label: 'Password', hint: 'Changing it signs you out everywhere else', button: 'Change it', press: openPassword },
         { kind: 'button', label: 'Sign out', button: 'Sign out', press: out },
         { kind: 'button', label: 'Turn the sign-in off', hint: 'Anyone who can reach this page could then control your containers', button: 'Turn off', red: true, press: off },
       ],
+    },
+    {
+      tab: 'Single sign-on',
+      rows: [
+        { kind: 'switch', label: 'Use my own sign-in server', hint: 'Such as authentik or Keycloak, over OpenID Connect. Your password keeps working too', value: o.on, set: (v) => set((x) => (x.sso.on = v)) },
+        { kind: 'text', label: 'Its name', hint: 'What the button on the sign-in page says', value: o.name, placeholder: 'authentik', set: (v) => set((x) => (x.sso.name = v)) },
+        { kind: 'text', type: 'url', label: 'Its address', hint: 'It calls this the issuer', value: o.issuer, placeholder: 'https://auth.example.com/application/o/chowkidar/', set: (v) => set((x) => (x.sso.issuer = v.trim())) },
+        { kind: 'text', label: 'Client ID', value: o.clientID, set: (v) => set((x) => (x.sso.clientID = v.trim())) },
+        { kind: 'text', type: 'password', label: 'Client secret', value: o.secret, placeholder: PLACE_SECRET, set: (v) => set((x) => (x.sso.secret = v)) },
+        { kind: 'button', label: 'Address to send people back to', hint: saved.value?.ssoBack, button: 'Copy', press: () => copy(saved.value?.ssoBack ?? '') },
+        { kind: 'pick', label: 'Who may enter', value: o.everyone ? 'all' : 'list', options: options({ list: 'Only who I list', all: 'Everyone it lets through' }), set: (v) => set((x) => (x.sso.everyone = v === 'all')) },
+        ...(o.everyone ? [] : [{ kind: 'long', label: 'The list', hint: 'Usernames, groups or email addresses, one on each line', value: (o.people ?? []).join('\n'), placeholder: 'ashish\nadmins', set: (v) => set((x) => (x.sso.people = v.trim() ? v.split('\n') : [])) } as Row]),
+      ],
+    },
+    {
+      tab: 'Keys',
+      rows: [{ kind: 'wide', label: 'Keys for scripts and other apps', hint: 'Send one along as “Authorization: Bearer …”. No key can read or change the settings', body: () => <Keys keys={s.signIn.keys ?? []} /> }],
     },
   ];
 }

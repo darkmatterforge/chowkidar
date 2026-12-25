@@ -1,7 +1,7 @@
 // Which apps the list shows: by state, by filter, by words. Pure, so it is tested.
 
 import type { App } from '../api/types';
-import { isBad, isFlagged, isUnwatched, isWarning, kindOf, stateWord } from '../lib/words';
+import { isBad, isFlagged, isUnwatched, isWarning, kindOf, nameOf, stateWord } from '../lib/words';
 
 export interface Token {
   facet: string;
@@ -52,7 +52,7 @@ export function byWords(apps: App[], text: string, facets: Facets): App[] {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return apps;
   return apps.filter((a) => {
-    const all = [a.name, a.image, a.address, stateWord(a), ...Object.values(facets).flatMap((f) => f(a))].join(' ').toLowerCase();
+    const all = [nameOf(a), a.image, a.address, stateWord(a), ...Object.values(facets).flatMap((f) => f(a))].join(' ').toLowerCase();
     return words.every((w) => all.includes(w));
   });
 }
@@ -87,6 +87,6 @@ export function group(apps: App[], by: (a: App) => string, order: string[], bad:
   const place = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
   const weight = (list: App[]) => list.reduce((s, a) => s + bad(a), 0);
   return [...groups]
-    .map(([name, list]) => ({ name, apps: list.sort((a, b) => bad(b) - bad(a) || a.name.localeCompare(b.name)) }))
+    .map(([name, list]) => ({ name, apps: list.sort((a, b) => bad(b) - bad(a) || nameOf(a).localeCompare(nameOf(b))) }))
     .sort((a, b) => weight(b.apps) - weight(a.apps) || place(a.name) - place(b.name) || a.name.localeCompare(b.name));
 }

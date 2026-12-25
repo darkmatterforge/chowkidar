@@ -13,6 +13,12 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - A timeline of every host to drag along, memory and processor charts, search and filters over everything
 - One message per problem that changes as things happen, quiet nights and a daily summary
 - Pausing one app apart from pausing a whole check
+- A Restart button in the messages, and in Telegram one that works right in the chat
+- Single sign-on with your own OpenID Connect server, and keys for scripts and other apps
+- Checks of how much memory an app uses, and of domain names about to run out
+- Docker hosts in the list, with their own uptime and history
+- What a script printed, in the app's activity
+- `WATCH_ONLY` for a second copy that restarts, updates and sends nothing by itself
 - Every page has its own address
 
 ### Changed

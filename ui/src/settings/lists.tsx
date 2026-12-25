@@ -51,7 +51,7 @@ const hosts: List<Host & { by?: string }> = {
   put: (s, l) => (s.hosts = l),
   fresh: () => ({ id: newID(), name: '', off: false, address: 'tcp://', ca: '', cert: '', key: '', skipVerify: false, lookEvery: '10s', lookTimeout: '5s', offlineAfter: '30s', tell: null, downText: '', backText: '', by: 'tls' }),
   card: (h) => {
-    const n = apps.value.filter((a) => a.host === h.id).length;
+    const n = apps.value.filter((a) => a.host === h.id && !a.kind).length;
     return { id: h.id, title: h.name, text: `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'container'), on: !h.off && !lost.value[h.id] };
   },
   form: (h, set, s) => {

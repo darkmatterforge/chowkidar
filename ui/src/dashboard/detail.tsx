@@ -1,18 +1,18 @@
 // One app: how it is, what happened to it, its versions, and how it is watched.
 
 import type { JSX } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { api } from '../api/client';
 import type { App, Check } from '../api/types';
-import { activity, checkNames, clock, hostName, lookSoon, now, trouble } from '../lib/live';
+import { activity, apps, checkNames, clock, hostName, lookSoon, now, trouble } from '../lib/live';
 import { link } from '../lib/router';
 import { narrow } from '../lib/screen';
 import { loadSettings, saved } from '../lib/settings';
-import { brief, DAY, fromSpan, sayEvery } from '../lib/time';
+import { brief, DAY, fromSpan, plural, sayEvery } from '../lib/time';
 import { DOWN, outages, percentUp, sayPercent, spent, strip } from '../lib/uptime';
-import { isBad, kindOf, stateWord, toneOf } from '../lib/words';
-import { attempt, Strip } from '../parts/controls';
+import { isBad, isHost, kindOf, nameOf, stateWord, toneOf } from '../lib/words';
+import { attempt, confirm, Strip } from '../parts/controls';
 import { Again, Cross, Halt, Pause, PausedAll, PausedOne, Play } from '../parts/icons';
-import { apps } from '../lib/live';
 import { Charts } from './charts';
 import { inSlot, markOf } from './feed';
 import { back, downThen, leave, period, pickedApp, slots, stretches, tab } from './state';
@@ -31,19 +31,19 @@ export function Detail(): JSX.Element {
         </button>
       </div>
     );
-  const tabs = app.kind ? ['Overview', 'Setup'] : ['Overview', 'Versions', 'Setup'], at = tabs.includes(tab.value) ? tab.value : 'Overview';
+  const tabs = isHost(app) ? ['Overview'] : app.kind ? ['Overview', 'Setup'] : ['Overview', 'Versions', 'Setup'], at = tabs.includes(tab.value) ? tab.value : 'Overview';
   return (
     <>
       <Head app={app} />
       <HeldBar app={app} />
-      {app.kind ? <AnswerBar app={app} /> : <VersionBar app={app} />}
-      <div role="group" aria-label="Section" class="tabs">
+      {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <VersionBar app={app} />}
+      {tabs.length > 1 && <div role="group" aria-label="Section" class="tabs">
         {tabs.map((t) => (
           <button key={t} type="button" aria-pressed={t === at} onClick={() => (tab.value = t)}>
             {t}
           </button>
         ))}
-      </div>
+      </div>}
       {at === 'Overview' && <Overview app={app} />}
       {at === 'Versions' && <Versions app={app} />}
       {at === 'Setup' && <Setup app={app} />}
@@ -58,6 +58,7 @@ function sentence(a: App): string {
   const at = (iso: string | null) => (iso ? Date.parse(iso) : 0), tries = checkOf(a)?.maxTries;
   if (back.value) return downThen(a) ? `Down for ${brief(downThen(a))} at this point` : 'Fine at this point';
   const long = a.since ? ` for ${brief(now.value - at(a.since))}` : '';
+  if (isHost(a) && a.state !== 'paused') return a.state === 'failing' ? `Can’t be reached${long}: ${a.why.replace(/[.?!]$/, '')}. Nothing on it is judged or restarted until it answers.` : `Reachable, with ${plural(apps.value.filter((x) => x.host === a.host && !isHost(x)).length, 'app')} on it`;
   const next = a.next && at(a.next) > now.value ? ` Next look at ${clock.value.time(at(a.next))}.` : '';
   switch (a.state) {
     case 'failing':
@@ -83,6 +84,12 @@ function sentence(a: App): string {
 function Head({ app }: { app: App }): JSX.Element {
   const down = app.result === 'stopped' || app.why.startsWith('crashed');
   const press = (action: string, words: string) => attempt(() => api.act(app.host, app.name, action), words).then(lookSoon);
+  // The Restart button in a message leads here. It asks, because a link can be opened by accident.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('do') !== 'restart') return;
+    history.replaceState(null, '', location.pathname);
+    void confirm({ title: `Restart ${app.name}?`, text: sentence(app), yes: 'Restart it', red: false }).then((yes) => { if (yes) void press('restart', `Restart sent to ${app.name}. It counts as fixed only once it’s healthy.`); });
+  }, []);
   const pause = () => attempt(async () => {
     await api.pauseApp(app.host, app.name, true);
     await loadSettings();
@@ -90,12 +97,16 @@ function Head({ app }: { app: App }): JSX.Element {
   return (
     <div class="detail-head">
       <div class="grow">
-        <h2>{app.name}</h2>
+        <h2>{nameOf(app)}</h2>
         <p class={`long note ${back.value ? (downThen(app) ? 'bad' : 'good') : toneOf(app)}`}>{sentence(app)}</p>
         <p class="mute">{app.kind ? `${kindOf(app).one}, ${app.address}` : `${app.group} on ${hostName(app.host)}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}</p>
       </div>
       <div class="actions">
-        {app.kind ? (
+        {isHost(app) ? (
+          <a class="button" {...link(`/settings/docker-hosts/${app.host}`)}>
+            Change this host
+          </a>
+        ) : app.kind ? (
           <button type="button" class="button main" onClick={() => press('check', `Checking ${app.name} now.`)}>
             <Again size={16} />
             Check now
@@ -193,7 +204,7 @@ function Overview({ app }: { app: App }): JSX.Element {
       <div class="over tall">
         <Strip bars={strip(list, slots.value)} slots={slots.value.count} height={62} label={`${sayPercent(up)} uptime over ${period.value.words}`} />
         <Cursor frame />
-        <Scrubber label={`Look back in time for ${app.name}`} />
+        <Scrubber label={`Look back in time for ${nameOf(app)}`} />
       </div>
       <svg class="marks" viewBox={`0 0 ${slots.value.count} 10`} height="10" preserveAspectRatio="none" aria-hidden="true">
         <path d={[...new Set(updates)].map((i) => `M${i + 0.5} 0l.7 10h-1.4z`).join('')} fill="var(--up)" />
@@ -250,7 +261,7 @@ function Overview({ app }: { app: App }): JSX.Element {
               })}
             </tbody>
           </table>
-          <Charts app={app} />
+          {!isHost(app) && <Charts app={app} />}
         </div>
       </div>
     </div>

@@ -15,6 +15,7 @@ export const apps = signal<App[]>([]);
 export const lost = signal<Record<string, boolean>>({});
 export const looked = signal<string | null>(null);
 export const openWindows = signal<OpenWindow[]>([]);
+export const watchOnly = signal(false);
 /** Seconds until the first look, for someone who asked for a wait after starting up. */
 export const waiting = signal(0);
 export const trouble = signal<Record<string, string>>({});
@@ -50,6 +51,7 @@ export async function refresh(): Promise<void> {
     looked.value = a.looked;
     waiting.value = a.begins ? Math.max(0, Math.ceil((Date.parse(a.begins) - Date.parse(a.now)) / 1000)) : 0;
     openWindows.value = a.windows;
+    watchOnly.value = a.watchOnly;
     trouble.value = a.trouble;
     sent.value = a.sent;
     uptime.value = merge(uptime.value, spans);

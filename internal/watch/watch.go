@@ -5,6 +5,7 @@ package watch
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 	"strings"
@@ -38,6 +39,11 @@ type Host interface {
 	Pace() (every, timeout time.Duration)              // how often to look, and how long to wait
 }
 
+// Weigher is a host that knows how much memory an app uses, as a percentage of its limit.
+type Weigher interface {
+	Memory(ctx context.Context, f rules.Facts) (percent float64, err error)
+}
+
 // Check is a check with everything the watcher needs to follow it.
 type Check struct {
 	rules.Check
@@ -46,6 +52,7 @@ type Check struct {
 	Timeout time.Duration // for one action, or one run of the health script
 
 	HealthScript string // judges a running app in place of Docker
+	MemoryBelow  int    // percent of its limit; 0: any
 	Script       string // for the action "script"
 	FixApp       rules.App
 }
@@ -100,12 +107,30 @@ type Watcher struct {
 	slots   chan struct{} // how many fixes may run side by side
 	running sync.WaitGroup
 
-	mu     sync.Mutex
-	apps   map[rules.App]*app
-	marked map[string]marks           // by host
-	lost   map[string]bool            // hosts that did not answer last time
-	spare  map[string]map[string]Seen // apps no check covers, by host
-	wake   map[string]chan struct{}   // by host, to look before its next turn
+	mu      sync.Mutex
+	apps    map[rules.App]*app
+	marked  map[string]marks           // by host
+	reached map[string]Reach           // how each host answered last time
+	spare   map[string]map[string]Seen // apps no check covers, by host
+	wake    map[string]chan struct{}   // by host, to look before its next turn
+}
+
+// Reach is how a host answered the last time it was looked at.
+type Reach struct {
+	Lost  bool
+	Why   string
+	Since time.Time
+	Held  string // the maintenance window that covers it, or empty
+}
+
+func (r Reach) mood() rules.Mood {
+	switch {
+	case r.Held != "":
+		return rules.Unmeasured
+	case r.Lost:
+		return rules.Down
+	}
+	return rules.Up
 }
 
 type marks struct {
@@ -126,7 +151,7 @@ type app struct {
 
 // New returns a watcher that runs at most `fixes` actions at a time.
 func New(m Memory, do Doer, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, lost: map[string]bool{}, spare: map[string]map[string]Seen{}, wake: map[string]chan struct{}{}}
+	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, reached: map[string]Reach{}, spare: map[string]map[string]Seen{}, wake: map[string]chan struct{}{}}
 	for _, h := range hosts {
 		w.hosts[h.ID()], w.wake[h.ID()] = h, make(chan struct{}, 1)
 	}
@@ -179,7 +204,7 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	if ctx.Err() != nil {
 		return
 	}
-	w.judge(ctx, h.ID(), seen, setup)
+	w.judge(ctx, h, seen, setup)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.Now()
@@ -208,9 +233,9 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 	w.mark(ctx, h.ID(), now)
 }
 
-// judge asks the health scripts of the apps that are running and due, side by side and
-// without holding anything else up.
-func (w *Watcher) judge(ctx context.Context, host string, seen map[string]Seen, setup Setup) {
+// judge asks the health scripts of the apps that are running and due, and weighs their
+// memory, side by side and without holding anything else up.
+func (w *Watcher) judge(ctx context.Context, h Host, seen map[string]Seen, setup Setup) {
 	type found struct {
 		name string
 		in   rules.Reading
@@ -218,15 +243,21 @@ func (w *Watcher) judge(ctx context.Context, host string, seen map[string]Seen, 
 	results := make(chan found, len(seen))
 	var all sync.WaitGroup
 	for name, in := range seen {
-		a := rules.App{Host: host, Name: name}
+		a := rules.App{Host: h.ID(), Name: name}
 		c, ok := setup.owner(a, in.Facts)
-		if !ok || c.HealthScript == "" || !(in.Result == rules.Good || in.Result == rules.Bad && in.Why == "unhealthy") || !w.due(a, setup.held(a, c)) {
+		if !ok || c.HealthScript == "" && c.MemoryBelow == 0 || !(in.Result == rules.Good || in.Result == rules.Bad && in.Why == "unhealthy") || !w.due(a, setup.held(a, c)) {
 			continue
 		}
 		all.Go(func() {
 			ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 			defer cancel()
-			results <- found{name, w.Doer.Judge(ctx, a, in.Facts, c)}
+			if c.HealthScript != "" {
+				in.Reading = w.Doer.Judge(ctx, a, in.Facts, c)
+			}
+			if in.Result == rules.Good && c.MemoryBelow > 0 {
+				in.Reading = weigh(ctx, h, in, c.MemoryBelow)
+			}
+			results <- found{name, in.Reading}
 		})
 	}
 	all.Wait()
@@ -236,6 +267,19 @@ func (w *Watcher) judge(ctx context.Context, host string, seen map[string]Seen, 
 		in.Reading = r.in
 		seen[r.name] = in
 	}
+}
+
+// weigh turns a healthy reading into a bad one when the app uses too much memory. An app
+// that can't be weighed keeps the reading it had.
+func weigh(ctx context.Context, h Host, in Seen, below int) rules.Reading {
+	s, ok := h.(Weigher)
+	if !ok {
+		return in.Reading
+	}
+	if percent, err := s.Memory(ctx, in.Facts); err == nil && percent >= float64(below) {
+		return rules.Reading{Result: rules.Bad, Why: fmt.Sprintf("it uses %.0f%% of its memory, over %d%%", percent, below)}
+	}
+	return in.Reading
 }
 
 func (w *Watcher) due(a rules.App, held string) bool {
@@ -248,12 +292,18 @@ func (w *Watcher) due(a rules.App, held string) bool {
 // reach notes when a host is lost or comes back. The first answer after a start counts
 // too, because the host may have been lost before it.
 func (w *Watcher) reach(ctx context.Context, host string, err error, setup Setup, now time.Time) {
-	was, known := w.lost[host]
-	lost := err != nil
-	if known && was == lost {
+	was, known := w.reached[host]
+	lost, held := err != nil, rules.HeldBy(rules.App{Host: host}, rules.Check{}, nil, setup.Windows)
+	if known && was.Lost == lost {
+		was.Held = held
+		w.reached[host] = was
 		return
 	}
-	w.lost[host] = lost
+	is := Reach{Lost: lost, Since: now, Held: held}
+	if lost {
+		is.Why = err.Error()
+	}
+	w.reached[host] = is
 	e := store.Entry{At: now, App: rules.App{Host: host}, Event: rules.Event{Kind: rules.SeenAgain, Why: "it answers"}}
 	if lost {
 		e.Kind, e.Why = rules.LostSight, err.Error()
@@ -264,7 +314,7 @@ func (w *Watcher) reach(ctx context.Context, host string, err error, setup Setup
 			w.Log.Error("could not save", "host", setup.hostName(host), "err", err)
 		}
 	}
-	if rules.HeldBy(e.App, rules.Check{}, nil, setup.Windows) == "" {
+	if held == "" {
 		w.Tell(e, "")
 	}
 }
@@ -424,7 +474,7 @@ func (w *Watcher) forgetGone(ctx context.Context, h Host, seen map[string]Seen, 
 
 // mark records uptime when a mood changed, or when the last mark is getting old.
 func (w *Watcher) mark(ctx context.Context, host string, now time.Time) {
-	moods := map[string]rules.Mood{}
+	moods := map[string]rules.Mood{"": w.reached[host].mood()} // the host itself has no name
 	for a, st := range w.apps {
 		if a.Host == host && st.seen.Equal(now) {
 			moods[a.Name] = st.record.Mood()

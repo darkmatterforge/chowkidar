@@ -3,11 +3,14 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
+
+	"chowkidar/internal/rules"
 )
 
 // Usage is what one running container uses.
@@ -44,13 +47,28 @@ func (h *Host) Usage(ctx context.Context) (map[string]Usage, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			now[in.Facts.ID] = spent{s.CPUStats.CPUUsage.TotalUsage, s.Read}
-			out[name] = Usage{Memory: 100 * float64(used(s.MemoryStats)) / float64(s.MemoryStats.Limit), CPU: h.spent[in.Facts.ID].until(now[in.Facts.ID])}
+			out[name] = Usage{Memory: share(s.MemoryStats), CPU: h.spent[in.Facts.ID].until(now[in.Facts.ID])}
 		})
 	}
 	all.Wait()
 	h.spent = now
 	return out, ctx.Err()
 }
+
+// Memory says how much of its limit an app uses. One without a limit is measured against
+// the whole machine, as Docker does.
+func (h *Host) Memory(ctx context.Context, f rules.Facts) (percent float64, err error) {
+	s, err := h.stats(ctx, f.ID)
+	if err != nil {
+		return 0, err
+	}
+	if s.MemoryStats.Limit == 0 {
+		return 0, errors.New("it isn't running")
+	}
+	return share(s.MemoryStats), nil
+}
+
+func share(m container.MemoryStats) float64 { return 100 * float64(used(m)) / float64(m.Limit) }
 
 func (h *Host) stats(ctx context.Context, id string) (s container.StatsResponse, err error) {
 	res, err := h.api.ContainerStats(ctx, id, client.ContainerStatsOptions{})

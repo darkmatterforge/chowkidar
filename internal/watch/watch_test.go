@@ -127,8 +127,13 @@ func TestAnOfflineHostIsNotJudged(t *testing.T) {
 	r.minutes(3)
 	h.down = errors.New("no route")
 	r.minutes(60)
-	if spans, _ := r.file.Spans(t.Context(), time.Time{}); len(spans) != 3 || spans[1].Mood != rules.Down || spans[2].Mood != rules.Unmeasured {
+	if spans, _ := r.file.Spans(t.Context(), time.Time{}); len(spans) != 5 || spans[3].Mood != rules.Down || spans[4].Mood != rules.Unmeasured {
 		t.Errorf("time out of sight must not be measured: %+v", spans)
+	} else if spans[0].App.Name != "" || spans[0].Mood != rules.Up || spans[1].Mood != rules.Down {
+		t.Errorf("the host itself was up, then down: %+v", spans[:2])
+	}
+	if _, hosts := r.Snapshot(); !hosts["edge"].Lost || hosts["edge"].Why != "no route" {
+		t.Errorf("%+v", hosts)
 	}
 	got, _ := r.file.Records(t.Context())
 	if a := (rules.App{Host: "edge", Name: "web"}); got[a].State != rules.Unknown || got[a].Tries != 1 || len(h.did) != 1 {
@@ -182,6 +187,28 @@ func TestButtonsNeverRunBesideAFix(t *testing.T) {
 	}
 	if err := r.Press(t.Context(), rules.App{Host: "tower", Name: "nope"}, "stop", "admin"); !errors.Is(err, ErrNoApp) {
 		t.Error(err)
+	}
+}
+
+// scale is a host that can say how much memory its apps use.
+type scale struct {
+	*host
+	percent float64
+	err     error
+}
+
+func (s scale) Memory(context.Context, rules.Facts) (float64, error) { return s.percent, s.err }
+
+func TestTooMuchMemoryIsBad(t *testing.T) {
+	h := &host{name: "tower"}
+	in := Seen{Reading: rules.Reading{Result: rules.Good}}
+	for _, c := range []struct {
+		on   Host
+		want rules.Result
+	}{{h, rules.Good}, {scale{h, 89, nil}, rules.Good}, {scale{h, 95, nil}, rules.Bad}, {scale{h, 95, errors.New("gone")}, rules.Good}} {
+		if got := weigh(t.Context(), c.on, in, 90); got.Result != c.want {
+			t.Errorf("%+v: %+v", c.on, got)
+		}
 	}
 }
 

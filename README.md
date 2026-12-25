@@ -47,7 +47,16 @@ Everything is set on the page. These few are read when it starts:
 | `APP_PATH` | `/config` | Where everything is kept |
 | `APP_PORT` | `8080` | The port of the page |
 | `DOCKER_HOST` | the socket | Where Docker is, for the first start only |
+| `WATCH_ONLY` | `false` | `true` for a second copy beside the one in charge: it restarts, updates and sends nothing by itself |
 | `CONTAINER_NAME`, `CONTAINER_LABEL`, `CONTAINER_ENV_VAR` | | Make a first check for these containers, for the first start only |
+
+## Keys and single sign-on
+
+Under Settings, Account you can make a key for a script or another app. Send it as `Authorization: Bearer <key>`. One that may only look can read, for example, `/api/apps`; one that may act can also restart, pause and update. No key can read or change the settings.
+
+The same page connects your own sign-in server, such as authentik or Keycloak, over OpenID Connect. Give that server the address shown there to send people back to.
+
+A Telegram agent can put a Restart button in its messages that works right in the chat. That needs a bot nothing else listens to, because Telegram gives each press to one listener only.
 
 ## Safety
 

@@ -1,7 +1,7 @@
 // Talks to the server. Every answer that isn't good becomes a Refusal with sentences a
 // person can read.
 
-import type { Alert, Apps, Check, Entry, Hello, Host, Agent, Registry, Saved, Settings, SpanRow, Trial } from './types';
+import type { Alert, Apps, Check, Entry, Hello, Host, Agent, Key, Registry, Saved, Settings, SpanRow, Trial } from './types';
 
 export class Refusal extends Error {
   constructor(
@@ -37,6 +37,8 @@ export const api = {
   signIn: (user: string, password: string, stay: boolean) => post('/api/sign-in', { user, password, stay, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   signOut: () => post('/api/sign-out'),
   password: (now: string, next: string) => post('/api/password', { now, next }),
+
+  makeKey: (name: string, may: Key['may']) => post<{ key: string }>('/api/keys', { name, may }),
 
   apps: () => get<Apps>('/api/apps'),
   uptime: (hours: number) => get<SpanRow[]>('/api/uptime?' + query({ hours })),

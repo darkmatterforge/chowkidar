@@ -1,6 +1,7 @@
 // What each state and kind of check is called, and its colour.
 
 import type { App } from '../api/types';
+import { hostName } from './live';
 
 export type Tone = 'good' | 'bad' | 'warn' | 'quiet';
 
@@ -9,8 +10,10 @@ export const OUTSIDE = 'outside';
 /** Kinds of check: the group on the dashboard, and one of them. */
 export const KINDS: Record<string, { many: string; one: string }> = {
   '': { many: 'Containers', one: 'Container' },
+  docker: { many: 'Docker hosts', one: 'Docker host' },
   http: { many: 'Websites', one: 'Website' },
   certificate: { many: 'Certificates', one: 'Certificate' },
+  domain: { many: 'Domain names', one: 'Domain name' },
   postgres: { many: 'Databases', one: 'PostgreSQL' },
   mysql: { many: 'Databases', one: 'MySQL or MariaDB' },
   redis: { many: 'Databases', one: 'Redis' },
@@ -24,6 +27,10 @@ export const KINDS: Record<string, { many: string; one: string }> = {
 
 export const kindOf = (app: App) => KINDS[app.kind] ?? { many: 'Other', one: app.kind };
 
+/** A Docker host is a row among the apps, and has no name there. */
+export const isHost = (a: App) => a.kind === 'docker';
+export const nameOf = (a: App) => a.name || hostName(a.host);
+
 /** Down, or on its way back up. */
 export const isBad = (a: App) => ['failing', 'fixing', 'settling', 'needs-you'].includes(a.state);
 /** Worth a look, but not down. */
@@ -35,6 +42,7 @@ export const isUnwatched = (a: App) => ['', 'paused', 'stopped'].includes(a.stat
 /** One or two words for a list. */
 export function stateWord(a: App): string {
   if (a.doing) return 'Updating';
+  if (isHost(a) && a.state !== 'paused') return a.state === 'failing' ? 'Can’t be reached' : 'Reachable';
   switch (a.state) {
     case 'healthy':
       return a.result === 'starting' ? 'Starting' : a.result === 'bad' ? 'Shaky' : 'Healthy';

@@ -97,7 +97,7 @@ type SSO struct {
 // Allows says whether someone known by any of these names may enter.
 func (s SSO) Allows(is []string) bool {
 	return s.On && (s.Everyone || slices.ContainsFunc(s.People, func(p string) bool {
-		return slices.ContainsFunc(is, func(i string) bool { return strings.EqualFold(p, i) })
+		return slices.ContainsFunc(is, func(i string) bool { return i != "" && strings.EqualFold(strings.TrimSpace(p), i) })
 	}))
 }
 
@@ -146,6 +146,7 @@ type Check struct {
 	Hosts        []string `json:"hosts"` // empty: every host
 	Match        Match    `json:"match"`
 	HealthScript string   `json:"healthScript"` // empty: Docker's own health
+	MemoryBelow  int      `json:"memoryBelow"`  // percent of its limit; 0: any
 	Action       string   `json:"action"`       // restart, start, stop, script, or empty to only tell
 	Script       string   `json:"script"`
 	FixApp       App      `json:"fixApp"` // the container to restart when something outside Docker fails
