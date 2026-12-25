@@ -68,6 +68,13 @@ jobs:
       - name: Build the image
         run: |
           TAG=chowkidar:ci ./build.sh
-          docker save chowkidar:ci | sudo k3s ctr images import -
+          docker save chowkidar:ci | gzip > chowkidar.tar.gz
+          sudo k3s ctr images import chowkidar.tar.gz
       - name: Tests with a real cluster
         run: IMAGE=docker.io/library/chowkidar:ci ./test-cluster.sh
+      - name: Keep the image, so that a branch can be tried before a release
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: chowkidar.tar.gz
+          retention-days: 7

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -39,7 +40,8 @@ func TestTheWholeProgram(t *testing.T) {
 	}
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	_ = l.Close()
-	env := map[string]string{"APP_PATH": t.TempDir(), "APP_PORT": port, "CONTAINER_NAME": "plex,sonarr", "DOCKER_HOST": "tcp://127.0.0.1:1"}
+	env := map[string]string{"APP_PATH": t.TempDir(), "APP_PORT": port, "CONTAINER_NAME": "plex,sonarr", "DOCKER_HOST": "tcp://127.0.0.1:1",
+		"CLUSTER_ADDRESS": "https://127.0.0.1:1", "CLUSTER_TOKEN": "hush-hush", "CLUSTER_CA": ""}
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, func(k string) string { return env[k] }) }()
@@ -81,6 +83,9 @@ func TestTheWholeProgram(t *testing.T) {
 	}
 	if checks, _ := got.Settings["checks"].([]any); len(checks) != 1 {
 		t.Errorf("the environment names what to watch: %v", got.Settings["checks"])
+	}
+	if hosts, _ := got.Settings["hosts"].([]any); len(hosts) != 2 || hosts[1].(map[string]any)["kind"] != "kubernetes" || strings.Contains(fmt.Sprint(hosts), "hush-hush") {
+		t.Errorf("the environment names a cluster, and its token stays a secret: %v", got.Settings["hosts"])
 	}
 	got.Settings["server"].(map[string]any)["sideBySide"] = 5
 	body, _ := json.Marshal(got)

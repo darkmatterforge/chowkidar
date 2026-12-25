@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -84,23 +85,40 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 }
 
 // load reads the settings. The first time, it brings an old setup across, or starts
-// with the defaults when there is none.
+// with the defaults when there is none, and adds the cluster that the environment names.
 func load(ctx context.Context, dir string, getenv func(string) string, file *store.Store, box *secret.Box) (*settings.Keeper, error) {
 	keep, ok, err := settings.Load(ctx, file, box)
 	if err != nil || ok {
 		return keep, err
 	}
-	if !legacy.Found(dir, getenv) {
-		err := keep.Change(ctx, func(s *settings.Settings) error {
-			if at := getenv("DOCKER_HOST"); at != "" {
-				s.Hosts[0].Address = at
-			} else if inCluster(getenv) {
-				s.Hosts[0] = settings.OwnCluster()
-			}
-			return nil
-		})
-		return keep, errors.Join(err, nameHost(ctx, keep))
+	cluster, err := namedCluster(getenv)
+	if err != nil {
+		return nil, err
 	}
+	old := legacy.Found(dir, getenv)
+	if old {
+		if keep, err = bringAcross(ctx, dir, getenv, file, box); err != nil {
+			return nil, err
+		}
+	}
+	err = keep.Change(ctx, func(s *settings.Settings) error {
+		switch at := getenv("DOCKER_HOST"); {
+		case old: // its hosts came across
+		case at != "":
+			s.Hosts[0].Address = at
+		case inCluster(getenv):
+			s.Hosts[0] = settings.OwnCluster()
+		}
+		if cluster != nil {
+			s.Hosts = append(s.Hosts, *cluster)
+		}
+		return nil
+	})
+	return keep, errors.Join(err, nameHost(ctx, keep))
+}
+
+// bringAcross reads a setup from before 1.0, and says in the log what is different now.
+func bringAcross(ctx context.Context, dir string, getenv func(string) string, file *store.Store, box *secret.Box) (*settings.Keeper, error) {
 	began := time.Now()
 	notes, err := legacy.Import(ctx, dir, getenv, file, box)
 	if err != nil {
@@ -110,10 +128,23 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 	for _, n := range notes {
 		slog.Info("IMPORTED", "note", n)
 	}
-	if keep, _, err = settings.Load(ctx, file, box); err != nil {
-		return nil, err
+	keep, _, err := settings.Load(ctx, file, box)
+	return keep, err
+}
+
+// namedCluster is the Kubernetes cluster that the environment asks for, or nil.
+func namedCluster(getenv func(string) string) (*settings.Host, error) {
+	at := getenv("CLUSTER_ADDRESS")
+	if at == "" {
+		return nil, nil
 	}
-	return keep, nameHost(ctx, keep)
+	ca, err := base64.StdEncoding.DecodeString(getenv("CLUSTER_CA"))
+	if err != nil {
+		return nil, fmt.Errorf("CLUSTER_CA must be base64, as it is in a kubeconfig: %w", err)
+	}
+	h := settings.OwnCluster()
+	h.ID, h.Address, h.Token, h.CA = "cluster", at, secret.Text(getenv("CLUSTER_TOKEN")), secret.Text(ca)
+	return &h, nil
 }
 
 // inCluster says whether Chowkidar runs as a pod that wasn't given a Docker socket.

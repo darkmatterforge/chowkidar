@@ -69,6 +69,7 @@ Everything is set on the page. These few are read when it starts:
 | `APP_PATH` | `/config` | Where everything is kept |
 | `APP_PORT` | `8080` | The port of the page |
 | `DOCKER_HOST` | the socket | Where Docker is, for the first start only |
+| `CLUSTER_ADDRESS`, `CLUSTER_TOKEN`, `CLUSTER_CA` | | A Kubernetes cluster to add, for the first start only. The certificate is base64, as in a kubeconfig |
 | `WATCH_ONLY` | `false` | `true` for a second copy beside the one in charge: it restarts, updates and sends nothing by itself |
 | `CONTAINER_NAME`, `CONTAINER_LABEL`, `CONTAINER_ENV_VAR` | | Make a first check for these containers, for the first start only |
 
