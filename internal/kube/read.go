@@ -14,7 +14,7 @@ const (
 	// crashing looks fine for a few seconds each time.
 	provesItself = time.Minute
 	leavesBy     = time.Minute // after it should be gone; later than that its node is lost
-	loopAfter    = 2 // restarts, before it's a loop and not one bad moment
+	loopAfter    = 2           // restarts, before it's a loop and not one bad moment
 )
 
 func itoa(n int) string { return strconv.Itoa(n) }
