@@ -248,7 +248,7 @@ function advanced(s: Settings): Block[] {
 export const PAGES: Page[] = [
   { slug: 'checks', title: 'Checks', intro: 'What Chowkidar watches, and what it does when something fails.' },
   { slug: 'groups', title: 'Groups', intro: 'How apps are gathered on the dashboard. What you choose here always wins.' },
-  { slug: 'docker-hosts', title: 'Docker hosts', intro: 'The machines whose containers show up on the dashboard.' },
+  { slug: 'hosts', title: 'Hosts', intro: 'The Docker machines and Kubernetes clusters whose apps show up on the dashboard.' },
   { slug: 'notifications', title: 'Notifications', intro: 'One message for each problem. It changes as things happen, so you never get a string of them.', blocks: messages },
   { slug: 'image-updates', title: 'Image updates', intro: 'How newer versions of your apps are found and installed.', blocks: updates },
   { slug: 'registries', title: 'Registries', intro: 'Where your images come from. Public ones work without being listed here.' },
@@ -264,6 +264,6 @@ export const PAGES: Page[] = [
 export function countOf(slug: string): number | undefined {
   const s = saved.value && savedSettings();
   if (!s) return undefined;
-  return { checks: s.checks?.length ?? 0, groups: new Set(apps.value.map((a) => a.group).filter(Boolean)).size, 'docker-hosts': s.hosts.length, notifications: s.agents?.length ?? 0, registries: s.registries?.length ?? 0, maintenance: s.windows?.length ?? 0 }[slug];
+  return { checks: s.checks?.length ?? 0, groups: new Set(apps.value.map((a) => a.group).filter(Boolean)).size, hosts: s.hosts.length, notifications: s.agents?.length ?? 0, registries: s.registries?.length ?? 0, maintenance: s.windows?.length ?? 0 }[slug];
 }
 

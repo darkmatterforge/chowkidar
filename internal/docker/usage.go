@@ -11,13 +11,8 @@ import (
 	"github.com/moby/moby/client"
 
 	"chowkidar/internal/rules"
+	"chowkidar/internal/watch"
 )
-
-// Usage is what one running container uses.
-type Usage struct {
-	Memory float64 // percent of its limit
-	CPU    float64 // percent of one core since the last look; negative when not known yet
-}
 
 const sideBySide = 8 // questions to Docker at a time
 
@@ -28,14 +23,14 @@ type spent struct {
 
 // Usage reads what every running container uses. The processor figure is the average
 // since the last call, so the first call has none.
-func (h *Host) Usage(ctx context.Context) (map[string]Usage, error) {
+func (h *Host) Usage(ctx context.Context) (map[string]watch.Usage, error) {
 	seen, err := h.Look(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var mu sync.Mutex
 	var all sync.WaitGroup
-	slots, out, now := make(chan struct{}, sideBySide), map[string]Usage{}, map[string]spent{}
+	slots, out, now := make(chan struct{}, sideBySide), map[string]watch.Usage{}, map[string]spent{}
 	for name, in := range seen {
 		all.Go(func() {
 			slots <- struct{}{}
@@ -47,7 +42,7 @@ func (h *Host) Usage(ctx context.Context) (map[string]Usage, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			now[in.Facts.ID] = spent{s.CPUStats.CPUUsage.TotalUsage, s.Read}
-			out[name] = Usage{Memory: share(s.MemoryStats), CPU: h.spent[in.Facts.ID].until(now[in.Facts.ID])}
+			out[name] = watch.Usage{Memory: share(s.MemoryStats), CPU: h.spent[in.Facts.ID].until(now[in.Facts.ID])}
 		})
 	}
 	all.Wait()

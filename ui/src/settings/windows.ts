@@ -66,7 +66,7 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
   const r = repeating(w), rows: Row[] = [
     { kind: 'text', label: 'Name', value: w.title, placeholder: 'For example Sunday backup', set: (v) => set((x) => (x.title = v)) },
     {
-      kind: 'pick', label: 'Leave alone', value: what, options: options({ all: 'Everything', hosts: 'A Docker host and all on it', checks: 'Checks I pick' }),
+      kind: 'pick', label: 'Leave alone', value: what, options: options({ all: 'Everything', hosts: 'A host and all on it', checks: 'Checks I pick' }),
       set: (v) => set((x) => {
         x.everything = v === 'all';
         x.dockerHostIDs = v === 'hosts' ? s.hosts.slice(0, 1).map((h) => h.id) : [];

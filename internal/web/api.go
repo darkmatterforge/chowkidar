@@ -58,6 +58,8 @@ type appView struct {
 	Update  *update.App       `json:"update"`
 	Doing   bool              `json:"doing"`
 	Address string            `json:"address"`
+	Keeper  string            `json:"keeper"` // another tool that sets its version
+	Cannot  []string          `json:"cannot"` // actions that can't be done to it
 }
 
 func when(t time.Time) *time.Time {
@@ -82,6 +84,7 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		v := appView{
 			Host: a.App.Host, Name: a.App.Name, Kind: c.Kind, Group: set.GroupOf(a.App, a.Facts, a.Check), Check: a.Check, Result: a.Reading.Result, Why: a.Reading.Why,
 			Held: a.Held, Alone: slices.Contains(set.PausedApps, settings.App(a.App)), Image: a.Facts.Image, Labels: a.Facts.Labels, Address: c.Target.Address,
+			Keeper: a.Facts.Keeper, Cannot: a.Facts.Cannot,
 		}
 		if a.Check != "" {
 			v.State, v.Tries, v.Next, v.Since = a.Record.State, a.Record.Tries, when(a.Record.WaitUntil), when(a.Record.FailingSince)
@@ -110,9 +113,9 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "watchOnly": s.parts.WatchOnly, "sent": s.parts.Voice.Sent()})
 }
 
-// hostView shows a Docker host as one more row. It has no name of its own among the apps.
+// hostView shows a host as one more row. It has no name of its own among the apps.
 func hostView(h settings.Host, r watch.Reach) appView {
-	v := appView{Host: h.ID, Kind: "docker", State: rules.Healthy, Result: rules.Good, Address: h.Address, Held: r.Held}
+	v := appView{Host: h.ID, Kind: or(h.Kind, "docker"), State: rules.Healthy, Result: rules.Good, Address: h.Address, Held: r.Held}
 	switch {
 	case r.Held != "":
 		v.State = rules.Paused

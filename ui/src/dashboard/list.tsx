@@ -120,7 +120,7 @@ function view(a: App) {
 export const pausedWith = (a: App) => (a.held.includes('maintenance') ? 'In maintenance' : `Paused with ${checkNames.value[a.check] ?? 'its check'}`);
 
 function Card({ app }: { app: App }): JSX.Element {
-  const v = view(app), place = isHost(app) ? app.address : app.kind ? (by.value === 'type' ? '' : kindOf(app).one) : by.value !== 'host' && hosts.value.filter((h) => h !== OUTSIDE).length > 1 ? `on ${hostName(app.host)}` : '';
+  const v = view(app), place = isHost(app) ? app.address || kindOf(app).one : app.kind ? (by.value === 'type' ? '' : kindOf(app).one) : by.value !== 'host' && hosts.value.filter((h) => h !== OUTSIDE).length > 1 ? `on ${hostName(app.host)}` : '';
   return (
     <div class={v.on ? 'card on' : 'card'}>
       <button type="button" aria-pressed={v.on} onClick={v.open}>
@@ -177,6 +177,7 @@ export const install = (a: App, image: string) => attempt(() => api.update(a.hos
 function UpdateButton({ app }: { app: App }): JSX.Element | null {
   const u = app.update;
   if (app.doing || u?.approved) return <span class="busy">{app.doing ? 'Updating…' : 'Waiting its turn'}</span>;
+  if (u?.keeper || u?.fixed) return null; // its page says who updates it
   if (u?.new && !isBad(app))
     return (
       <button type="button" class="button blue" onClick={() => install(app, u.new)}>
@@ -194,7 +195,8 @@ function UpdateButton({ app }: { app: App }): JSX.Element | null {
 
 /** Over the list of updates: install every small one, one after another. */
 function UpdateAll(): JSX.Element | null {
-  const small = scoped.value.filter((a) => a.update?.new && !a.update.approved && !a.doing), big = scoped.value.filter((a) => a.update?.bigger);
+  const mine = scoped.value.filter((a) => !a.update?.keeper && !a.update?.fixed);
+  const small = mine.filter((a) => a.update?.new && !a.update.approved && !a.doing), big = mine.filter((a) => a.update?.bigger);
   if (!small.length && !big.length) return null;
   const names = big.map((a) => `${a.name} ${shortImage(a.update!.bigger)}`).join(' and ');
   return (

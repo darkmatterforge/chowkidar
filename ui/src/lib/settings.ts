@@ -73,3 +73,7 @@ export async function change(f: (s: Settings) => void): Promise<void> {
 
 /** A short ID that nothing else has. */
 export const newID = () => crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), '');
+
+export const hostOf = (id: string) => saved.value?.settings.hosts.find((h) => h.id === id);
+/** On Kubernetes an app has copies, and its name starts with its namespace. */
+export const onCluster = (a: { host: string }) => hostOf(a.host)?.kind === 'kubernetes';

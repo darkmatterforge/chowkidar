@@ -23,7 +23,7 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
   await page.getByLabel('Wait after each try').fill('5 seconds');
   await page.getByRole('button', { name: 'Add this check' }).click();
   await expect(page).toHaveURL(/\/settings\/checks$/);
-  await expect(page.getByText('2 containers')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('2 apps')).toBeVisible({ timeout: 30_000 });
   await page.goto('/settings/checks');
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.getByLabel('Check every')).toHaveValue('5 seconds');
@@ -33,7 +33,7 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
 });
 
 test('every page comes back after a refresh', async ({ page }) => {
-  for (const [path, heading] of [['/settings/image-updates', 'Image updates'], ['/settings/docker-hosts/local', 'Docker hosts'], ['/settings/registries/new', 'Add a registry'], ['/apps/local/e2e-good', 'e2e-good']] as const) {
+  for (const [path, heading] of [['/settings/image-updates', 'Image updates'], ['/settings/hosts/local', 'Hosts'], ['/settings/registries/new', 'Add a registry'], ['/apps/local/e2e-good', 'e2e-good']] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     await page.reload();

@@ -36,7 +36,7 @@ func main() {
 }
 
 // run opens what is saved, and keeps an engine going until ctx ends. A change to the
-// Docker hosts, the server or the log starts a fresh engine; all else is picked up live.
+// hosts, the server or the log starts a fresh engine; all else is picked up live.
 func run(ctx context.Context, getenv func(string) string) (err error) {
 	dir := getenv("APP_PATH")
 	if dir == "" {
@@ -94,6 +94,8 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 		err := keep.Change(ctx, func(s *settings.Settings) error {
 			if at := getenv("DOCKER_HOST"); at != "" {
 				s.Hosts[0].Address = at
+			} else if inCluster(getenv) {
+				s.Hosts[0] = settings.OwnCluster()
 			}
 			return nil
 		})
@@ -114,13 +116,22 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 	return keep, nameHost(ctx, keep)
 }
 
+// inCluster says whether Chowkidar runs as a pod that wasn't given a Docker socket.
+func inCluster(getenv func(string) string) bool {
+	_, err := os.Stat("/var/run/docker.sock")
+	return err != nil && getenv("KUBERNETES_SERVICE_HOST") != ""
+}
+
 // nameHost calls the first host what its machine is called, such as Tower. When Docker
 // doesn't answer, the name stays as it is for a person to change.
 func nameHost(ctx context.Context, keep *settings.Keeper) error {
 	first := keep.Get().Hosts[0]
+	if first.Kind == settings.Kubernetes {
+		return nil // a cluster has no name of its own
+	}
 	d, err := docker.New(docker.Config{Name: first.Name, Address: first.Address})
 	if err != nil {
-		return nil //nolint:nilerr // a wrong address is shown on the Docker hosts page
+		return nil //nolint:nilerr // a wrong address is shown on the Hosts page
 	}
 	defer func() { _ = d.Close() }()
 	ctx, stop := context.WithTimeout(ctx, askName)

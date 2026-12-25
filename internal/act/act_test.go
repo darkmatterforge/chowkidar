@@ -19,7 +19,7 @@ func (h *host) Environment() []string { return []string{"DOCKER_HOST=tcp://edge:
 
 func TestDo(t *testing.T) {
 	edge := &host{}
-	d, web, f := Doer{map[string]Docker{"edge": edge}}, rules.App{Host: "edge", Name: "web"}, rules.Facts{ID: "abc"}
+	d, web, f := Doer{map[string]Host{"edge": edge}}, rules.App{Host: "edge", Name: "web"}, rules.Facts{ID: "abc"}
 	do := func(a rules.App, c watch.Check, action string) error {
 		_, err := d.Do(t.Context(), a, f, c, action)
 		return err

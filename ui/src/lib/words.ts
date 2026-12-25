@@ -10,7 +10,8 @@ export const OUTSIDE = 'outside';
 /** Kinds of check: the group on the dashboard, and one of them. */
 export const KINDS: Record<string, { many: string; one: string }> = {
   '': { many: 'Containers', one: 'Container' },
-  docker: { many: 'Docker hosts', one: 'Docker host' },
+  docker: { many: 'Hosts', one: 'Docker host' },
+  kubernetes: { many: 'Hosts', one: 'Kubernetes cluster' },
   http: { many: 'Websites', one: 'Website' },
   certificate: { many: 'Certificates', one: 'Certificate' },
   domain: { many: 'Domain names', one: 'Domain name' },
@@ -27,8 +28,8 @@ export const KINDS: Record<string, { many: string; one: string }> = {
 
 export const kindOf = (app: App) => KINDS[app.kind] ?? { many: 'Other', one: app.kind };
 
-/** A Docker host is a row among the apps, and has no name there. */
-export const isHost = (a: App) => a.kind === 'docker';
+/** A host is a row among the apps, and has no name there. */
+export const isHost = (a: App) => a.kind === 'docker' || a.kind === 'kubernetes';
 export const nameOf = (a: App) => a.name || hostName(a.host);
 
 /** Down, or on its way back up. */

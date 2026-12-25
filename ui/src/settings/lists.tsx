@@ -37,22 +37,53 @@ export interface List<T extends { id: string }> {
   flip?: (item: T) => void;
 }
 
-const facts = (t: Trial) => (t.facts ?? []).map((f) => (f.name === 'Containers' ? plural(Number(f.value), 'container') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
+const facts = (t: Trial) => (t.facts ?? []).map((f) => (f.name === 'Apps' ? plural(Number(f.value), 'app') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
 
 const BY = options({ socket: 'Local socket', tls: 'TCP with TLS', tcp: 'TCP without TLS' });
 const bySocket = (h: Host) => h.address.startsWith('/') || h.address.startsWith('unix:') || h.address.startsWith('npipe:');
 const connectBy = (h: Host) => (bySocket(h) ? 'socket' : h.ca || h.cert || h.address.startsWith('https:') || h.skipVerify ? 'tls' : 'tcp');
 
-const hosts: List<Host & { by?: string }> = {
+const CLUSTER_BY = options({ token: 'Token', cert: 'Client certificate' });
+const list = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+
+type HostForm = Host & { by?: string };
+type SetHost = (f: (h: HostForm) => void) => void;
+
+/** How to reach a Kubernetes cluster, and what may be done there. */
+function cluster(h: HostForm, set: SetHost): Row[] {
+  const by = h.by ?? (h.cert && !h.token ? 'cert' : 'token'), inside = !h.address;
+  return [
+    { kind: 'text', label: 'Address', hint: 'Leave it empty when Chowkidar runs inside this cluster', value: h.address, placeholder: 'https://192.168.1.10:6443', set: (v) => set((x) => (x.address = v.trim())) },
+    ...(inside
+      ? []
+      : ([
+          { kind: 'pick', label: 'Sign in with', value: by, options: CLUSTER_BY, set: (v) => set((x) => { x.by = v; Object.assign(x, v === 'token' ? { cert: '', key: '' } : { token: '' }); }) },
+          ...(by === 'token'
+            ? [{ kind: 'text', type: 'password', label: 'Token', hint: 'The README has two ready-made ones: one that only looks, and one that can also restart and update', value: h.token, placeholder: PLACE_SECRET, set: (v: string) => set((x) => (x.token = v.trim())) }]
+            : pasted(h, set, ['cert', 'key'])),
+          ...pasted(h, set, ['ca']),
+          { kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: h.skipVerify, set: (v) => set((x) => (x.skipVerify = v)) },
+        ] as Row[])),
+    { kind: 'text', label: 'Only these namespaces', hint: 'Separated by commas. Empty means all of them', value: (h.namespaces ?? []).join(', '), placeholder: 'media, web', set: (v) => set((x) => (x.namespaces = list(v))) },
+    { kind: 'switch', label: 'Let checks fix things here', hint: 'Kubernetes restarts a crashed app by itself, so most people leave this off and are only told', value: !h.handsOff, set: (v) => set((x) => (x.handsOff = !v)) },
+    { kind: 'switch', label: 'Update apps that another tool looks after', hint: 'Argo CD, Flux or Helm may put the old version back', value: h.takeOver, set: (v) => set((x) => (x.takeOver = v)) },
+  ];
+}
+
+/** Boxes to paste certificates in. */
+const pasted = (h: HostForm, set: SetHost, which: ('ca' | 'cert' | 'key')[]): Row[] =>
+  which.map((k, i) => ({ kind: 'long', label: { ca: 'CA certificate', cert: 'Client certificate', key: 'Client key' }[k], hint: i ? '' : 'Paste it here. It is kept encrypted', value: h[k], placeholder: k === 'key' ? '-----BEGIN PRIVATE KEY-----' : '-----BEGIN CERTIFICATE-----', set: (v) => set((x) => (x[k] = v)) }));
+
+const hosts: List<HostForm> = {
   add: 'Add a host',
   remove: 'Remove this host',
   removeText: (h) => `Chowkidar stops watching ${h.name}. Nothing on it changes.`,
   of: (s) => s.hosts,
   put: (s, l) => (s.hosts = l),
-  fresh: () => ({ id: newID(), name: '', off: false, address: 'tcp://', ca: '', cert: '', key: '', skipVerify: false, lookEvery: '10s', lookTimeout: '5s', offlineAfter: '30s', tell: null, downText: '', backText: '', by: 'tls' }),
+  fresh: () => ({ id: newID(), kind: '', name: '', off: false, address: 'tcp://', ca: '', cert: '', key: '', skipVerify: false, token: '', namespaces: null, handsOff: false, takeOver: false, lookEvery: '10s', lookTimeout: '5s', offlineAfter: '30s', tell: null, downText: '', backText: '', by: 'tls' }),
   card: (h) => {
     const n = apps.value.filter((a) => a.host === h.id && !a.kind).length;
-    return { id: h.id, title: h.name, text: `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'container'), on: !h.off && !lost.value[h.id] };
+    return { id: h.id, title: h.name, text: h.kind ? `Kubernetes, ${h.address || 'the cluster Chowkidar runs in'}` : `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'app'), on: !h.off && !lost.value[h.id] };
   },
   form: (h, set, s) => {
     const by = h.by ?? connectBy(h);
@@ -61,6 +92,13 @@ const hosts: List<Host & { by?: string }> = {
         rows: [
           { kind: 'text', label: 'Name', value: h.name, placeholder: 'For example Tower', set: (v) => set((x) => (x.name = v)) },
           {
+            kind: 'pick', label: 'What it is', value: h.kind, options: options({ '': 'Docker', kubernetes: 'Kubernetes' }),
+            set: (v) => set((x) => {
+              const k8s = v === 'kubernetes';
+              Object.assign(x, { kind: v, by: undefined, address: k8s ? 'https://' : 'tcp://', ca: '', cert: '', key: '', token: '', skipVerify: false, handsOff: k8s, takeOver: false, lookEvery: k8s ? '30s' : '10s', lookTimeout: k8s ? '15s' : '5s' });
+            }),
+          },
+          ...(h.kind ? cluster(h, set) : ([{
             kind: 'pick', label: 'Connect by', value: by, options: BY, hint: 'A socket proxy is TCP without TLS',
             set: (v) => set((x) => {
               x.by = v;
@@ -69,12 +107,11 @@ const hosts: List<Host & { by?: string }> = {
             }),
           },
           { kind: 'text', label: 'Address', value: h.address, placeholder: by === 'tls' ? 'tcp://edge:2376' : 'tcp://socket-proxy:2375', set: (v) => set((x) => (x.address = v.trim())) },
-          ...(by === 'tls'
-            ? (['ca', 'cert', 'key'] as const).map((k): Row => ({ kind: 'long', label: { ca: 'CA certificate', cert: 'Client certificate', key: 'Client key' }[k], hint: k === 'ca' ? 'Paste each one. They are kept encrypted' : '', value: h[k], placeholder: k === 'key' ? '-----BEGIN PRIVATE KEY-----' : '-----BEGIN CERTIFICATE-----', set: (v) => set((x) => (x[k] = v)) }))
-            : []),
+          ...(by === 'tls' ? pasted(h, set, ['ca', 'cert', 'key']) : []),
           ...(by === 'tls' ? [{ kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: h.skipVerify, set: (v) => set((x) => (x.skipVerify = v)) } as Row] : []),
+          ] as Row[])),
           { kind: 'switch', label: 'Watch this host', value: !h.off, set: (v) => set((x) => (x.off = !v)) },
-          { kind: 'length', label: 'Look at its containers every', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
+          { kind: 'length', label: 'Look at its apps every', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
           { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, set: (v) => set((x) => (x.lookTimeout = v)) },
         ],
       },
@@ -257,4 +294,4 @@ const scripts: List<Script> = {
 export const runFile = (path: string) => `#!/usr/bin/env bash\nexec '${path.replaceAll("'", `'\\''`)}' "$@"\n`;
 
 /** Every list page, by its address. */
-export const LISTS = { 'docker-hosts': hosts, notifications: agents, registries, maintenance: windows, logins, scripts } as unknown as Record<string, List<{ id: string }>>;
+export const LISTS = { hosts, notifications: agents, registries, maintenance: windows, logins, scripts } as unknown as Record<string, List<{ id: string }>>;

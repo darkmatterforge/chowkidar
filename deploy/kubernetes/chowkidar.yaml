@@ -1,0 +1,70 @@
+# Runs Chowkidar inside a cluster, where it finds that cluster by itself.
+#   kubectl apply -f act.yaml -f chowkidar.yaml
+#   kubectl -n chowkidar port-forward service/chowkidar 8080
+# To let it only look, apply look.yaml instead and change serviceAccountName below.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: chowkidar
+  namespace: chowkidar
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chowkidar
+  namespace: chowkidar
+  labels:
+    app.kubernetes.io/name: chowkidar
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # two copies would work against each other
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: chowkidar
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chowkidar
+    spec:
+      serviceAccountName: chowkidar-act
+      containers:
+        - name: chowkidar
+          image: darkmatterforge/chowkidar:latest
+          ports:
+            - name: page
+              containerPort: 8080
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: page
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: chowkidar
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chowkidar
+  namespace: chowkidar
+spec:
+  selector:
+    app.kubernetes.io/name: chowkidar
+  ports:
+    - port: 8080
+      targetPort: page

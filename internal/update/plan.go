@@ -28,6 +28,8 @@ type App struct {
 	UseID    string    `json:"-"`        // go back to this very image, which is still here
 	Skipped  []string  `json:"skipped"`  // digests, and bigger versions, nobody wants
 	Past     []Change  `json:"past"`
+	Keeper   string    `json:"keeper"` // the tool that would undo an update, so none goes in by itself
+	Fixed    bool      `json:"fixed"`  // it can't be updated from here
 }
 
 // Change is one update that was made.
@@ -88,8 +90,14 @@ func IsDatabase(image string) bool {
 // next is the image an app should get now, or empty. Something a person asked for goes
 // at once; the rest waits for the schedule and its rules.
 func (a *App) next(k string, u settings.Updates, scheduled bool, now time.Time) string {
+	if a.Fixed {
+		return ""
+	}
 	if a.Approved != "" {
 		return a.Approved
+	}
+	if a.Keeper != "" && u.Apps[k] == "" {
+		return ""
 	}
 	do := cmp.Or(u.Apps[k], u.Do)
 	if !scheduled || do != "install" || IsDatabase(a.Image) && !u.Databases {

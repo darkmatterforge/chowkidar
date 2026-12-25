@@ -44,7 +44,7 @@ const database = (port: string, hint: string): Field[] => [
 const fast = (value: string, on = true): Rule => ({ key: 'faster', label: 'It answers in less than', value, on });
 
 export const CHECK_KINDS: Kind[] = [
-  { key: '', group: 'Docker', title: 'Container', about: 'One, or every one that matches', name: 'Media stack', fields: [], rules: [], what: () => 'its containers' },
+  { key: '', group: 'Apps', title: 'Container', about: 'One, or every one that matches, on Docker or Kubernetes', name: 'Media stack', fields: [], rules: [], what: () => 'its containers' },
   {
     key: 'http', group: 'Websites', title: 'Website or API', about: 'A page or an address, on Docker or not', name: 'myshop.example', login: true,
     fields: [{ key: 'address', label: 'Address', placeholder: 'https://myshop.example/health', wide: true }, { key: 'method', label: 'Method', options: options({ '': 'GET', POST: 'POST', HEAD: 'HEAD' }) }],

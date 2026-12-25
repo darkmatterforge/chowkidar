@@ -21,7 +21,7 @@ func (s *Settings) KeepSecrets(old Settings) {
 	}
 	for i := range s.Hosts {
 		h, was := &s.Hosts[i], find(old.Hosts, func(o Host) bool { return o.ID == s.Hosts[i].ID })
-		h.CA, h.Cert, h.Key = h.CA.Or(was.CA), h.Cert.Or(was.Cert), h.Key.Or(was.Key)
+		h.CA, h.Cert, h.Key, h.Token = h.CA.Or(was.CA), h.Cert.Or(was.Cert), h.Key.Or(was.Key), h.Token.Or(was.Token)
 	}
 	for i := range s.Agents {
 		was := find(old.Agents, func(o Agent) bool { return o.ID == s.Agents[i].ID })

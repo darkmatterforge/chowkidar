@@ -17,6 +17,7 @@ import (
 	"github.com/moby/moby/client"
 
 	"chowkidar/internal/rules"
+	"chowkidar/internal/watch"
 )
 
 // The names an update gives to what it sets aside.
@@ -26,20 +27,13 @@ const (
 	helperLabel = "com.chowkidar.helper"
 )
 
-// Running is the image an app runs now.
-type Running struct {
-	Name    string   // as it was asked for, such as nginx:1.27
-	ID      string   // the image's own ID
-	Digests []string // what registries call it
-}
-
 // Image reads what an app runs.
-func (h *Host) Image(ctx context.Context, app string) (Running, error) {
+func (h *Host) Image(ctx context.Context, app string) (watch.Running, error) {
 	c, err := h.api.ContainerInspect(ctx, app, client.ContainerInspectOptions{})
 	if err != nil {
-		return Running{}, err
+		return watch.Running{}, err
 	}
-	out := Running{Name: c.Container.Config.Image, ID: c.Container.Image}
+	out := watch.Running{Name: c.Container.Config.Image, ID: c.Container.Image}
 	img, err := h.api.ImageInspect(ctx, out.ID)
 	if err != nil {
 		return out, nil // an image removed by hand; the app still runs

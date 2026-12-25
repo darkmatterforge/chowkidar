@@ -1,4 +1,4 @@
-// Package act carries out what the watcher decides: Docker's own actions on the right
+// Package act carries out what the watcher decides: a host's own actions on the right
 // host, and people's scripts.
 package act
 
@@ -13,14 +13,14 @@ import (
 	"chowkidar/internal/watch"
 )
 
-// Docker is a host that can start, stop and restart containers.
-type Docker interface {
+// Host is one that can start, stop and restart its apps.
+type Host interface {
 	Act(ctx context.Context, app, action string) error
 	Environment() []string // what a script needs to reach it with the docker command
 }
 
 // Doer finds the host for each action.
-type Doer struct{ Hosts map[string]Docker }
+type Doer struct{ Hosts map[string]Host }
 
 const saved = 4 << 10 // of what a script printed, in the history
 
@@ -39,7 +39,7 @@ func (d Doer) Do(ctx context.Context, a rules.App, f rules.Facts, c watch.Check,
 	}
 	h := d.Hosts[a.Host]
 	if h == nil {
-		return "", fmt.Errorf("there is no Docker host to %s it on", action)
+		return "", fmt.Errorf("there is no host to %s it on", action)
 	}
 	return "", h.Act(ctx, a.Name, action)
 }

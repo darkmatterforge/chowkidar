@@ -1,4 +1,4 @@
-// The wide timeline: a lane for each Docker host, and a line to drag to any moment.
+// The wide timeline: a lane for each host, and a line to drag to any moment.
 
 import type { JSX } from 'preact';
 import { activity, apps, clock, hostName, lost } from '../lib/live';
@@ -47,7 +47,7 @@ export function Timeline(): JSX.Element {
   const step = at !== null && trouble[at] ? `Problem ${all.filter((i) => i <= at).length} of ${all.length}` : all.length ? plural(all.length, 'problem') : 'No problems';
   const place = at === null ? 100 : (100 * (at + 0.5)) / n;
   return (
-    <section class="timeline" aria-label="Timeline of every Docker host">
+    <section class="timeline" aria-label="Timeline of every host">
       <div class="time-row head">
         <div class="names">
           <div role="group" aria-label="Step through problems" class="stepper">

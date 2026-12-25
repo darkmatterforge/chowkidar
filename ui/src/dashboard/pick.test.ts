@@ -4,7 +4,7 @@ import { byTokens, byWords, countFacets, facetsOf, group } from './pick';
 
 const app = (name: string, more: Partial<App> = {}): App => ({
   host: 'local', name, kind: '', group: 'Media', check: 'c1', state: 'healthy', result: 'good', why: '', held: '', alone: false, tries: 0,
-  next: null, since: null, image: `${name}:1`, labels: null, facts: null, update: null, doing: false, address: '', ...more,
+  next: null, since: null, image: `${name}:1`, labels: null, facts: null, update: null, doing: false, address: '', keeper: '', cannot: null, ...more,
 });
 const facets = facetsOf({ host: (id) => ({ local: 'Tower' })[id] ?? id, check: () => 'Media stack', action: () => 'Restart it' });
 const list = [app('plex'), app('sonarr', { state: 'failing', labels: { team: 'tv', 'org.opencontainers.image.title': 'x' } }), app('caddy', { host: 'edge', group: 'Network' }), app('spare', { check: '', state: '' })];

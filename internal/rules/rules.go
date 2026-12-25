@@ -30,7 +30,7 @@ const (
 	Good         Result = "good"
 	Bad          Result = "bad"
 	Starting     Result = "starting"   // running, and its first health check is not in yet
-	Restarting   Result = "restarting" // Docker's own restart policy is at work
+	Restarting   Result = "restarting" // its host is restarting it, as Docker's restart policy does
 	StoppedClean Result = "stopped"
 	CantTell     Result = "cant-tell"
 )
@@ -161,7 +161,7 @@ func read(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
 	case Good:
 		return good(r, p, now)
 	case Restarting:
-		return dockerRestarting(r, in, p, now)
+		return hostRestarting(r, in, p, now)
 	case Starting:
 		if r.State == Settling && in.Grace <= p.Wait {
 			return bad(r, in, p, now) // it had its wait and is still not up
@@ -228,7 +228,7 @@ func bad(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
 func try(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
 	switch {
 	case p.Action == "":
-		return giveUp(r, in.Why+", and its check has no fix")
+		return giveUp(r, in.Why+", and nothing is set to fix it")
 	case p.MaxTries > 0 && r.Tries >= p.MaxTries:
 		return giveUp(r, in.Why+", and every try was used")
 	case p.GiveUpAfter > 0 && now.Sub(r.FailingSince) >= p.GiveUpAfter:
@@ -244,8 +244,8 @@ func giveUp(r Record, why string) (Record, []Event) {
 	return r, []Event{{Kind: GaveUp, Why: why, Try: r.Tries}}
 }
 
-// dockerRestarting never adds a restart on top of Docker's own.
-func dockerRestarting(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
+// hostRestarting never adds a restart on top of its host's own.
+func hostRestarting(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
 	r.Good, r.HealthySince = 0, time.Time{}
 	if r.StuckSince.IsZero() {
 		r.StuckSince = now
@@ -256,7 +256,7 @@ func dockerRestarting(r Record, in Reading, p Policy, now time.Time) (Record, []
 	if r.FailingSince.IsZero() {
 		r.FailingSince = r.StuckSince
 	}
-	return giveUp(r, "Docker keeps restarting it: "+in.Why)
+	return giveUp(r, "it keeps being restarted: "+in.Why)
 }
 
 func stopped(r Record, in Reading) (Record, []Event) {

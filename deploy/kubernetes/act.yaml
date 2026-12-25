@@ -1,0 +1,63 @@
+# Lets Chowkidar see your apps, and restart, stop, start and update them. It can't read Secrets.
+#   kubectl apply -f act.yaml
+#   kubectl -n chowkidar get secret chowkidar-act -o jsonpath='{.data.token}' | base64 -d
+#   kubectl -n chowkidar get secret chowkidar-act -o jsonpath='{.data.ca\.crt}' | base64 -d
+# Paste both under Settings, Hosts, Add a host.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chowkidar
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chowkidar-act
+  namespace: chowkidar
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chowkidar-act
+rules:
+  # The apps, and the pods that say how they are.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list"]
+  # How much memory and processor time they use, when the cluster has a metrics server.
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  # Restart, stop, start and update an app.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["patch"]
+  # Replace a stuck copy of a StatefulSet, which Kubernetes doesn't do by itself.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: chowkidar-act
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: chowkidar-act
+subjects:
+  - kind: ServiceAccount
+    name: chowkidar-act
+    namespace: chowkidar
+---
+# A token that doesn't run out. Delete this Secret to take it away.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chowkidar-act
+  namespace: chowkidar
+  annotations:
+    kubernetes.io/service-account.name: chowkidar-act
+type: kubernetes.io/service-account-token

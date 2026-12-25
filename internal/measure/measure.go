@@ -1,4 +1,4 @@
-// Package measure notes, every few minutes, what each container uses and how fast
+// Package measure notes, every few minutes, what each app uses and how fast
 // everything else answers, for the charts on an app's page.
 package measure
 
@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"chowkidar/internal/docker"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
+	"chowkidar/internal/watch"
 )
 
 const (
@@ -20,10 +20,10 @@ const (
 	limit = time.Minute // for one host to answer
 )
 
-// Host is a Docker host that knows what its containers use.
+// Host is one that knows what its apps use.
 type Host interface {
 	ID() string
-	Usage(ctx context.Context) (map[string]docker.Usage, error)
+	Usage(ctx context.Context) (map[string]watch.Usage, error)
 }
 
 // Answers gives the last answer of every check outside Docker.

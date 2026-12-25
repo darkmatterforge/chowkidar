@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"chowkidar/internal/docker"
 	"chowkidar/internal/registry"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/secret"
@@ -43,8 +42,8 @@ func (h *host) One(_ context.Context, app string) (rules.Reading, error) {
 	}
 	return rules.Reading{Result: rules.Good}, nil
 }
-func (h *host) Image(_ context.Context, app string) (docker.Running, error) {
-	return docker.Running{Name: h.runs[app], ID: "id of " + h.runs[app], Digests: []string{"digest of " + h.runs[app]}}, nil
+func (h *host) Image(_ context.Context, app string) (watch.Running, error) {
+	return watch.Running{Name: h.runs[app], ID: "id of " + h.runs[app], Digests: []string{"digest of " + h.runs[app]}}, nil
 }
 func (h *host) Pull(_ context.Context, image, user, _ string) error {
 	h.did = append(h.did, strings.TrimSpace("pull "+image+" "+user))
@@ -298,5 +297,22 @@ func TestIsDatabase(t *testing.T) {
 		if got := IsDatabase(image); got != want {
 			t.Errorf("%s: %v", image, got)
 		}
+	}
+}
+
+func TestAnotherToolsAppsWaitForAPerson(t *testing.T) {
+	now := time.Now()
+	u := settings.Updates{Do: "install"}
+	a := App{Image: "web:1", New: "web:2", Digest: "d", Keeper: "Argo CD"}
+	if to := a.next("k/web", u, true, now); to != "" {
+		t.Error("Argo CD would undo it", to)
+	}
+	u.Apps = map[string]string{"k/web": "install"}
+	if to := a.next("k/web", u, true, now); to != "web:2" {
+		t.Error("someone asked for it", to)
+	}
+	a.Approved, a.Fixed = "web:2", true
+	if to := a.next("k/web", u, true, now); to != "" {
+		t.Error("it can't be done", to)
 	}
 }

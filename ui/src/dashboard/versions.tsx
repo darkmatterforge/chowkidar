@@ -48,6 +48,14 @@ export function VersionBar({ app }: { app: App }): JSX.Element {
   if (app.doing) return bar('blue', 'Updating now', 'The old one is kept until the new one passes 3 health checks.');
   if (u?.approved) return bar('blue', 'Waiting its turn', 'Updates run one at a time.');
   if (bad) return bar('red', `Worse since the update to ${shortImage(bad.last.to)}`, bad.text, <button type="button" class="button" onClick={() => goBack(app, 0, bad.last.from)}>Go back to {shortImage(bad.last.from)}</button>);
+  const to = u?.new || u?.bigger;
+  if (to && u?.fixed) return bar('', `${shortImage(to)} is available. You’re on ${runs}`, 'Chowkidar may not change this app, so update it where it’s set up.');
+  if (to && u?.keeper) {
+    const anyway = async () => {
+      if (await confirm({ title: `Install ${shortImage(to)} anyway?`, text: `${u.keeper} sets the version of ${app.name}, so it may put the old one back.`, yes: 'Install it', red: false })) await install(app, to);
+    };
+    return bar('blue', `${shortImage(to)} is available. You’re on ${runs}`, `${u.keeper} sets its version, so change it there.`, <button type="button" class="button" onClick={anyway}>Install anyway</button>);
+  }
   if (u?.new)
     return bar('blue', shortImage(u.new) === runs ? `A newer ${runs} is available` : `${shortImage(u.new)} is available. You’re on ${runs}`, 'It goes back by itself if the new one isn’t healthy.', <button type="button" class="button blue" onClick={() => install(app, u.new)}>{updateWord(app)}</button>);
   if (u?.bigger) {
@@ -132,7 +140,7 @@ export function Versions({ app }: { app: App }): JSX.Element {
                 {i === 0 ? (
                   <strong class="note good">Running now</strong>
                 ) : (
-                  i <= 3 && (
+                  i <= 3 && !u?.fixed && (
                     <button type="button" class="button" onClick={() => goBack(app, r.back, r.image)}>
                       Go back to it
                     </button>
@@ -143,7 +151,7 @@ export function Versions({ app }: { app: App }): JSX.Element {
           );
         })}
       </div>
-      <p class="mute small">An update keeps the old container until the new one passes 3 health checks. If it doesn’t, the old one goes back by itself.</p>
+      <p class="mute small">An update keeps the old version until the new one passes 3 health checks. If it doesn’t, the old one goes back by itself.</p>
     </div>
   );
 }

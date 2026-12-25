@@ -4,9 +4,6 @@ package docker
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -19,6 +16,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
+	"chowkidar/internal/certs"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/watch"
 )
@@ -57,7 +55,7 @@ type known struct {
 // New returns a host. It connects on first use, so an offline host is not an error.
 func New(c Config) (*Host, error) {
 	var opts []client.Opt
-	secure, err := c.tls()
+	secure, err := certs.Config(c.CA, c.Cert, c.Key, c.SkipVerify)
 	if err != nil {
 		return nil, fmt.Errorf("certificates of %s: %w", c.Name, err)
 	}
@@ -79,27 +77,6 @@ func address(a string) string {
 		return "tcp://" + rest
 	}
 	return a
-}
-
-func (c Config) tls() (*tls.Config, error) {
-	if c.CA == "" && c.Cert == "" && c.Key == "" && !c.SkipVerify {
-		return nil, nil
-	}
-	out := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: c.SkipVerify} // #nosec G402 -- a setting, off by default
-	if c.CA != "" {
-		out.RootCAs = x509.NewCertPool()
-		if !out.RootCAs.AppendCertsFromPEM([]byte(c.CA)) {
-			return nil, errors.New("the CA certificate can't be read")
-		}
-	}
-	if c.Cert != "" || c.Key != "" {
-		pair, err := tls.X509KeyPair([]byte(c.Cert), []byte(c.Key))
-		if err != nil {
-			return nil, err
-		}
-		out.Certificates = []tls.Certificate{pair}
-	}
-	return out, nil
 }
 
 // ID returns the host's ID.
@@ -242,11 +219,11 @@ func (h *Host) Environment() []string { return []string{"DOCKER_HOST=" + h.at} }
 func (h *Host) Act(ctx context.Context, app, action string) error {
 	var err error
 	switch action {
-	case "restart":
+	case rules.Restart:
 		_, err = h.api.ContainerRestart(ctx, app, client.ContainerRestartOptions{})
-	case "start":
+	case rules.Start:
 		_, err = h.api.ContainerStart(ctx, app, client.ContainerStartOptions{})
-	case "stop":
+	case rules.Stop:
 		_, err = h.api.ContainerStop(ctx, app, client.ContainerStopOptions{})
 	default:
 		err = fmt.Errorf("%q is not something Docker can do", action)

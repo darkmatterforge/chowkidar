@@ -28,6 +28,8 @@ export interface UpdateInfo {
   noLogin: string;
   approved: string;
   past: Change[] | null;
+  keeper: string; // the tool that would undo an update
+  fixed: boolean; // it can't be updated from here
 }
 
 export interface App {
@@ -50,6 +52,8 @@ export interface App {
   update: UpdateInfo | null;
   doing: boolean;
   address: string;
+  keeper: string; // another tool that sets its version, such as Argo CD
+  cannot: string[] | null; // actions its host doesn't allow
 }
 
 export interface Apps {
@@ -154,6 +158,7 @@ export interface AppID {
 
 export interface Host {
   id: string;
+  kind: '' | 'kubernetes'; // '' is Docker
   name: string;
   off: boolean;
   address: string;
@@ -161,6 +166,10 @@ export interface Host {
   cert: string;
   key: string;
   skipVerify: boolean;
+  token: string;
+  namespaces: string[] | null;
+  handsOff: boolean;
+  takeOver: boolean;
   lookEvery: Span;
   lookTimeout: Span;
   offlineAfter: Span;

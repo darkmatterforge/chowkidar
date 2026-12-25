@@ -23,6 +23,7 @@ const NOISE = /^(org\.opencontainers|org\.label-schema|maintainer|build|com\.doc
 export const facetsOf = (n: Names): Facets => ({
   Host: (a) => [n.host(a.host)],
   Type: (a) => [kindOf(a).many],
+  Namespace: (a) => (!a.kind && a.name.includes('/') ? [a.name.split('/')[0]!] : []),
   Group: (a) => (a.group ? [a.group] : []),
   Check: (a) => (a.check ? [n.check(a.check)] : []),
   'On failure': (a) => (a.check ? [n.action(a.check)] : []),

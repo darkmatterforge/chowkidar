@@ -73,7 +73,7 @@ export function Dashboard(): JSX.Element {
         <div class="first-check bar blue">
           <div class="grow">
             <strong>Nothing is being checked yet</strong>
-            <p>These are the containers Chowkidar found. Add a check to have them watched and fixed.</p>
+            <p>These are the apps Chowkidar found. Add a check to have them watched and fixed.</p>
           </div>
           <a class="button main" {...link('/settings/checks/new')}>
             Add a check
@@ -116,7 +116,7 @@ function Side(): JSX.Element | null {
 
 const MARKS: Record<string, string> = { Failing: 'down', 'Went down': 'down', Warning: 'warn', Healthy: 'ok', 'Not checked': 'none', Updates: 'up' };
 
-/** How many apps are in each state. A Docker host counts only while it's in trouble. Pressing one shows only those. */
+/** How many apps are in each state. A host counts only while it's in trouble. Pressing one shows only those. */
 function States(): JSX.Element {
   const tests = states.value as Record<string, (typeof states.value)['All']>;
   return (
@@ -212,10 +212,10 @@ function Empty(): JSX.Element {
   return (
     <main class="empty">
       <h1>Nothing to watch yet</h1>
-      <p class="mute">Chowkidar found no containers. Check that it can reach Docker, or add something else to watch.</p>
+      <p class="mute">Chowkidar found no apps. Check that it can reach your hosts, or add something else to watch.</p>
       <div class="ends">
-        <a class="button" {...link('/settings/docker-hosts')}>
-          Docker hosts
+        <a class="button" {...link('/settings/hosts')}>
+          Hosts
         </a>
         <a class="button main" {...link('/settings/checks/new')}>
           Add a check

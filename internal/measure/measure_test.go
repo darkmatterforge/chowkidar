@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"chowkidar/internal/docker"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/store"
+	"chowkidar/internal/watch"
 )
 
 type host struct {
@@ -22,9 +22,9 @@ type host struct {
 }
 
 func (h *host) ID() string { return h.id }
-func (h *host) Usage(context.Context) (map[string]docker.Usage, error) {
+func (h *host) Usage(context.Context) (map[string]watch.Usage, error) {
 	h.mem += 10
-	return map[string]docker.Usage{"plex": {Memory: h.mem, CPU: h.mem - 20}}, h.err
+	return map[string]watch.Usage{"plex": {Memory: h.mem, CPU: h.mem - 20}}, h.err
 }
 
 type outside map[string]probe.Answer

@@ -7,7 +7,7 @@ import type { App, Check } from '../api/types';
 import { activity, apps, checkNames, clock, hostName, lookSoon, now, trouble } from '../lib/live';
 import { link } from '../lib/router';
 import { narrow } from '../lib/screen';
-import { loadSettings, saved } from '../lib/settings';
+import { hostOf, loadSettings, onCluster, saved } from '../lib/settings';
 import { brief, DAY, fromSpan, plural, sayEvery } from '../lib/time';
 import { DOWN, outages, percentUp, sayPercent, spent, strip } from '../lib/uptime';
 import { isBad, isHost, kindOf, nameOf, stateWord, toneOf } from '../lib/words';
@@ -76,17 +76,18 @@ function sentence(a: App): string {
     case 'paused':
       return 'Not being checked.';
     case '':
-      return `Running, but no check covers it. Docker says: ${a.why || 'nothing'}.`;
+      return `Running, but no check covers it. Its host says: ${a.why || 'nothing'}.`;
   }
-  return a.result === 'starting' ? 'Starting, waiting for its first health check.' : 'Healthy';
+  return a.result === 'starting' ? 'Starting, waiting for its first health check.' : onCluster(a) && a.why ? `Healthy, ${a.why}` : 'Healthy';
 }
 
 function Head({ app }: { app: App }): JSX.Element {
   const down = app.result === 'stopped' || app.why.startsWith('crashed');
+  const may = (action: string) => !app.kind && !app.cannot?.includes(action);
   const press = (action: string, words: string) => attempt(() => api.act(app.host, app.name, action), words).then(lookSoon);
   // The Restart button in a message leads here. It asks, because a link can be opened by accident.
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('do') !== 'restart') return;
+    if (new URLSearchParams(location.search).get('do') !== 'restart' || !may('restart')) return;
     history.replaceState(null, '', location.pathname);
     void confirm({ title: `Restart ${app.name}?`, text: sentence(app), yes: 'Restart it', red: false }).then((yes) => { if (yes) void press('restart', `Restart sent to ${app.name}. It counts as fixed only once it’s healthy.`); });
   }, []);
@@ -99,11 +100,11 @@ function Head({ app }: { app: App }): JSX.Element {
       <div class="grow">
         <h2>{nameOf(app)}</h2>
         <p class={`long note ${back.value ? (downThen(app) ? 'bad' : 'good') : toneOf(app)}`}>{sentence(app)}</p>
-        <p class="mute">{app.kind ? `${kindOf(app).one}, ${app.address}` : `${app.group} on ${hostName(app.host)}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}</p>
+        <p class="mute">{app.kind ? `${kindOf(app).one}, ${app.address || 'the one Chowkidar runs in'}` : `${app.group} on ${hostName(app.host)}${app.keeper ? `, version set by ${app.keeper}` : ''}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}</p>
       </div>
       <div class="actions">
         {isHost(app) ? (
-          <a class="button" {...link(`/settings/docker-hosts/${app.host}`)}>
+          <a class="button" {...link(`/settings/hosts/${app.host}`)}>
             Change this host
           </a>
         ) : app.kind ? (
@@ -111,13 +112,13 @@ function Head({ app }: { app: App }): JSX.Element {
             <Again size={16} />
             Check now
           </button>
-        ) : (
+        ) : may(down ? 'start' : 'restart') && (
           <button type="button" class="button main" disabled={app.state === 'fixing' || app.doing} onClick={() => press(down ? 'start' : 'restart', `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`)}>
             {down ? <Play /> : <Again size={16} />}
             {down ? 'Start' : 'Restart'}
           </button>
         )}
-        {!app.kind && !down && (
+        {may('stop') && !down && (
           <button type="button" class="button" disabled={app.state === 'fixing' || app.doing} onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}>
             <Halt />
             Stop
@@ -273,11 +274,11 @@ const ACTION: Record<string, string> = { '': 'Only tell me', restart: 'Restart i
 function Setup({ app }: { app: App }): JSX.Element {
   const c = checkOf(app), agents = saved.value?.settings.agents ?? [];
   const told = agents.filter((a) => !a.off && (a.everyCheck || c?.tell?.includes(a.id)));
-  const rows: [string, string][] = [['Group', app.group], ['Check', c?.name ?? 'None'], ...(app.kind ? [] : ([['Docker host', hostName(app.host)], ['Image', app.image]] as [string, string][]))];
+  const rows: [string, string][] = [['Group', app.group], ['Check', c?.name ?? 'None'], ...(app.kind ? [] : ([['Host', hostName(app.host)], ['Image', app.image]] as [string, string][]))];
   if (c)
     rows.push(
-      ['When it fails', c.fixApp.name && c.action === 'restart' ? `Restart ${c.fixApp.name}` : (ACTION[c.action] ?? c.action)],
-      ['How it’s checked', app.kind ? `${kindOf(app).one}, ${app.address}` : c.healthScript ? 'Your own health script' : 'Docker’s own health status'],
+      ['When it fails', c.action && (hostOf(app.host)?.handsOff || app.cannot?.includes(c.action)) ? 'Only tell me, because its host allows no fixes' : c.fixApp.name && c.action === 'restart' ? `Restart ${c.fixApp.name}` : (ACTION[c.action] ?? c.action)],
+      ['How it’s checked', app.kind ? `${kindOf(app).one}, ${app.address}` : c.healthScript ? 'Your own health script' : onCluster(app) ? 'How many of its copies are ready' : 'Docker’s own health status'],
       ['Checked every', sayEvery(fromSpan(c.every))],
       ['Gives up after', c.maxTries ? `${c.maxTries} tries` : 'Never'],
       ['Counts as fixed after', `${c.goodChecks} good checks`],

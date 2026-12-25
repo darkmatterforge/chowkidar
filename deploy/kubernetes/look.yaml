@@ -1,0 +1,55 @@
+# Lets Chowkidar see your apps and change nothing. It can't read Secrets.
+#   kubectl apply -f look.yaml
+#   kubectl -n chowkidar get secret chowkidar-look -o jsonpath='{.data.token}' | base64 -d
+#   kubectl -n chowkidar get secret chowkidar-look -o jsonpath='{.data.ca\.crt}' | base64 -d
+# Paste both under Settings, Hosts, Add a host.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chowkidar
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chowkidar-look
+  namespace: chowkidar
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chowkidar-look
+rules:
+  # The apps, and the pods that say how they are.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list"]
+  # How much memory and processor time they use, when the cluster has a metrics server.
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: chowkidar-look
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: chowkidar-look
+subjects:
+  - kind: ServiceAccount
+    name: chowkidar-look
+    namespace: chowkidar
+---
+# A token that doesn't run out. Delete this Secret to take it away.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chowkidar-look
+  namespace: chowkidar
+  annotations:
+    kubernetes.io/service-account.name: chowkidar-look
+type: kubernetes.io/service-account-token

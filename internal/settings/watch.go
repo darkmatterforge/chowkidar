@@ -13,9 +13,9 @@ import (
 
 // Watch turns the settings into what the watcher follows at this moment.
 func (s Settings) Watch(now time.Time) watch.Setup {
-	out := watch.Setup{HostNames: map[string]string{Outside: "Outside Docker"}}
+	out := watch.Setup{HostNames: map[string]string{Outside: "Outside Docker"}, HandsOff: map[string]bool{}}
 	for _, h := range s.Hosts {
-		out.HostNames[h.ID] = h.Name
+		out.HostNames[h.ID], out.HandsOff[h.ID] = h.Name, h.HandsOff
 	}
 	for _, c := range s.Checks {
 		out.Checks = append(out.Checks, watch.Check{
@@ -128,11 +128,14 @@ func (s Settings) GroupOf(a rules.App, f rules.Facts, checkID string) string {
 		return ""
 	}
 	if s.Groups.By == "label" {
-		for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace"} {
+		for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace", "app.kubernetes.io/part-of"} {
 			if g := f.Labels[l]; g != "" {
 				return g
 			}
 		}
+	}
+	if space, _, ok := strings.Cut(a.Name, "/"); ok && a.Host != Outside {
+		return space // on Kubernetes, the namespace
 	}
 	word, _, _ := strings.Cut(strings.ReplaceAll(a.Name, "_", "-"), "-")
 	return word

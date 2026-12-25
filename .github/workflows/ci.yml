@@ -53,3 +53,21 @@ jobs:
           name: playwright
           path: ui/test-results/
           retention-days: 7
+
+  cluster:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Start a Kubernetes cluster
+        run: |
+          curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 644 --disable traefik
+          echo "KUBECONFIG=/etc/rancher/k3s/k3s.yaml" >> "$GITHUB_ENV"
+      - name: Build the image
+        run: |
+          TAG=chowkidar:ci ./build.sh
+          docker save chowkidar:ci | sudo k3s ctr images import -
+      - name: Tests with a real cluster
+        run: IMAGE=docker.io/library/chowkidar:ci ./test-cluster.sh

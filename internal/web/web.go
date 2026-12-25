@@ -43,8 +43,8 @@ type Parts struct {
 	Begins   time.Time     // when it starts looking, for someone who made it wait after starting up
 	// WatchOnly says that nothing is done or sent by itself, for the dashboard to show.
 	WatchOnly bool
-	// TryHost connects to a Docker host as it is typed in a form.
-	TryHost func(ctx context.Context, h settings.Host) (containers int, err error)
+	// TryHost connects to a host as it is typed in a form.
+	TryHost func(ctx context.Context, h settings.Host) (apps int, err error)
 	// TryScript runs a script with DRY_RUN=1 for one container, which may be made up.
 	TryScript func(ctx context.Context, a rules.App, text string) (script.Result, error)
 	// TryRegistry signs in to a registry.

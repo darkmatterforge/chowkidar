@@ -8,7 +8,17 @@ type Facts struct {
 	Image  string
 	Labels map[string]string
 	Env    []string
+	Keeper string   // another tool that sets its version, such as Argo CD, or empty
+	Cannot []string // actions its host can't do to it, or doesn't let Chowkidar do
 }
+
+// The actions a host can do to an app.
+const (
+	Restart = "restart"
+	Start   = "start"
+	Stop    = "stop"
+	Update  = "update"
+)
 
 // Fit says how closely a check covers an app.
 type Fit int

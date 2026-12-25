@@ -138,10 +138,10 @@ function Kinds({ at, pick }: { at: Kind; pick: (k: Kind) => void }): JSX.Element
               <span>{k.about}</span>
             </button>
           ))}
-          {g === 'Docker' && (
-            <a {...link('/settings/docker-hosts/new')}>
-              <strong>Docker host</strong>
-              <span>Whether Docker itself answers</span>
+          {g === 'Apps' && (
+            <a {...link('/settings/hosts/new')}>
+              <strong>Host</strong>
+              <span>Whether Docker or a Kubernetes cluster answers</span>
             </a>
           )}
         </div>
@@ -209,7 +209,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
         {s.hosts.length > 1 && (
           <Labelled label="Where">
             {(id) => (
-              <Select id={id} value={!c.hosts?.length ? '' : c.hosts.length === 1 ? c.hosts[0]! : 'some'} options={[{ value: '', label: 'All Docker hosts' }, ...s.hosts.map((h) => ({ value: h.id, label: h.name })), ...((c.hosts?.length ?? 0) > 1 ? [{ value: 'some', label: c.hosts!.map(hostName).join(', ') }] : [])]} pick={(v) => v !== 'some' && set((x) => (x.hosts = v ? [v] : null))} />
+              <Select id={id} value={!c.hosts?.length ? '' : c.hosts.length === 1 ? c.hosts[0]! : 'some'} options={[{ value: '', label: 'All hosts' }, ...s.hosts.map((h) => ({ value: h.id, label: h.name })), ...((c.hosts?.length ?? 0) > 1 ? [{ value: 'some', label: c.hosts!.map(hostName).join(', ') }] : [])]} pick={(v) => v !== 'some' && set((x) => (x.hosts = v ? [v] : null))} />
             )}
           </Labelled>
         )}
@@ -217,7 +217,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
           <Text
             wide
             label="Names, separated by commas"
-            hint="Part of a name is enough. Any you add later that match are covered too"
+            hint="Part of a name is enough. Any you add later that match are covered too. On Kubernetes a name has its namespace in front, as in media/plex"
             value={typed}
             placeholder="plex, radarr, sonarr"
             list={apps.value.filter((a) => !a.kind).map((a) => a.name)}
@@ -233,12 +233,12 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
       <div>
         <h4>It’s healthy when</h4>
         <Tick on fixed label="It’s running and hasn’t crashed" />
-        <Tick on={!c.healthScript} label="Docker says it’s healthy, if its image has a health check" flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))} />
+        <Tick on={!c.healthScript} label="Its host says it’s healthy. On Docker, that needs a health check in the image" flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))} />
         <Tick on={c.startStopped} label="It hasn’t been stopped, even on purpose" flip={() => set((x) => (x.startStopped = !x.startStopped))} />
         <Tick on={c.memoryBelow > 0} label="Its memory stays below, in percent of its limit" flip={() => set((x) => (x.memoryBelow = x.memoryBelow ? 0 : 90))}>
           <Count label="Percent of its memory limit" value={c.memoryBelow || 90} min={1} disabled={!c.memoryBelow} set={(v) => set((x) => (x.memoryBelow = Math.min(v, 100)))} />
         </Tick>
-        <Tick on={!!c.healthScript} label="My own script says so, instead of Docker" flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))} />
+        <Tick on={!!c.healthScript} label="My own script says so, instead of its host" flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))} />
         {c.healthScript && <ScriptBox label="Health script" hint="Exit code 0 is healthy. The last line it prints is shown on the dashboard." value={c.healthScript} templates={HEALTH} on={firstMatch(c)} set={(v) => set((x) => (x.healthScript = v))} />}
       </div>
     </>
@@ -321,12 +321,16 @@ function Outside({ c, kind, set, s, beat }: { c: Check; kind: Kind; set: Set; s:
   );
 }
 
+/** The names of the hosts a check covers where it may not fix anything. */
+const handsOff = (c: Check) => (saved.value?.settings.hosts ?? []).filter((h) => h.handsOff && !h.off && (!c.hosts?.length || c.hosts.includes(h.id))).map((h) => h.name);
+
 function Fix({ c, set }: { c: Check; set: Set }): JSX.Element {
   const boxes = apps.value.filter((a) => a.host !== OUTSIDE && !a.kind);
   return (
     <div>
       <h4>When it isn’t</h4>
       <Choice label="Action" value={c.action} options={options(c.kind ? ACTIONS_OUTSIDE : ACTIONS).sort((a, b) => Number(!!b.value && !c.kind) - Number(!!a.value && !c.kind))} pick={(v) => set((x) => { x.action = v; if (v === 'script' && !x.script) x.script = FIX[0]!.text; })} />
+      {!c.kind && !!c.action && handsOff(c).length > 0 && <p class="mute small">On {handsOff(c).join(' and ')} it only tells you. You can let checks fix things there in the host’s own settings.</p>}
       {!!c.kind && c.action === 'restart' && (
         <Labelled label="Which container">
           {(id) => <Select id={id} value={c.fixApp.name && keyOf(c.fixApp.host, c.fixApp.name)} options={[{ value: '', label: 'Pick one' }, ...boxes.map((a) => ({ value: keyOf(a.host, a.name), label: `${a.name} on ${hostName(a.host)}` }))]} pick={(v) => set((x) => { const a = boxes.find((b) => keyOf(b.host, b.name) === v); x.fixApp = { host: a?.host ?? '', name: a?.name ?? '' }; })} />}
@@ -357,7 +361,7 @@ function Timing({ c, set }: { c: Check; set: Set }): JSX.Element {
         {fixes && length('Forget tries after being healthy for', 'forgetAfter')}
         {fixes && length('Wait after each try', 'wait', 'No wait')}
         {length(c.kind ? 'Give up on an answer after' : 'Time limit for a fix or script', 'timeout')}
-        {!c.kind && length('Tell me if Docker keeps restarting it for', 'stuckAfter')}
+        {!c.kind && length('Tell me if its host keeps restarting it for', 'stuckAfter')}
       </div>
     </div>
   );

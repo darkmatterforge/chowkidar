@@ -50,7 +50,7 @@ export function CheckList(): JSX.Element {
         <input class="field" type="search" aria-label="Search your checks" placeholder="Search your checks" value={words.value} onInput={(e) => (words.value = e.currentTarget.value)} />
         <Select label="State" value={state.value} options={options({ '': 'Any state', bad: 'Needs attention', good: 'Healthy', paused: 'Paused', none: 'Finds nothing', off: 'Turned off' })} pick={(v) => (state.value = v)} />
         <Select label="On failure" value={action.value} options={options({ any: 'Any action', restart: 'Restart', start: 'Start', stop: 'Stop', script: 'Run a script', '': 'Only tell me' })} pick={(v) => (action.value = v)} />
-        {s.hosts.length > 1 && <Select label="Docker host" value={host.value} options={[{ value: '', label: 'Any host' }, ...s.hosts.map((h) => ({ value: h.id, label: h.name }))]} pick={(v) => (host.value = v)} />}
+        {s.hosts.length > 1 && <Select label="Host" value={host.value} options={[{ value: '', label: 'Any host' }, ...s.hosts.map((h) => ({ value: h.id, label: h.name }))]} pick={(v) => (host.value = v)} />}
       </div>
       {list.map((c) => (
         <CheckRow key={c.id} check={c} tells={agents(c)} />
@@ -76,7 +76,7 @@ function CheckRow({ check: c, tells }: { check: Check; tells: string }): JSX.Ele
         <p>{kindBy(c.kind).title}</p>
       </div>
       <div>
-        <span>{c.kind ? c.target.address || kindBy(c.kind).about : `${plural(n, 'container')}${c.hosts?.length ? ` on ${c.hosts.map(hostName).join(', ')}` : ''}`}</span>
+        <span>{c.kind ? c.target.address || kindBy(c.kind).about : `${plural(n, 'app')}${c.hosts?.length ? ` on ${c.hosts.map(hostName).join(', ')}` : ''}`}</span>
         <p class={`note ${st.tone}`}>{st.text}</p>
         {c.paused && n > 1 && <p>Apps with a check of their own carry on{own.length > 0 && `: ${own.join(', ')}`}</p>}
       </div>

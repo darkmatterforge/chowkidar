@@ -39,13 +39,16 @@ func TestProblemsSayWhatToChange(t *testing.T) {
 	for want, spoil := range map[string]func(*Settings){
 		"must say which containers":  func(s *Settings) { s.Checks[0].Match = Match{} },
 		"tells an agent that isn't":  func(s *Settings) { s.Checks[0].Tell = []string{"gone"} },
-		"Docker host that isn't":     func(s *Settings) { s.Checks[0].Hosts = []string{"gone"} },
+		"host that isn't":            func(s *Settings) { s.Checks[0].Hosts = []string{"gone"} },
 		"there is none":              func(s *Settings) { s.Checks[0].Action = "script" },
 		"share the ID":               func(s *Settings) { s.Checks = append(s.Checks, s.Checks[0]) },
 		"both its client":            func(s *Settings) { s.Hosts[0].Cert = "x" },
 		"needs a time like 03:00":    func(s *Settings) { s.Updates.At = "4pm" },
 		"cron schedule":              func(s *Settings) { s.Updates.Install = "cron" },
 		"isn't one I know":           func(s *Settings) { s.Server.ScheduleZone = "Mars/Base" },
+		"must start with https":      func(s *Settings) { s.Hosts[0].Kind, s.Hosts[0].Address = Kubernetes, "10.0.0.1:6443" },
+		"needs a token":              func(s *Settings) { s.Hosts[0].Kind, s.Hosts[0].Address = Kubernetes, "https://10.0.0.1:6443" },
+		"isn't a valid name":         func(s *Settings) { s.Hosts[0] = OwnCluster(); s.Hosts[0].Namespaces = []string{"../secrets"} },
 		"maintenance window Broken ": func(s *Settings) { s.Windows = []maintenance.Window{{Title: "Broken"}} },
 	} {
 		s := full()
@@ -204,5 +207,19 @@ func TestChecksOutsideDocker(t *testing.T) {
 		if p := strings.Join(bad.Problems(), " "); !strings.Contains(p, want) {
 			t.Errorf("want %q in %q", want, p)
 		}
+	}
+}
+
+func TestAClusterNeedsNothingInsideIt(t *testing.T) {
+	s := Defaults()
+	s.Hosts = []Host{OwnCluster()}
+	if p := s.Problems(); len(p) > 0 {
+		t.Error(p)
+	}
+	if !s.Watch(time.Now()).HandsOff[Local] {
+		t.Error("checks only tell on Kubernetes until someone lets them fix")
+	}
+	if g := s.GroupOf(rules.App{Host: Local, Name: "media/plex-web"}, rules.Facts{}, ""); g != "media" {
+		t.Error(g)
 	}
 }

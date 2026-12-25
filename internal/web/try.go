@@ -97,7 +97,7 @@ func (s *Server) tryHost(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return answer(w, trial{Why: err.Error()})
 	}
-	return answer(w, trial{OK: true, Facts: []probe.Fact{{Name: "Containers", Value: strconv.Itoa(n)}, {Name: "Answered in", Value: strconv.FormatInt(time.Since(began).Milliseconds(), 10) + " ms"}}})
+	return answer(w, trial{OK: true, Facts: []probe.Fact{{Name: "Apps", Value: strconv.Itoa(n)}, {Name: "Answered in", Value: strconv.FormatInt(time.Since(began).Milliseconds(), 10) + " ms"}}})
 }
 
 func (s *Server) tryRegistry(w http.ResponseWriter, r *http.Request) error {

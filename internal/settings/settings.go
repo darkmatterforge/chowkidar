@@ -116,9 +116,16 @@ const (
 	MayAct  = "act"
 )
 
-// Host is a Docker host.
+// The kinds of host. Docker's has no name, because it came first.
+const (
+	Docker     = ""
+	Kubernetes = "kubernetes"
+)
+
+// Host is a Docker host or a Kubernetes cluster.
 type Host struct {
 	ID           string      `json:"id"`
+	Kind         string      `json:"kind"`
 	Name         string      `json:"name"`
 	Off          bool        `json:"off"`
 	Address      string      `json:"address"`
@@ -126,6 +133,10 @@ type Host struct {
 	Cert         secret.Text `json:"cert"`
 	Key          secret.Text `json:"key"`
 	SkipVerify   bool        `json:"skipVerify"`
+	Token        secret.Text `json:"token"`      // for Kubernetes, as are the next three
+	Namespaces   []string    `json:"namespaces"` // empty: all of them
+	HandsOff     bool        `json:"handsOff"`   // checks only tell, and never fix
+	TakeOver     bool        `json:"takeOver"`   // install updates also where another tool sets the version
 	LookEvery    Span        `json:"lookEvery"`
 	LookTimeout  Span        `json:"lookTimeout"`
 	OfflineAfter Span        `json:"offlineAfter"`
@@ -329,6 +340,14 @@ func Defaults() Settings {
 		Updates:   Updates{LookEvery: Span(4 * time.Hour), Do: "install", Install: "day", At: "03:00", MinAge: 3 * day, KeepOld: 7 * day},
 		Data:      Data{KeepHistory: 90 * day, LogLevel: "info", LogToFile: true, KeepLogs: 7 * day},
 	}
+}
+
+// OwnCluster is the Kubernetes cluster that Chowkidar itself runs in, which needs no
+// address or token. A look there is a bigger question than to Docker, so it is asked less.
+func OwnCluster() Host {
+	h := NewHost(Local, "Kubernetes", "")
+	h.Kind, h.HandsOff, h.LookEvery, h.LookTimeout = Kubernetes, true, Span(30*time.Second), Span(15*time.Second)
+	return h
 }
 
 // NewHost returns a host with the default timings.

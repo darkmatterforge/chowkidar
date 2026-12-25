@@ -10,6 +10,7 @@ files=$(gofmt -l cmd internal ui/embed.go)
 echo "Vet"
 go vet ./...
 go vet -tags docker ./internal/docker ./internal/probe
+go vet -tags kube ./internal/kube
 
 echo "Linter"
 go run honnef.co/go/tools/cmd/staticcheck@latest ./...

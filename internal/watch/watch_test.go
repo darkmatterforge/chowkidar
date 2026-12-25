@@ -257,3 +257,17 @@ func TestRemovedAppsAreForgotten(t *testing.T) {
 		t.Errorf("still remembered: %v", got)
 	}
 }
+
+func TestHandsOffHostsAreOnlyTalkedAbout(t *testing.T) {
+	h := &host{name: "edge", apps: map[string]rules.Result{"web": rules.Bad}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	r.setup.HandsOff = map[string]bool{"edge": true}
+	r.minutes(20)
+	got, _ := r.file.Records(t.Context())
+	if a := (rules.App{Host: "edge", Name: "web"}); len(h.did) != 0 || got[a].State != rules.NeedsYou {
+		t.Errorf("%+v did=%v", got[a], h.did)
+	}
+	if c, _ := (Setup{Checks: r.setup.Checks}).owner(rules.App{Name: "web"}, rules.Facts{Cannot: []string{"restart"}}); c.Policy.Action != "" {
+		t.Error("a check can't do what the host doesn't allow")
+	}
+}

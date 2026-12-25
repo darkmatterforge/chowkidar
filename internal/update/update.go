@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"chowkidar/internal/docker"
 	"chowkidar/internal/registry"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/send"
@@ -28,12 +27,12 @@ const (
 	enough    = 3 // good looks in a row, like everywhere else
 )
 
-// Host is what an update needs from a Docker host.
+// Host is what an update needs from a host.
 type Host interface {
 	ID() string
 	Look(ctx context.Context) (map[string]watch.Seen, error)
 	One(ctx context.Context, app string) (rules.Reading, error)
-	Image(ctx context.Context, app string) (docker.Running, error)
+	Image(ctx context.Context, app string) (watch.Running, error)
 	Pull(ctx context.Context, image, user, password string) error
 	Replace(ctx context.Context, app, image string, copyData bool) error
 	Keep(ctx context.Context, app string) error
@@ -41,6 +40,9 @@ type Host interface {
 	Tag(ctx context.Context, id, image string) error
 	Clean(ctx context.Context, before time.Time, images []string) error
 }
+
+// Patient is a host where an update takes longer than on Docker.
+type Patient interface{ Patience() time.Duration }
 
 // File keeps the state and the history.
 type File interface {
@@ -121,6 +123,9 @@ func (u *Updater) Install(a rules.App, image string) error {
 	k := u.state.Apps[key(a)]
 	if k == nil {
 		return errors.New("nothing is known about that app's image yet")
+	}
+	if k.Fixed {
+		return errors.New("its host doesn't let Chowkidar change that app")
 	}
 	k.Approved, k.UseID = image, ""
 	u.poke()
@@ -305,7 +310,7 @@ func login(image string, s settings.Settings) registry.Login {
 	return registry.Login{}
 }
 
-func (u *Updater) learn(k string, run docker.Running, n registry.Newest, err error, ignore bool, now time.Time) {
+func (u *Updater) learn(k string, run watch.Running, n registry.Newest, err error, ignore bool, now time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	a := u.state.Apps[k]
@@ -313,7 +318,7 @@ func (u *Updater) learn(k string, run docker.Running, n registry.Newest, err err
 		a = &App{}
 		u.state.Apps[k] = a
 	}
-	a.Image, a.Trouble, a.NoLogin = run.Name, "", ""
+	a.Image, a.Trouble, a.NoLogin, a.Keeper, a.Fixed = run.Name, "", "", run.Keeper, run.Fixed
 	if ignore {
 		a.New, a.Bigger, a.Digest = "", "", ""
 		return
@@ -429,8 +434,11 @@ func (u *Updater) fetch(ctx context.Context, h Host, d Doing, s settings.Setting
 
 // settle waits until the new container has been healthy a few times in a row.
 func (u *Updater) settle(ctx context.Context, h Host, app string) error {
-	good, bad, why := 0, 0, "it didn't become healthy in time"
-	for end := time.Now().Add(u.patience); time.Now().Before(end); {
+	patience, good, bad, why := u.patience, 0, 0, "it didn't become healthy in time"
+	if p, ok := h.(Patient); ok {
+		patience = p.Patience()
+	}
+	for end := time.Now().Add(patience); time.Now().Before(end); {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

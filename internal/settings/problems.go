@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,9 @@ import (
 	"chowkidar/internal/maintenance"
 	"chowkidar/internal/probe"
 )
+
+// namespace is what Kubernetes allows as the name of one.
+var namespace = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
 // Problems lists everything that is wrong, each as a sentence saying what to change.
 func (s Settings) Problems() []string {
@@ -53,9 +57,16 @@ func (s Settings) Problems() []string {
 
 	hosts, agents := map[string]bool{}, map[string]bool{}
 	for _, h := range s.Hosts {
-		say(h.Name == "", "Give every Docker host a name.")
-		say(h.Address == "", "%s needs an address.", h.Name)
-		say(hosts[h.ID] || h.ID == "", "Two Docker hosts share the ID %q.", h.ID)
+		say(h.Name == "", "Give every host a name.")
+		oneOf("What kind of host "+h.Name+" is", h.Kind, Docker, Kubernetes)
+		if h.Kind == Kubernetes {
+			say(h.Address != "" && !strings.HasPrefix(h.Address, "https://"), "The address of %s must start with https://.", h.Name)
+			say(h.Address != "" && h.Token == "" && h.Cert == "", "%s needs a token.", h.Name)
+			say(slices.ContainsFunc(h.Namespaces, func(n string) bool { return !namespace.MatchString(n) }), "One of the namespaces of %s isn't a valid name.", h.Name)
+		} else {
+			say(h.Address == "", "%s needs an address.", h.Name)
+		}
+		say(hosts[h.ID] || h.ID == "", "Two hosts share the ID %q.", h.ID)
 		say((h.Cert == "") != (h.Key == ""), "%s needs both its client certificate and its key, or neither.", h.Name)
 		say(h.LookEvery < Span(time.Second) || h.LookTimeout < Span(time.Second), "%s needs times of at least a second.", h.Name)
 		hosts[h.ID] = true
@@ -97,7 +108,7 @@ func (s Settings) Problems() []string {
 			outside[c.Name] = true
 		}
 		for _, id := range c.Hosts {
-			say(!hosts[id], "%s is for a Docker host that isn't there any more.", c.Name)
+			say(!hosts[id], "%s is for a host that isn't there any more.", c.Name)
 		}
 		for _, id := range c.Tell {
 			say(!agents[id], "%s tells an agent that isn't there any more.", c.Name)

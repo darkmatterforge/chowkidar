@@ -13,6 +13,7 @@ import (
 
 	"chowkidar/internal/act"
 	"chowkidar/internal/docker"
+	"chowkidar/internal/kube"
 	"chowkidar/internal/logfile"
 	"chowkidar/internal/maintenance"
 	"chowkidar/internal/measure"
@@ -47,7 +48,7 @@ type engine struct {
 
 	log     *slog.Logger
 	client  *http.Client
-	dockers []*docker.Host
+	hosts   []host
 	outside *probe.Outside
 	voice   *tell.Runner
 	updates *update.Updater
@@ -72,7 +73,7 @@ func (e *engine) run(ctx context.Context) error {
 		return err
 	}
 	defer func() {
-		for _, d := range e.dockers {
+		for _, d := range e.hosts {
 			_ = d.Close()
 		}
 	}()
@@ -90,7 +91,7 @@ func (e *engine) run(ctx context.Context) error {
 
 // work starts watching, after the delay a person set for a machine that is starting up.
 func (e *engine) work(ctx context.Context, s settings.Settings) {
-	e.log.Info("STARTED", "version", version, "hosts", len(e.dockers), "checks", len(s.Checks), "watch-only", e.only)
+	e.log.Info("STARTED", "version", version, "hosts", len(e.hosts), "checks", len(s.Checks), "watch-only", e.only)
 	if e.first {
 		e.voice.Started()
 		if s.Server.StartDelay > 0 {
@@ -171,13 +172,13 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 		e.begins = time.Now().Add(time.Duration(s.Server.StartDelay))
 	}
 	e.client = client(s.Server)
-	e.dockers = connect(s, e.log)
+	e.hosts = connect(s, e.log)
 	e.releases = &releases{client: e.client, address: latestRelease}
 	e.outside = probe.NewOutside(settings.Outside, func() []probe.Check { return e.keep.Get().Probes() }, e.client, e.file)
-	e.does = act.Doer{Hosts: map[string]act.Docker{}}
+	e.does = act.Doer{Hosts: map[string]act.Host{}}
 	e.meter = measure.Meter{Outside: e.outside, Memory: e.file, Log: e.log}
 	hosts, updatable := []watch.Host{e.outside}, []update.Host{}
-	for _, h := range e.dockers {
+	for _, h := range e.hosts {
 		hosts, updatable, e.meter.Hosts = append(hosts, h), append(updatable, h), append(e.meter.Hosts, h)
 		e.does.Hosts[h.ID()] = h
 	}
@@ -245,15 +246,32 @@ func (e *engine) dropPastWindows(ctx context.Context, now time.Time) error {
 	})
 }
 
-// connect prepares every Docker host that is turned on.
-func connect(s settings.Settings, log *slog.Logger) (out []*docker.Host) {
+// host is a Docker host or a Kubernetes cluster, for everything that works with one.
+type host interface {
+	watch.Host
+	update.Host
+	act.Host
+	Usage(ctx context.Context) (map[string]watch.Usage, error)
+	Name(ctx context.Context) (string, error)
+	Close() error
+}
+
+func open(h settings.Host) (host, error) {
+	if h.Kind == settings.Kubernetes {
+		return kube.New(clusterConfig(h))
+	}
+	return docker.New(dockerConfig(h))
+}
+
+// connect prepares every host that is turned on.
+func connect(s settings.Settings, log *slog.Logger) (out []host) {
 	for _, h := range s.Hosts {
 		if h.Off {
 			continue
 		}
-		d, err := docker.New(dockerConfig(h))
+		d, err := open(h)
 		if err != nil {
-			log.Error("this Docker host is left out until its settings are fixed", "host", h.Name, "err", err)
+			log.Error("this host is left out until its settings are fixed", "host", h.Name, "err", err)
 			continue
 		}
 		out = append(out, d)
@@ -269,6 +287,14 @@ func dockerConfig(h settings.Host) docker.Config {
 	}
 }
 
+func clusterConfig(h settings.Host) kube.Config {
+	self, _ := os.Hostname() // in a cluster, the name of its own pod
+	return kube.Config{
+		ID: h.ID, Name: h.Name, Address: h.Address, Token: h.Token.Reveal(), CA: h.CA.Reveal(), Cert: h.Cert.Reveal(), Key: h.Key.Reveal(), SkipVerify: h.SkipVerify,
+		Namespaces: h.Namespaces, TakeOver: h.TakeOver, SelfPod: self, Every: time.Duration(h.LookEvery), Timeout: time.Duration(h.LookTimeout),
+	}
+}
+
 // tryScript gives a script the facts of the real container, or made-up ones.
 func (e *engine) tryScript(ctx context.Context, a rules.App, text string) (script.Result, error) {
 	list, _ := e.watcher.Snapshot()
@@ -281,7 +307,7 @@ func (e *engine) tryScript(ctx context.Context, a rules.App, text string) (scrip
 }
 
 func tryHost(ctx context.Context, h settings.Host) (int, error) {
-	d, err := docker.New(dockerConfig(h))
+	d, err := open(h)
 	if err != nil {
 		return 0, err
 	}

@@ -1,4 +1,4 @@
-// Package watch looks at every Docker host on its own, applies the rules to what it
+// Package watch looks at every host on its own, applies the rules to what it
 // sees, saves each decision and runs the fixes. A slow or offline host never holds
 // up another, and an action always goes to the host the app is on.
 package watch
@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -71,6 +72,7 @@ type Setup struct {
 	PausedApps []rules.App
 	Windows    []rules.Window
 	HostNames  map[string]string    // by host ID, for the logs
+	HandsOff   map[string]bool      // hosts whose apps no check may fix
 	Busy       map[rules.App]string // apps something else is working on, and what
 }
 
@@ -520,6 +522,9 @@ func (s Setup) owner(a rules.App, f rules.Facts) (Check, bool) {
 	own, ok := rules.Owner(checks, a, f)
 	for _, c := range s.Checks {
 		if ok && c.ID == own.ID {
+			if s.HandsOff[a.Host] || slices.Contains(f.Cannot, c.Policy.Action) {
+				c.Policy.Action, c.Policy.StartStopped = "", false
+			}
 			return c, true
 		}
 	}
