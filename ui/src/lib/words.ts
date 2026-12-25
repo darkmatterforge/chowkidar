@@ -31,6 +31,8 @@ export const kindOf = (app: App) => KINDS[app.kind] ?? { many: 'Other', one: app
 /** A host is a row among the apps, and has no name there. */
 export const isHost = (a: App) => a.kind === 'docker' || a.kind === 'kubernetes';
 export const nameOf = (a: App) => a.name || hostName(a.host);
+/** The same, where it may go on to a second line: after the namespace, not in a word. */
+export const nameIn = (a: App) => nameOf(a).replace('/', '/\u200b');
 
 /** Down, or on its way back up. */
 export const isBad = (a: App) => ['failing', 'fixing', 'settling', 'needs-you'].includes(a.state);

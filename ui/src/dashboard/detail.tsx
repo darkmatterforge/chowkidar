@@ -76,7 +76,7 @@ function sentence(a: App): string {
     case 'paused':
       return 'Not being checked.';
     case '':
-      return `Running, but no check covers it. Its host says: ${a.why || 'nothing'}.`;
+      return `No check covers it. Its host says: ${a.why || 'nothing'}.`;
   }
   return a.result === 'starting' ? 'Starting, waiting for its first health check.' : onCluster(a) && a.why ? `Healthy, ${a.why}` : 'Healthy';
 }

@@ -104,6 +104,12 @@ func TestAgainstARealCluster(t *testing.T) {
 	ctx := t.Context()
 	c, looker := as(t, "act"), as(t, "look")
 	kubectl(t, apps, "apply", "-f", "-")
+	t.Cleanup(func() {
+		if t.Failed() {
+			out, _ := exec.Command("kubectl", "-n", "e2e", "get", "pods", "-o", `jsonpath={range .items[*]}{.metadata.name} {.status.phase} {.status.containerStatuses}{"\n"}{end}`).CombinedOutput()
+			t.Logf("what was there:\n%s", out)
+		}
+	})
 	t.Cleanup(func() { _ = exec.Command("kubectl", "delete", "namespace", "e2e", "--wait=false").Run() })
 
 	until := func(what string, f func() (string, bool)) {
