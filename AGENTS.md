@@ -26,6 +26,7 @@ For a person, Claude or any other assistant.
 
 - **Styles** have a file for each part of the page, in `ui/src/styles`. A rule for phones sits in the same file as what
   it changes. Sizes of text, roundings and colours are the variables at the top of `base.css`; no others.
+- **No product names** in examples or pictures: this is a public project. Use plain words, such as `photos`.
 - **What happened** has its icon and colour from `parts/picture.tsx`, everywhere.
 - **What someone may do** is asked with `canAct` and `canChange`. A button they may not press isn't shown, and the
   server refuses it as well: every address says who may use it in `internal/web/web.go`.

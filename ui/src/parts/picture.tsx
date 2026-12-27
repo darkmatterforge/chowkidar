@@ -1,4 +1,4 @@
-// The coloured tile with an icon in front of anything that happened.
+// The icon in front of anything that happened, and its colour.
 
 import type { JSX } from 'preact';
 import type { Alert } from '../api/types';
@@ -26,11 +26,22 @@ const PICTURES: Record<Sight | Alert['kind'], [Icon, Colour]> = {
   trouble: [Warn, 'amber'],
 };
 
-export function Picture({ of }: { of: Sight | Alert['kind'] }): JSX.Element {
+/** The icon on a coloured tile, for the alerts. */
+export function Picture({ of }: { of: Alert['kind'] }): JSX.Element {
   const [Drawn, colour] = PICTURES[of];
   return (
     <span class={`picture ${colour}`} aria-hidden="true">
       <Drawn />
+    </span>
+  );
+}
+
+/** The icon by itself in its colour, for a list of what happened. */
+export function Sign({ of }: { of: Sight }): JSX.Element {
+  const [Drawn, colour] = PICTURES[of];
+  return (
+    <span class={`sign ${colour}`} aria-hidden="true">
+      <Drawn size={22} />
     </span>
   );
 }

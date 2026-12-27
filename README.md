@@ -35,7 +35,7 @@ Open `http://localhost:8080`, make your account, and add a first check. There is
 
 ## Kubernetes
 
-A cluster is a host like any other: k3s, MicroK8s, Talos, or one in the cloud. Each Deployment, StatefulSet and DaemonSet is one app, called by its namespace and name, as in `media/plex`. It's healthy when every copy it should have is ready. Jobs, pods that belong to nothing, and apps run by a kind of their own aren't shown.
+A cluster is a host like any other: k3s, MicroK8s, Talos, or one in the cloud. Each Deployment, StatefulSet and DaemonSet is one app, called by its namespace and name, as in `media/photos`. It's healthy when every copy it should have is ready. Jobs, pods that belong to nothing, and apps run by a kind of their own aren't shown.
 
 1. Pick what Chowkidar may do, and apply that file from [deploy/kubernetes](deploy/kubernetes):
    - `look.yaml` only looks.

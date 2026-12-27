@@ -17,8 +17,8 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - More than one person, in access groups that say what they may do: Admin and Read only to begin with, and your own
 - Single sign-on with any OpenID Connect server. Accounts are made the first time someone comes in, in the group their groups there are linked to
 - Keys for scripts and other apps
-- One card for every update: which version runs, which is next, who sets it, and how far it is
-- An icon and a colour for everything that happened, and one line for a whole pause
+- One line for every update: which version is next, which runs, who sets it, and how far it is
+- An icon in its own colour for everything that happened, and one line for a whole pause
 - Checks of how much memory an app uses, and of domain names about to run out
 - Kubernetes clusters next to Docker hosts, with every Deployment, StatefulSet and DaemonSet as an app
 - Hosts in the list, with their own uptime and history
@@ -27,7 +27,7 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - Every page has its own address
 - Uptime for apps without a check too, and one check for whatever no other check covers
 - Groups are dragged into order, searched, and shown a page at a time
-- A moving background: a container port with your apps on it and a torch that looks along them, in both themes. It can be turned off under Settings, Appearance
+- A moving background: a container port and a torch that looks along it, in both themes. It can be turned off under Settings, Appearance
 
 ### Changed
 

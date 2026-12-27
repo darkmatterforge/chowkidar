@@ -13,12 +13,12 @@ import { DOWN, outages, percentUp, sayPercent, spent, strip } from '../lib/uptim
 import { isBad, isHost, kindOf, nameOf, stateWord, toneOf } from '../lib/words';
 import { attempt, confirm, Strip } from '../parts/controls';
 import { Again, Cross, Halt, Pause, PausedAll, PausedOne, Play } from '../parts/icons';
-import { Picture } from '../parts/picture';
+import { Sign } from '../parts/picture';
 import { Charts } from './charts';
 import { inSlot } from './feed';
 import { back, downThen, leave, period, pickedApp, slots, stretches, tab } from './state';
 import { Cursor, Scrubber } from './timeline';
-import { UpdateCard } from './update';
+import { UpdateLine } from './update';
 import { Versions } from './versions';
 
 export function Detail(): JSX.Element {
@@ -40,7 +40,7 @@ export function Detail(): JSX.Element {
       <Head app={app} />
       <HeldBar app={app} />
       <AloneBar app={app} />
-      {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <UpdateCard app={app} />}
+      {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <UpdateLine app={app} />}
       {tabs.length > 1 && (
         <div role="group" aria-label="Section" class="tabs">
           {tabs.map((t) => (
@@ -325,7 +325,7 @@ function Overview({ app }: { app: App }): JSX.Element {
           {!mine.length && <p class="mute">Nothing in the last 90 days. No problems, restarts or updates.</p>}
           {mine.slice(0, 40).map((h) => (
             <div key={h.id} class={inSlot(h) ? 'event on' : 'event'}>
-              <Picture of={h.look} />
+              <Sign of={h.look} />
               <div class="grow">
                 <div class="row">
                   <strong>{h.title}</strong>

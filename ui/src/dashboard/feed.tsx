@@ -4,7 +4,7 @@ import { signal } from '@preact/signals';
 import type { JSX } from 'preact';
 import type { Happening } from '../lib/activity';
 import { activity, clock, hostName, now } from '../lib/live';
-import { Picture } from '../parts/picture';
+import { Sign } from '../parts/picture';
 import { back, openApp, pickedHosts, slot, slots, slotWords } from './state';
 
 const FIRST = 9;
@@ -64,7 +64,7 @@ export function Feed(): JSX.Element {
           <h3>{day}</h3>
           {list.map((h) => (
             <button key={h.id} type="button" onClick={() => openApp({ host: h.host, name: h.app }, 'Overview')}>
-              <Picture of={h.look} />
+              <Sign of={h.look} />
               <span class="grow">
                 <strong>{h.app || hostName(h.host)}</strong> {h.title}
                 <span class={h.bad ? 'say bad' : 'say'}>{h.text}</span>

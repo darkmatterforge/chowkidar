@@ -114,7 +114,6 @@
   --plate: #161a36;
   --ink: #505892;
   --good: #3d8f88;
-  --bad: #ff3d6e;
   --tint-0: #22325c;
   --tint-1: #3a2348;
   --tint-2: #1f3a4a;
@@ -142,7 +141,6 @@
   --plate: #eceefa;
   --ink: #aab0d0;
   --good: #a5cbc8;
-  --bad: #e58aa6;
   --tint-0: #dde1f1;
   --tint-1: #d7dbee;
   --tint-2: #e2e5f4;
@@ -156,7 +154,6 @@
   --plate: #fffaf0;
   --ink: #2f3452;
   --good: #1f8f7f;
-  --bad: #ea1f58;
   --tint-0: #f8e5b4;
   --tint-1: #f5dfa6;
   --tint-2: #fbeac0;
@@ -198,12 +195,8 @@
   font-weight: 700;
 }
 
-.port .good {
+.port .light {
   fill: var(--good);
-}
-
-.port .bad {
-  fill: var(--bad);
 }
 
 .port .quay {

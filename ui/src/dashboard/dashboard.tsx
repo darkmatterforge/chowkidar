@@ -28,7 +28,7 @@ import { PERIODS } from '../lib/uptime';
 import { isBad, isHost } from '../lib/words';
 import { attempt, Choice } from '../parts/controls';
 import { Again, Back, Pause } from '../parts/icons';
-import { Picture } from '../parts/picture';
+import { Sign } from '../parts/picture';
 import { Detail } from './detail';
 import { Feed } from './feed';
 import { List } from './list';
@@ -107,7 +107,7 @@ export function Dashboard(): JSX.Element {
           aria-label={`Open all activity. Latest: ${latest.app || hostName(latest.host)} ${latest.title}`}
           onClick={openActivity}
         >
-          <Picture of={latest.look} />
+          <Sign of={latest.look} />
           <span class="cut grow">
             <strong>{latest.app || hostName(latest.host)}</strong> {latest.title.toLowerCase()}
           </span>

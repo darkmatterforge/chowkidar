@@ -2,14 +2,14 @@
 
 import type { JSX } from 'preact';
 import type { App } from '../api/types';
-import { canAct, canChange, clock, looked, now } from '../lib/live';
+import { canAct, canChange, clock, now } from '../lib/live';
 import { change, saved } from '../lib/settings';
-import { ago, DAY } from '../lib/time';
+import { DAY } from '../lib/time';
 import { outages, percentUp, sayPercent } from '../lib/uptime';
 import { shortImage } from '../lib/words';
 import { attempt, options, Select } from '../parts/controls';
 import { stretches } from './state';
-import { goBack, lookNow } from './update';
+import { goBack, NewVersion } from './update';
 
 const RULES = options({
   '': 'As in Settings',
@@ -45,14 +45,7 @@ export function Versions({ app }: { app: App }): JSX.Element {
     );
   return (
     <div class="versions">
-      {canAct.value && looked.value && (u?.new || u?.bigger) && (
-        <div class="row">
-          <span class="mute">Looked for a new version {ago(now.value - Date.parse(looked.value))}</span>
-          <button type="button" class="button" onClick={lookNow}>
-            Look now
-          </button>
-        </div>
-      )}
+      <NewVersion app={app} />
       {canChange.value && (
         <label class="inline">
           <strong>When there’s a new version</strong>

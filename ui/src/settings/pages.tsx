@@ -308,7 +308,7 @@ function appearance(s: Settings): Block[] {
         {
           kind: 'switch',
           label: 'Moving background',
-          hint: 'A container port with your apps on it, and a torch that looks along them',
+          hint: 'A container port, and a torch that looks along it',
           value: !l.plain,
           set: (v) => set((x) => (x.plain = !v)),
         },

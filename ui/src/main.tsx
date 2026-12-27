@@ -16,16 +16,15 @@ import './styles/lists.css';
 import './styles/groups.css';
 import './styles/checks.css';
 
-import { computed, signal } from '@preact/signals';
+import { signal } from '@preact/signals';
 import { type JSX, render } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { api, session } from './api/client';
 import { Dashboard } from './dashboard/dashboard';
-import { apps, forget, hello, look, watch } from './lib/live';
+import { forget, hello, look, watch } from './lib/live';
 import { parts } from './lib/router';
 import { wantedTheme } from './lib/screen';
 import { loadSettings, saved } from './lib/settings';
-import { isBad, isHost } from './lib/words';
 import { Backdrop } from './parts/backdrop';
 import { Confirm, say, Toast } from './parts/controls';
 import { Shell } from './parts/shell';
@@ -55,13 +54,6 @@ session.lost = () => {
 
 document.addEventListener('visibilitychange', () => watch(!!hello.value?.me));
 
-/** What the containers behind the pages are called: the apps, and which of them are down. */
-const labels = computed(() =>
-  apps.value
-    .filter((a) => !isHost(a))
-    .map((a) => ({ name: a.name.slice(a.name.indexOf('/') + 1), light: isBad(a) ? 'bad' : a.state === 'healthy' ? 'good' : '' }) as const),
-);
-
 function App(): JSX.Element | null {
   const inside = !!hello.value?.me;
   useEffect(() => {
@@ -80,7 +72,7 @@ function App(): JSX.Element | null {
   const [page] = parts();
   return (
     <>
-      {!look.value.plain && <Backdrop labels={labels.value} faint />}
+      {!look.value.plain && <Backdrop faint />}
       <Shell page={page === 'settings' ? 'settings' : 'dashboard'}>{page === 'settings' ? <SettingsPage /> : <Dashboard />}</Shell>
       <Toast />
       <Confirm />

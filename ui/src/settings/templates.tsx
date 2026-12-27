@@ -20,7 +20,7 @@ const KINDS: Kind[] = [
 ];
 
 const FACTS: [string, string, string][] = [
-  ['ContainerName', 'App', 'sonarr'],
+  ['ContainerName', 'App', 'photos'],
   ['Reason', 'What is wrong', 'unhealthy, and every try was used'],
   ['RuleName', 'Check', 'Media stack'],
   ['Action', 'Action', 'restart'],

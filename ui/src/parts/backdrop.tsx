@@ -5,13 +5,16 @@
 
 import type { JSX } from 'preact';
 import { width } from '../lib/screen';
-import { BOX, containers, cranes, GROUND, HEIGHT, type Label } from './port';
+import { BOX, containers, cranes, GROUND, HEIGHT } from './port';
 
 const SKY = 1600; // the clouds repeat after this many pixels
 const PHONE_SCALE = 0.7;
 
-/** Names for before anyone has signed in: a stranger must not learn what runs here. */
-const MADE_UP: Label[] = [
+/**
+ * What is written on the containers: plain words, and never the apps that run here. Those can be the names of
+ * products, and a picture of the page would give them away.
+ */
+const NAMES = [
   'web',
   'photos',
   'database',
@@ -36,12 +39,12 @@ const MADE_UP: Label[] = [
   'camera',
   'metrics',
   'printer',
-].map((name, i) => ({ name, light: i === 9 ? 'bad' : 'good' }));
+];
 
-export function Backdrop(p: { labels?: Label[]; faint?: boolean }): JSX.Element {
+export function Backdrop(p: { faint?: boolean }): JSX.Element {
   const scale = width.value < 700 ? PHONE_SCALE : 1,
     across = Math.ceil(width.value / scale);
-  const yard = (lit: boolean) => <Port width={across} scale={scale} labels={p.labels ?? MADE_UP} lit={lit} />;
+  const yard = (lit: boolean) => <Port width={across} scale={scale} lit={lit} />;
   return (
     <div class={`backdrop ${p.faint ? 'faint' : ''}`} aria-hidden="true">
       <div class="stars" />
@@ -54,7 +57,7 @@ export function Backdrop(p: { labels?: Label[]; faint?: boolean }): JSX.Element 
   );
 }
 
-function Port(p: { width: number; scale: number; labels: Label[]; lit: boolean }): JSX.Element {
+function Port(p: { width: number; scale: number; lit: boolean }): JSX.Element {
   return (
     <svg
       aria-hidden="true"
@@ -64,19 +67,15 @@ function Port(p: { width: number; scale: number; labels: Label[]; lit: boolean }
       height={HEIGHT * p.scale}
     >
       {!p.lit && cranes(p.width).map((x) => <Crane key={x} x={x} />)}
-      {containers(p.width, p.labels).map((c) => (
+      {containers(p.width, NAMES).map((c) => (
         <g key={`${c.x} ${c.y}`} transform={`translate(${c.x} ${c.y})`}>
           <rect class={`tint-${c.tint}`} width={BOX.width - 8} height={BOX.height - 2} rx="3" />
           <path class="ribs" d={RIBS} />
-          {c.name && (
-            <>
-              <rect class="plate" x="16" y="19" width={c.name.length * 7.6 + 14} height="22" rx="2" />
-              <text x="22" y="35">
-                {c.name}
-              </text>
-              {c.light && <circle class={c.light} cx="144" cy="14" r="4.5" />}
-            </>
-          )}
+          <rect class="plate" x="16" y="19" width={c.name.length * 7.6 + 14} height="22" rx="2" />
+          <text x="22" y="35">
+            {c.name}
+          </text>
+          <circle class="light" cx="144" cy="14" r="4.5" />
         </g>
       ))}
       <rect class="quay" y={GROUND} width={p.width} height={HEIGHT - GROUND} />

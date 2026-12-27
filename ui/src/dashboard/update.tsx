@@ -1,4 +1,4 @@
-// The card under an app's name: which version it runs, and the one thing to do about it.
+// The line under an app's name: which version it runs, and the one thing to do about it.
 
 import type { ComponentChildren, JSX } from 'preact';
 import { api } from '../api/client';
@@ -10,7 +10,7 @@ import { releaseNotes, type Situation, situation } from '../lib/update';
 import { outages } from '../lib/uptime';
 import { shortImage } from '../lib/words';
 import { attempt, confirm } from '../parts/controls';
-import { Again, type Icon, Right, Tick, Tools, Undo, Up, Warn } from '../parts/icons';
+import { Again, type Icon, Tick, Tools, Undo, Up, Warn } from '../parts/icons';
 import type { Colour } from '../parts/picture';
 import { install } from './list';
 import { stretches } from './state';
@@ -43,55 +43,45 @@ export async function goBack(app: App, n: number, to: string): Promise<void> {
   }
 }
 
-export const lookNow = () => attempt(api.look, 'Looking for new versions.').then(lookSoon);
+const lookNow = () => attempt(api.look, 'Looking for new versions.').then(lookSoon);
 
-interface Card {
+interface Line {
   colour: Colour;
   icon: Icon;
   tag: string;
   to?: string;
   note: string;
-  buttons?: ComponentChildren;
-  part?: number; // how far it is, from 0 to 1
+  button?: ComponentChildren;
+  far?: string; // how far it is
 }
 
-export function UpdateCard({ app }: { app: App }): JSX.Element {
-  const c = card(app, situation(app, worse(app), !!looked.value)),
+export function UpdateLine({ app }: { app: App }): JSX.Element {
+  const s = situation(app, worse(app), !!looked.value),
+    c = line(app, s),
     runs = shortImage(app.image),
     to = c.to && shortImage(c.to);
   return (
     <section class={`update ${c.colour}`} aria-label="Version">
+      <span class="picture" aria-hidden="true">
+        <c.icon size={20} />
+      </span>
       <div class="grow">
-        <p class="update-tag">
-          <c.icon />
+        <strong>
           {c.tag}
+          {to && to !== runs && `: ${to}`}
+        </strong>
+        <p>
+          {s.is === 'latest' ? `${runs}. ` : `You’re on ${runs}. `}
+          {c.note}
         </p>
-        <p class="update-version">
-          {to && to !== runs ? (
-            <>
-              <span class="mute">{runs}</span>
-              <Right />
-              <span class="unseen">to</span>
-              {to}
-            </>
-          ) : (
-            runs
-          )}
-        </p>
-        <p class="mute small">{c.note}</p>
-        {c.part !== undefined && (
-          <div class="update-bar" role="progressbar" aria-label="Health checks passed" aria-valuenow={Math.round(c.part * 100)}>
-            <span style={{ transform: `scaleX(${c.part})` }} />
-          </div>
-        )}
       </div>
-      {canAct.value && c.buttons && <div class="update-buttons">{c.buttons}</div>}
+      {c.far ? <strong class="update-far">{c.far}</strong> : canAct.value && c.button}
     </section>
   );
 }
 
-/** What the card says and offers in each situation. */
-function card(app: App, s: Situation): Card {
+/** What the line says and offers in each situation. The rest is on the Versions tab. */
+function line(app: App, s: Situation): Line {
   const u = app.update,
     runs = shortImage(app.image);
   switch (s.is) {
@@ -101,10 +91,8 @@ function card(app: App, s: Situation): Card {
         icon: Again,
         tag: 'Updating now',
         to: s.to,
-        note: s.passed
-          ? `Started. Passed ${s.passed} of ${s.of} health checks.`
-          : `The old one is kept until the new one passes ${s.of} health checks.`,
-        part: s.passed / s.of,
+        note: 'The old one is kept until the new one is healthy.',
+        far: `${s.passed} of ${s.of} checks`,
       };
     case 'queued':
       return { colour: 'blue', icon: Again, tag: 'Waiting its turn', to: s.to, note: 'Updates go in one at a time.' };
@@ -114,7 +102,7 @@ function card(app: App, s: Situation): Card {
         icon: Warn,
         tag: `Worse since the update from ${shortImage(s.last.from)}`,
         note: s.text,
-        buttons: <Main press={() => goBack(app, 0, s.last.from)}>Go back to {shortImage(s.last.from)}</Main>,
+        button: <Main press={() => goBack(app, 0, s.last.from)}>Go back to {shortImage(s.last.from)}</Main>,
       };
     case 'undone':
       return {
@@ -122,8 +110,8 @@ function card(app: App, s: Situation): Card {
         icon: Undo,
         tag: 'Update undone',
         to: s.to,
-        note: `${sentence(s.why || 'it didn’t work')} So ${runs} is back.`,
-        buttons: <Offer app={app} to={s.to} main={<Main press={() => (s.big ? review(app) : install(app, s.to))}>Try again</Main>} />,
+        note: `${sentence(s.why || 'it didn’t work')} The old one is back.`,
+        button: <Main press={() => (s.big ? review(app) : install(app, s.to))}>Try again</Main>,
       };
     case 'elsewhere':
       return {
@@ -132,18 +120,12 @@ function card(app: App, s: Situation): Card {
         tag: s.keeper ? `Update in ${s.keeper}` : 'Update it where it’s set up',
         to: s.to,
         note: s.keeper ? `${s.keeper} sets this version, so change it there.` : 'Chowkidar may not change this app.',
-        buttons: (
-          <Offer
-            app={app}
-            to={s.to}
-            main={
-              s.forced && (
-                <button type="button" class="button" onClick={() => anyway(app, s.to, s.keeper)}>
-                  Install anyway
-                </button>
-              )
-            }
-          />
+        button: s.forced ? (
+          <button type="button" class="button" onClick={() => anyway(app, s.to, s.keeper)}>
+            Install anyway
+          </button>
+        ) : (
+          <Notes app={app} />
         ),
       };
     case 'ready':
@@ -154,7 +136,7 @@ function card(app: App, s: Situation): Card {
           tag: 'Big version',
           to: s.to,
           note: `${s.database ? 'A database: its data is copied first. ' : ''}It waits for you.`,
-          buttons: <Offer app={app} to={s.to} main={<Main press={() => review(app)}>Review</Main>} />,
+          button: <Main press={() => review(app)}>Review</Main>,
         };
       return {
         colour: 'blue',
@@ -162,7 +144,7 @@ function card(app: App, s: Situation): Card {
         tag: shortImage(s.to) === runs ? 'Newer build ready' : 'Update ready',
         to: s.to,
         note: `${found(u?.seen)}${s.database ? 'A database: its data is copied first.' : 'Goes back by itself if it isn’t healthy.'}`,
-        buttons: <Offer app={app} to={s.to} main={<Main press={() => install(app, s.to)}>Update</Main>} />,
+        button: <Main press={() => install(app, s.to)}>Update</Main>,
       };
     case 'unknown':
       return {
@@ -170,7 +152,7 @@ function card(app: App, s: Situation): Card {
         icon: Warn,
         tag: 'Can’t tell if it’s the latest',
         note: `${s.why}.`,
-        buttons: !s.login ? (
+        button: !s.login ? (
           <Look />
         ) : (
           canChange.value && (
@@ -186,7 +168,7 @@ function card(app: App, s: Situation): Card {
         icon: Tick,
         tag: 'Up to date',
         note: `Checked ${ago(now.value - Date.parse(looked.value!))}. ${lastly(u?.past?.[0])}`,
-        buttons: <Look />,
+        button: <Look />,
       };
   }
 }
@@ -203,22 +185,37 @@ const Look = () => (
   </button>
 );
 
-/** The buttons of a version that is there to be had. */
-function Offer(p: { app: App; to: string; main: ComponentChildren }): JSX.Element {
-  const notes = releaseNotes(p.app.labels);
-  const skip = () => attempt(() => api.updateSkip(p.app.host, p.app.name), 'Skipped. You’ll hear about the next one.').then(lookSoon);
+/** Leads to what the makers of an app say is new, when that is known. */
+function Notes({ app }: { app: App }): JSX.Element | null {
+  const notes = releaseNotes(app.labels);
+  return notes ? (
+    <a class="button" href={notes} target="_blank" rel="noreferrer">
+      What’s new
+    </a>
+  ) : null;
+}
+
+/** For the Versions tab: everything else that can be done about a new version. */
+export function NewVersion({ app }: { app: App }): JSX.Element | null {
+  const to = app.update?.new || app.update?.bigger;
+  if (!to || !looked.value) return null;
+  const skip = () => attempt(() => api.updateSkip(app.host, app.name), 'Skipped. You’ll hear about the next one.').then(lookSoon);
   return (
-    <>
-      {p.main}
-      {notes && (
-        <a class="button" href={notes} target="_blank" rel="noreferrer">
-          What’s new
-        </a>
+    <div class="new-version">
+      <div class="grow">
+        <strong>{shortImage(to)} is there</strong>
+        <p class="mute small">Looked {ago(now.value - Date.parse(looked.value))}</p>
+      </div>
+      <Notes app={app} />
+      {canAct.value && (
+        <>
+          <Look />
+          <button type="button" class="button plain" aria-label={`Skip ${shortImage(to)}`} onClick={skip}>
+            Skip
+          </button>
+        </>
       )}
-      <button type="button" class="button plain" aria-label={`Skip ${shortImage(p.to)}`} onClick={skip}>
-        Skip
-      </button>
-    </>
+    </div>
   );
 }
 

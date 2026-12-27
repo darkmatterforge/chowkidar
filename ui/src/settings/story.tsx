@@ -8,17 +8,17 @@ export function Story({ level }: { level: string }): JSX.Element {
   const steps = [
     {
       when: 'Something breaks',
-      title: quiet ? '' : 'sonarr is unhealthy',
+      title: quiet ? '' : 'photos is unhealthy',
       text: all ? 'Trying to fix it, try 1.' : 'Trying to fix it.',
       tone: 'down',
     },
     {
       when: 'It fixes itself',
-      title: quiet ? '' : 'sonarr is fine again',
+      title: quiet ? '' : 'photos is fine again',
       text: 'It took one try and 6 minutes. This replaces the message before.',
       tone: 'ok',
     },
-    { when: 'Or it can’t be fixed', title: 'sonarr needs you', text: 'Unhealthy, and every try was used. Since 14:05.', tone: 'down' },
+    { when: 'Or it can’t be fixed', title: 'photos needs you', text: 'Unhealthy, and every try was used. Since 14:05.', tone: 'down' },
   ];
   return (
     <div class="panel story" aria-live="polite">

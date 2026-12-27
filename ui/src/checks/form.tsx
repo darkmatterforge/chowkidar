@@ -318,9 +318,9 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
           <Text
             wide
             label="Names, separated by commas"
-            hint="Part of a name is enough. Any you add later that match are covered too. On Kubernetes a name has its namespace in front, as in media/plex"
+            hint="Part of a name is enough. Any you add later that match are covered too. On Kubernetes a name has its namespace in front, as in media/photos"
             value={typed}
-            placeholder="plex, radarr, sonarr"
+            placeholder="photos, music, backup"
             list={apps.value.filter((a) => !a.kind).map((a) => a.name)}
             set={(v) => {
               setTyped(v);
