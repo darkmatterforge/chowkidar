@@ -79,6 +79,17 @@ a.tool:hover,
   font-weight: 700;
 }
 
+.outdated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: var(--up-back);
+  font-weight: 600;
+}
+
 .alerts {
   position: absolute;
   top: 100%;

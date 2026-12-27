@@ -66,6 +66,7 @@ export interface Apps {
   trouble: Record<string, string>;
   sent: Record<string, number>;
   windows: OpenWindow[];
+  version: string; // of the server, which may be newer than this page
   watchOnly: boolean; // this copy does and sends nothing by itself
 }
 

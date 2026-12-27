@@ -12,6 +12,14 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 const toast = (page: Page, text: string | RegExp) => expect(page.locator('.toast')).toContainText(text);
 
+test('an app without a check offers one, already filled in', async ({ page }) => {
+  await page.goto('/apps/local/e2e-good');
+  await page.getByRole('button', { name: 'Setup' }).click();
+  await page.getByRole('link', { name: 'Add a check for it' }).click();
+  await expect(page.getByRole('heading', { name: 'Add a check' })).toBeVisible();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('e2e-good');
+});
+
 test('a check finds containers, and fixes the one that is sick', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/settings/checks/new');

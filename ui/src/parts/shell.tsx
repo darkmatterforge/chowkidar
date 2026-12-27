@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { api } from '../api/client';
 import type { Alert } from '../api/types';
-import { alerts, clock, forget, hello, lookSoon, now } from '../lib/live';
+import { alerts, clock, forget, hello, lookSoon, now, outdated } from '../lib/live';
 import { appPath, go, link } from '../lib/router';
 import { flipTheme } from '../lib/screen';
 import { loadSettings } from '../lib/settings';
@@ -53,6 +53,14 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
         )}
         {open && <Alerts close={() => setOpen(false)} />}
       </header>
+      {outdated.value && (
+        <div class="outdated" role="status">
+          <span>Chowkidar was updated while this page was open.</span>
+          <button type="button" class="button" onClick={() => location.reload()}>
+            Load the new pages
+          </button>
+        </div>
+      )}
       {p.children}
       <footer class="bottom">
         <span>Chowkidar {hello.value?.version}</span>

@@ -8,9 +8,9 @@ export const path = signal(location.pathname);
 window.addEventListener('popstate', () => (path.value = location.pathname));
 
 export function go(to: string, replace = false): void {
-  if (to === path.value) return;
+  if (to === location.pathname + location.search) return;
   history[replace ? 'replaceState' : 'pushState'](null, '', to);
-  path.value = to;
+  path.value = location.pathname; // without what follows a question mark
 }
 
 /** For a link: goes there without loading the page again, unless a new tab is wanted. */

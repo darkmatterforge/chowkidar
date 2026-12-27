@@ -110,7 +110,7 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		}
 	}
 	trouble, _ := s.parts.Voice.Trouble()
-	return answer(w, map[string]any{"apps": out, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "watchOnly": s.parts.WatchOnly, "sent": s.parts.Voice.Sent()})
+	return answer(w, map[string]any{"apps": out, "version": s.parts.Version, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "watchOnly": s.parts.WatchOnly, "sent": s.parts.Voice.Sent()})
 }
 
 // hostView shows a host as one more row. It has no name of its own among the apps.
