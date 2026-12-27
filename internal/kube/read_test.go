@@ -81,6 +81,12 @@ func TestReading(t *testing.T) {
 	}
 }
 
+func TestPlumbingIsLeftOut(t *testing.T) {
+	if !parse[workload](t, `{"metadata":{"labels":{"svccontroller.k3s.cattle.io/svcname":"traefik"}}}`).plumbing() || parse[workload](t, `{"metadata":{"labels":{"app":"web"}}}`).plumbing() {
+		t.Error("only what k3s made for a load balancer is left out")
+	}
+}
+
 func TestKeeperAndMain(t *testing.T) {
 	for text, want := range map[string]string{
 		`{"metadata":{"annotations":{"argocd.argoproj.io/tracking-id":"x"}}}`:                                                "Argo CD",

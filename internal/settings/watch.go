@@ -88,6 +88,9 @@ func (c Check) fit(a rules.App, f rules.Facts) rules.Fit {
 	if m.empty() || len(c.Hosts) > 0 && !slices.Contains(c.Hosts, a.Host) {
 		return rules.No
 	}
+	if m.Rest {
+		return rules.Rest
+	}
 	if len(m.Names) > 0 && !slices.ContainsFunc(m.Names, func(n string) bool { return strings.Contains(a.Name, n) }) {
 		return rules.No
 	}
@@ -127,15 +130,16 @@ func (s Settings) GroupOf(a rules.App, f rules.Facts, checkID string) string {
 	if s.Groups.By == "none" {
 		return ""
 	}
+	space, _, cluster := strings.Cut(a.Name, "/")
+	if cluster && a.Host != Outside && f.Labels["com.chowkidar.group"] == "" {
+		return space // on Kubernetes, the namespace
+	}
 	if s.Groups.By == "label" {
-		for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace", "app.kubernetes.io/part-of"} {
+		for _, l := range []string{"com.chowkidar.group", "sky.group", "com.docker.compose.project", "com.docker.stack.namespace"} {
 			if g := f.Labels[l]; g != "" {
 				return g
 			}
 		}
-	}
-	if space, _, ok := strings.Cut(a.Name, "/"); ok && a.Host != Outside {
-		return space // on Kubernetes, the namespace
 	}
 	word, _, _ := strings.Cut(strings.ReplaceAll(a.Name, "_", "-"), "-")
 	return word

@@ -170,13 +170,30 @@ func TestASickVersionGoesBackAndIsNotTriedAgain(t *testing.T) {
 	}
 	r.at("03:01", 2)
 	r.did("")
-	if err := r.Install(rules.App{Host: "tower", Name: "web"}, "web:2.0"); err != nil {
+	if err := r.Install(rules.App{Host: "tower", Name: "web"}, "web:2.0", "ashish"); err != nil {
 		t.Fatal(err)
 	}
 	r.at("12:00", 2)
 	r.did("pull web:2.0; replace web; keep web") // someone said so, at any hour
 	r.Tidy(t.Context(), time.Now().Add(8*24*time.Hour))
 	r.did("clean id of web:1.0")
+}
+
+func TestAskingTwiceInstallsOnce(t *testing.T) {
+	r, web := newRig(t, map[string]string{"web": "web:1.0"}), rules.App{Host: "tower", Name: "web"}
+	r.at("12:00", 0)
+	for range 2 {
+		if err := r.Install(web, "web:1.1", "ashish"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.at("12:01", 0)
+	r.did("pull web:1.1; replace web; keep web")
+	if err := r.Install(web, "web:1.1", "ashish"); err != nil { // an old page, still showing the button
+		t.Fatal(err)
+	}
+	r.at("12:02", 0)
+	r.did("")
 }
 
 func TestAFailedDownloadIsTriedAgain(t *testing.T) {

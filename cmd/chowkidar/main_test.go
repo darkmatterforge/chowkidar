@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"chowkidar/internal/web"
 	"time"
 )
 
@@ -26,7 +28,7 @@ func TestIsNewer(t *testing.T) {
 	defer srv.Close()
 	r := &releases{client: srv.Client(), address: srv.URL}
 	r.ask(t.Context())
-	if r.latest.Load() != "9.0.0" {
+	if got, _ := r.latest.Load().(web.Release); got.Version != "9.0.0" {
 		t.Error(r.latest.Load())
 	}
 }

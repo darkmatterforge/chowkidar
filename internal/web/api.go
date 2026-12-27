@@ -33,7 +33,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) error {
 		button = or(set.SignIn.SSO.Name, "single sign-on")
 	}
 	return answer(w, map[string]any{
-		"version": s.parts.Version, "signedIn": s.signedIn(r), "first": !set.SignIn.Off && set.SignIn.User == "", "open": set.SignIn.Off, "look": set.Look, "sso": button,
+		"version": s.parts.Version, "newer": s.parts.Newer(), "signedIn": s.signedIn(r), "first": !set.SignIn.Off && set.SignIn.User == "", "open": set.SignIn.Off, "look": set.Look, "sso": button,
 	})
 }
 
@@ -348,7 +348,8 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) error {
 	case in.Back != nil:
 		err = up.Back(r.Context(), a, *in.Back)
 	default:
-		err = up.Install(a, in.Image)
+		who, _ := s.visitor(r)
+		err = up.Install(a, in.Image, who)
 	}
 	if err != nil {
 		return refuse(http.StatusNotFound, sentence(err))

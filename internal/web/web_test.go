@@ -101,7 +101,7 @@ func newRig(t *testing.T) *rig {
 	}
 	w := watch.New(file, fakeDoer{r.did}, func() watch.Setup { return keep.Get().Watch(time.Now()) }, quiet, voice.Hear, 1, fakeHost{})
 	w.Pass(ctx, fakeHost{}, time.Second)
-	r.parts = Parts{Settings: keep, File: file, Watcher: w, Outside: r.out, Voice: voice, Updates: up, Web: http.DefaultClient, Log: quiet, Version: "1.0", Newer: func() string { return "" },
+	r.parts = Parts{Settings: keep, File: file, Watcher: w, Outside: r.out, Voice: voice, Updates: up, Web: http.DefaultClient, Log: quiet, Version: "1.0", Newer: func() *Release { return nil },
 		Pages: fstest.MapFS{"index.html": {Data: []byte("<title>page</title>")}, "app.js": {Data: []byte("js")}},
 		TryHost: func(_ context.Context, h settings.Host) (int, error) {
 			_, err := docker.New(docker.Config{Address: h.Address})
@@ -329,7 +329,7 @@ func TestTheBell(t *testing.T) {
 	}
 	r.want(200, `"read":true`, "POST", "/api/alerts", `{"read":["`+list[0].ID+`"]}`)
 	r.want(200, "[]", "POST", "/api/alerts", `{"gone":["`+list[0].ID+`"]}`)
-	r.server.parts.Newer = func() string { return "1.1" }
+	r.server.parts.Newer = func() *Release { return &Release{Version: "1.1"} }
 	err := r.keep.Change(t.Context(), func(s *settings.Settings) error {
 		s.Windows = []maintenance.Window{{ID: "w1", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"}}
 		return nil

@@ -65,7 +65,8 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 			all = append(all, alert{ID: "agent " + a.ID + " " + trouble[a.ID], Bad: true, Say: a.Name + " isn’t getting messages", More: trouble[a.ID], Page: page, Agent: a.ID, Paused: held[a.ID]})
 		}
 	}
-	if v := s.parts.Newer(); v != "" {
+	if new := s.parts.Newer(); new != nil {
+		v := new.Version
 		all = append(all, alert{ID: "release " + v, Say: "Chowkidar " + v + " is out", More: "You’re on " + s.parts.Version + "."})
 	}
 	all = append(all, maintained(set, time.Now())...)

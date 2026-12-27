@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -200,13 +201,24 @@ func (r *Runner) summary(ctx context.Context, s settings.Settings, now time.Time
 	made, err := r.file.History(ctx, store.Page{Limit: dayRows})
 	if err == nil {
 		var spans []store.Span
-		if spans, err = r.file.Spans(ctx, from); err == nil {
+		if spans, err = r.checked(ctx, from); err == nil {
 			r.desk.Announce(r.desk.Recap(made, spans, from, now, r.More(), s), nil, s)
 		}
 	}
 	if err != nil {
 		r.log.Error("could not write the daily summary", "err", err)
 	}
+}
+
+// checked is the uptime of the apps a check covers. The others are measured too, but only
+// for the dashboard.
+func (r *Runner) checked(ctx context.Context, from time.Time) ([]store.Span, error) {
+	spans, err := r.file.Spans(ctx, from)
+	if err != nil {
+		return nil, err
+	}
+	known, err := r.file.Records(ctx)
+	return slices.DeleteFunc(spans, func(sp store.Span) bool { _, ok := known[sp.App]; return !ok }), err
 }
 
 func (r *Runner) save(ctx context.Context) {

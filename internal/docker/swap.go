@@ -80,6 +80,11 @@ func (h *Host) Replace(ctx context.Context, app, image string, copyData bool) er
 		return err
 	}
 	create.Name = app
+	if copyData {
+		if err := h.help(ctx, old.Image, "command -v find && command -v cp && command -v rm", nil); err != nil {
+			return errors.New("its image has no tools to copy its data with, so it can't be updated safely from here. Nothing was stopped")
+		}
+	}
 	if _, err := h.api.ContainerStop(ctx, old.ID, client.ContainerStopOptions{}); err != nil {
 		return err
 	}
@@ -247,7 +252,7 @@ func (h *Host) copyData(ctx context.Context, old container.InspectResponse, back
 				return err
 			}
 		}
-		if err := h.copyOne(ctx, old.Image, from, to); err != nil {
+		if err := h.help(ctx, old.Image, copyScript, []string{from + ":/from:ro", to + ":/to"}); err != nil {
 			return err
 		}
 	}
@@ -256,10 +261,11 @@ func (h *Host) copyData(ctx context.Context, old container.InspectResponse, back
 
 const copyScript = `cd /to && find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + && cp -a /from/. /to/`
 
-func (h *Host) copyOne(ctx context.Context, image, from, to string) error {
+// help runs a small script as root in the app's own image, with nothing but the given folders.
+func (h *Host) help(ctx context.Context, image, script string, binds []string) error {
 	made, err := h.api.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Config:     &container.Config{Image: image, Entrypoint: []string{"sh", "-c", copyScript}, User: "0:0", Labels: map[string]string{helperLabel: "copy"}},
-		HostConfig: &container.HostConfig{Binds: []string{from + ":/from:ro", to + ":/to"}, NetworkMode: "none"},
+		Config:     &container.Config{Image: image, Entrypoint: []string{"sh", "-c", script}, User: "0:0", Labels: map[string]string{helperLabel: "copy"}},
+		HostConfig: &container.HostConfig{Binds: binds, NetworkMode: "none"},
 	})
 	if err != nil {
 		return err
@@ -274,7 +280,7 @@ func (h *Host) copyOne(ctx context.Context, image, from, to string) error {
 	select {
 	case end := <-wait.Result:
 		if end.StatusCode != 0 {
-			return fmt.Errorf("copying ended with code %d", end.StatusCode)
+			return fmt.Errorf("it ended with code %d", end.StatusCode)
 		}
 		return nil
 	case err := <-wait.Error:

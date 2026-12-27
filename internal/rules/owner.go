@@ -25,6 +25,7 @@ type Fit int
 
 const (
 	No     Fit = iota
+	Rest       // only when no other check does
 	Covers     // one of several
 	Own        // written for this app alone
 )
@@ -55,10 +56,10 @@ type Window struct {
 }
 
 // Owner returns the one check that may act on the app: a check written for that
-// app alone, or else the first in the list that covers it. Pausing a check does
+// app alone, or else the first in the list that covers it, or else one for whatever is left. Pausing a check does
 // not hand its apps to the next one; turning it off does.
 func Owner(checks []Check, a App, f Facts) (Check, bool) {
-	first := -1
+	first, rest := -1, -1
 	for i, c := range checks {
 		if c.Off {
 			continue
@@ -70,7 +71,14 @@ func Owner(checks []Check, a App, f Facts) (Check, bool) {
 			if first < 0 {
 				first = i
 			}
+		case Rest:
+			if rest < 0 {
+				rest = i
+			}
 		}
+	}
+	if first < 0 {
+		first = rest
 	}
 	if first < 0 {
 		return Check{}, false

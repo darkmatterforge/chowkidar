@@ -142,6 +142,12 @@ func (w *workload) main() *container {
 	return &list[0]
 }
 
+// plumbing says whether the cluster made this by itself: k3s runs a small DaemonSet for
+// every load balancer, which would bury the apps people know.
+func (w *workload) plumbing() bool {
+	return w.Metadata.Labels["svccontroller.k3s.cattle.io/svcname"] != ""
+}
+
 // keeper names the tool that sets the workload's version from somewhere else, and so
 // would undo a change made here.
 func (w *workload) keeper() string {

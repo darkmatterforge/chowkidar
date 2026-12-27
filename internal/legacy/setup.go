@@ -72,7 +72,9 @@ func (m *mover) server() {
 	s.WebTimeout = seconds(o.HTTPClientTimeoutSeconds, s.WebTimeout)
 	s.IdleConns, s.IdlePerHost = or(o.HTTPMaxIdleConns, s.IdleConns), or(o.HTTPMaxIdleConnsPerHost, s.IdlePerHost)
 	s.IdleFor = seconds(o.HTTPIdleConnTimeoutSeconds, s.IdleFor)
-	s.ScheduleZone = m.zone(o.ServerTimezone, s.ScheduleZone)
+	if o.ServerTimezone != "UTC" { // what every old install had, so nobody chose it
+		s.ScheduleZone = m.zone(o.ServerTimezone, s.ScheduleZone)
+	}
 
 	l := &m.new.Look
 	l.Zone = m.zone(o.DisplayTimezone, "")

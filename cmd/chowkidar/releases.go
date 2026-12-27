@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"chowkidar/internal/web"
 )
 
 const latestRelease = "https://api.github.com/repos/darkmatterforge/chowkidar/releases/latest"
@@ -46,20 +48,20 @@ func (r *releases) ask(ctx context.Context) {
 	}
 	defer func() { _ = res.Body.Close() }()
 	var got struct {
-		Tag string `json:"tag_name"`
+		Tag string    `json:"tag_name"`
+		At  time.Time `json:"published_at"`
 	}
 	if res.StatusCode == http.StatusOK && json.NewDecoder(res.Body).Decode(&got) == nil {
-		r.latest.Store(strings.TrimPrefix(got.Tag, "v"))
+		r.latest.Store(web.Release{Version: strings.TrimPrefix(got.Tag, "v"), At: got.At})
 	}
 }
 
-// newer returns the latest release when it is newer than this one.
-func (r *releases) newer() string {
-	latest, _ := r.latest.Load().(string)
-	if isNewer(latest, version) {
-		return latest
+// newer returns the latest release when it is newer than this one, or nil.
+func (r *releases) newer() *web.Release {
+	if latest, ok := r.latest.Load().(web.Release); ok && isNewer(latest.Version, version) {
+		return &latest
 	}
-	return ""
+	return nil
 }
 
 func isNewer(latest, now string) bool {

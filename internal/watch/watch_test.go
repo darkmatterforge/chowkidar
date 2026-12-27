@@ -243,6 +243,40 @@ func TestAnAnswerIsJudgedOnce(t *testing.T) {
 	}
 }
 
+func TestAppsWithoutACheckAreMeasuredQuietly(t *testing.T) {
+	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Good, "off": rules.StoppedClean}}
+	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)
+	r.setup.Checks = nil
+	moods := func() (list []rules.Mood) {
+		spans, _ := r.file.Spans(t.Context(), time.Time{})
+		for _, sp := range spans {
+			if sp.App.Name == "web" {
+				list = append(list, sp.Mood)
+			}
+			if sp.App.Name == "off" && sp.Mood != rules.Unmeasured {
+				t.Error("a stopped app was measured")
+			}
+		}
+		return list
+	}
+	r.minutes(3)
+	h.apps["web"] = rules.Bad
+	r.minutes(2)
+	h.apps["web"] = rules.Good // it was only starting again
+	r.minutes(3)
+	if got := moods(); len(got) != 1 || got[0] != rules.Up {
+		t.Errorf("a restart counted: %v", got)
+	}
+	h.apps["web"] = rules.Bad
+	r.minutes(5)
+	if got := moods(); len(got) != 2 || got[1] != rules.Down {
+		t.Errorf("%v", got)
+	}
+	if len(h.did) != 0 || strings.Contains(r.log.String(), "FAILING") {
+		t.Errorf("something was done about it: %v\n%s", h.did, r.log.String())
+	}
+}
+
 func TestRemovedAppsAreForgotten(t *testing.T) {
 	h := &host{name: "tower", apps: map[string]rules.Result{"web": rules.Good}}
 	r := newRig(t, filepath.Join(t.TempDir(), "c.db"), h)

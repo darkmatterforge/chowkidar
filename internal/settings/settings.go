@@ -53,8 +53,8 @@ type App struct {
 // Server is about this Chowkidar itself.
 type Server struct {
 	WebAddress   string `json:"webAddress"`
-	Name         string `json:"name"` // used in messages
-	ScheduleZone string `json:"scheduleZone"`
+	Name         string `json:"name"`         // used in messages
+	ScheduleZone string `json:"scheduleZone"` // empty: UTC, until a browser says where its person is
 	StartDelay   Span   `json:"startDelay"`
 	SideBySide   int    `json:"sideBySide"` // fixes at once
 	WebTimeout   Span   `json:"webTimeout"`
@@ -215,6 +215,7 @@ type Match struct {
 	Names []string `json:"names"` // part of the name; any of them
 	Label string   `json:"label"` // part of key=value
 	Env   string   `json:"env"`   // part of NAME=value
+	Rest  bool     `json:"rest"`  // every app no other check covers
 }
 
 // Groups gathers apps on the dashboard. What is placed here wins over any label.
@@ -332,7 +333,7 @@ func Defaults() Settings {
 	c := NewCheck("", "")
 	return Settings{
 		NewChecks: Starts{Every: c.Every, BadChecks: c.BadChecks, GoodChecks: c.GoodChecks, MaxTries: c.MaxTries, Wait: c.Wait, Timeout: c.Timeout, ForgetAfter: c.ForgetAfter},
-		Server:    Server{ScheduleZone: "UTC", SideBySide: 2, WebTimeout: Span(15 * time.Second), IdleConns: 20, IdlePerHost: 10, IdleFor: Span(90 * time.Second)},
+		Server:    Server{SideBySide: 2, WebTimeout: Span(15 * time.Second), IdleConns: 20, IdlePerHost: 10, IdleFor: Span(90 * time.Second)},
 		Look:      Look{Graph: "cards", Theme: "auto", Period: "7d", GroupBy: "app", RefreshEvery: Span(30 * time.Second)},
 		Hosts:     []Host{NewHost(Local, LocalName, "/var/run/docker.sock")},
 		Groups:    Groups{By: "label"},

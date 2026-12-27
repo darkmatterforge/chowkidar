@@ -155,4 +155,4 @@ func hasPort(address string) bool {
 	return err == nil
 }
 
-func (m Match) empty() bool { return len(m.Names) == 0 && m.Label == "" && m.Env == "" }
+func (m Match) empty() bool { return !m.Rest && len(m.Names) == 0 && m.Label == "" && m.Env == "" }

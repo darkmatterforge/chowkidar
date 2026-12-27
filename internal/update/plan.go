@@ -29,7 +29,8 @@ type App struct {
 	Skipped  []string  `json:"skipped"`  // digests, and bigger versions, nobody wants
 	Past     []Change  `json:"past"`
 	Keeper   string    `json:"keeper"` // the tool that would undo an update, so none goes in by itself
-	Fixed    bool      `json:"fixed"`  // it can't be updated from here
+	Database bool      `json:"database"`
+	Fixed    bool      `json:"fixed"` // it can't be updated from here
 }
 
 // Change is one update that was made.

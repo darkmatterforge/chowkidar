@@ -27,6 +27,12 @@ import (
 	"chowkidar/internal/watch"
 )
 
+// Release is a published version of Chowkidar.
+type Release struct {
+	Version string    `json:"version"`
+	At      time.Time `json:"at"`
+}
+
 // Parts are the pieces of Chowkidar the pages show and steer.
 type Parts struct {
 	Settings *settings.Keeper
@@ -39,8 +45,8 @@ type Parts struct {
 	Log      *slog.Logger
 	Version  string
 	Pages    fs.FS
-	Newer    func() string // a newer release of Chowkidar itself, or empty
-	Begins   time.Time     // when it starts looking, for someone who made it wait after starting up
+	Newer    func() *Release // of Chowkidar itself, or nil when this is the newest
+	Begins   time.Time       // when it starts looking, for someone who made it wait after starting up
 	// WatchOnly says that nothing is done or sent by itself, for the dashboard to show.
 	WatchOnly bool
 	// TryHost connects to a host as it is typed in a form.

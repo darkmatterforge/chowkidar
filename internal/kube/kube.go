@@ -123,9 +123,10 @@ func (c *Cluster) look(ctx context.Context) (map[string]*app, error) {
 				return nil, err
 			}
 			for _, w := range list.Items {
-				w.kind = k
+				if w.kind = k; !w.plumbing() {
+					found = append(found, w)
+				}
 			}
-			found = append(found, list.Items...)
 		}
 		var list struct{ Items []*pod }
 		if err := c.api.get(ctx, "/api/v1"+in+"/pods", &list); err != nil {

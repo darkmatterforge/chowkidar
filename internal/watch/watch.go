@@ -114,6 +114,7 @@ type Watcher struct {
 	marked  map[string]marks           // by host
 	reached map[string]Reach           // how each host answered last time
 	spare   map[string]map[string]Seen // apps no check covers, by host
+	shaky   map[string]map[string]int  // how often in a row each of those looked bad
 	wake    map[string]chan struct{}   // by host, to look before its next turn
 }
 
@@ -153,7 +154,7 @@ type app struct {
 
 // New returns a watcher that runs at most `fixes` actions at a time.
 func New(m Memory, do Doer, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, reached: map[string]Reach{}, spare: map[string]map[string]Seen{}, wake: map[string]chan struct{}{}}
+	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, reached: map[string]Reach{}, spare: map[string]map[string]Seen{}, shaky: map[string]map[string]int{}, wake: map[string]chan struct{}{}}
 	for _, h := range hosts {
 		w.hosts[h.ID()], w.wake[h.ID()] = h, make(chan struct{}, 1)
 	}
@@ -219,20 +220,23 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 			}
 		}
 	}
-	spare := map[string]Seen{}
+	spare, shaky := map[string]Seen{}, map[string]int{}
 	for name, in := range seen {
 		a := rules.App{Host: h.ID(), Name: name}
 		if c, ok := setup.owner(a, in.Facts); ok {
 			w.step(ctx, a, c, in, setup, now)
 		} else {
 			spare[name] = in
+			if isDown(in.Result) {
+				shaky[name] = w.shaky[h.ID()][name] + 1
+			}
 		}
 	}
 	if err == nil {
-		w.spare[h.ID()] = spare
+		w.spare[h.ID()], w.shaky[h.ID()] = spare, shaky
 	}
 	w.forgetGone(ctx, h, seen, now)
-	w.mark(ctx, h.ID(), now)
+	w.mark(ctx, h.ID(), setup, err == nil, now)
 }
 
 // judge asks the health scripts of the apps that are running and due, and weighs their
@@ -474,12 +478,35 @@ func (w *Watcher) forgetGone(ctx context.Context, h Host, seen map[string]Seen, 
 	}
 }
 
-// mark records uptime when a mood changed, or when the last mark is getting old.
-func (w *Watcher) mark(ctx context.Context, host string, now time.Time) {
+// surelyBad is how often in a row an app without a check must look bad before it counts
+// as down, so that a restart or a new version doesn't.
+const surelyBad = 3
+
+func isDown(r rules.Result) bool {
+	return r == rules.Bad || r == rules.Restarting
+}
+
+// mark records uptime when a mood changed, or when the last mark is getting old. Apps
+// without a check are measured by what their host says, though nobody is told.
+func (w *Watcher) mark(ctx context.Context, host string, setup Setup, answered bool, now time.Time) {
 	moods := map[string]rules.Mood{"": w.reached[host].mood()} // the host itself has no name
 	for a, st := range w.apps {
 		if a.Host == host && st.seen.Equal(now) {
 			moods[a.Name] = st.record.Mood()
+		}
+	}
+	if answered {
+		for name, in := range w.spare[host] {
+			switch {
+			case setup.held(rules.App{Host: host, Name: name}, Check{}) != "":
+				moods[name] = rules.Unmeasured
+			case w.shaky[host][name] >= surelyBad:
+				moods[name] = rules.Down
+			case in.Result == rules.Good || isDown(in.Result):
+				moods[name] = rules.Up
+			default:
+				moods[name] = rules.Unmeasured
+			}
 		}
 	}
 	if last := w.marked[host]; now.Sub(last.at) < markEvery && maps.Equal(last.moods, moods) {

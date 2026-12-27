@@ -21,11 +21,15 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - What a script printed, in the app's activity
 - `WATCH_ONLY` for a second copy that restarts, updates and sends nothing by itself
 - Every page has its own address
+- Uptime for apps without a check too, and one check for whatever no other check covers
+- Groups are dragged into order, searched, and shown a page at a time
 
 ### Changed
 
 - Docker's own restart policy comes first; tries, waits and pauses survive a restart
 - An app counts as fixed only after several good checks in a row
+- Update all leaves databases out and asks first; an update that couldn't copy an app's data is refused before anything stops
+- Schedules follow the time zone of the first browser, until another is chosen
 - Passwords are always sealed; a key is made when none is given
 
 ### Removed

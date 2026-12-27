@@ -139,6 +139,8 @@ func TestFit(t *testing.T) {
 		{"a variable's name", Check{Match: Match{Env: "MODE"}}, plex, rules.Covers},
 		{"a variable's value", Check{Match: Match{Env: "MODE=slow"}}, plex, rules.No},
 		{"every part must fit", Check{Match: Match{Names: []string{"plex"}, Label: "team=web"}}, plex, rules.No},
+		{"whatever is left", Check{Match: Match{Rest: true}}, plex, rules.Rest},
+		{"whatever is left, elsewhere", Check{Hosts: []string{"edge"}, Match: Match{Rest: true}}, plex, rules.No},
 		{"nothing filled in", Check{}, plex, rules.No},
 	} {
 		if got := tc.c.fit(tc.app, f); got != tc.want {
@@ -162,6 +164,10 @@ func TestGroupOf(t *testing.T) {
 		if st.do(); s.GroupOf(a, f, "c1") != st.want {
 			t.Errorf("%q, want %q", s.GroupOf(a, f, "c1"), st.want)
 		}
+	}
+	cluster := rules.Facts{Labels: map[string]string{"app.kubernetes.io/part-of": "argocd"}}
+	if g := s.GroupOf(rules.App{Host: "home", Name: "gitops/server"}, cluster, ""); g != "gitops" {
+		t.Error(g)
 	}
 	if g := s.GroupOf(rules.App{Name: "web_api-1"}, rules.Facts{}, ""); g != "web" {
 		t.Error(g)

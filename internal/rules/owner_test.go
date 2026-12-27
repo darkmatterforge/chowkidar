@@ -12,6 +12,7 @@ func TestOwnerAndPause(t *testing.T) {
 		}
 		return No
 	}}
+	rest := Check{ID: "r", Name: "The rest", Match: func(App, Facts) Fit { return Rest }}
 	paused := func(c Check) Check { c.Paused = true; return c }
 	off := func(c Check) Check { c.Off = true; return c }
 
@@ -31,6 +32,8 @@ func TestOwnerAndPause(t *testing.T) {
 		{"pausing the app beats every check", []Check{media, own}, []App{plex}, nil, plex, "p", "you paused this app"},
 		{"the same name on another host carries on", []Check{media}, []App{{"edge", "sonarr"}}, nil, sonarr, "m", ""},
 		{"a check turned off hands on", []Check{off(own), media}, nil, nil, plex, "m", ""},
+		{"the one for the rest gives way, wherever it stands", []Check{rest, media}, nil, nil, plex, "m", ""},
+		{"and takes what is left", []Check{rest, own}, nil, nil, sonarr, "r", ""},
 		{"a host window holds everything on it", []Check{own}, nil, []Window{{Name: "Backup", Hosts: []string{"tower"}}}, plex, "p", "maintenance: Backup"},
 		{"another host's window doesn't", []Check{own}, nil, []Window{{Name: "Backup", Hosts: []string{"edge"}}}, plex, "p", ""},
 	} {

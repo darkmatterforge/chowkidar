@@ -98,7 +98,7 @@ func (u *Updater) Apps() (apps map[string]App, doing *Doing, looked time.Time) {
 	apps = map[string]App{}
 	for k, a := range u.state.Apps {
 		c := *a
-		c.Past = slices.Clone(a.Past)
+		c.Past, c.Database = slices.Clone(a.Past), IsDatabase(a.Image)
 		apps[k] = c
 	}
 	if u.state.Doing != nil {
@@ -116,8 +116,9 @@ func (u *Updater) LookNow() {
 	u.poke()
 }
 
-// Install asks for one app to run the given image, which may also be an earlier one.
-func (u *Updater) Install(a rules.App, image string) error {
+// Install asks for one app to run the given image, which may also be an earlier one. who
+// is only for the log.
+func (u *Updater) Install(a rules.App, image, who string) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	k := u.state.Apps[key(a)]
@@ -127,6 +128,10 @@ func (u *Updater) Install(a rules.App, image string) error {
 	if k.Fixed {
 		return errors.New("its host doesn't let Chowkidar change that app")
 	}
+	if d := u.state.Doing; image == k.Image && k.New != image || k.Approved == image || d != nil && d.App == a && d.To == image {
+		return nil // it runs that already, or someone pressed twice
+	}
+	u.log.Info("UPDATE ASKED", "app", a.Name, "host", a.Host, "to", image, "by", who)
 	k.Approved, k.UseID = image, ""
 	u.poke()
 	return nil
