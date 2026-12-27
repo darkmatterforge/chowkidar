@@ -46,7 +46,8 @@ func TestMarksJoinIntoSpans(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	for i, w := range want {
-		if g := got[i]; g.Mood != w.mood || g.Since.Sub(at) != time.Duration(w.from)*time.Minute || g.Until.Sub(at) != time.Duration(w.to)*time.Minute {
+		if g := got[i]; g.Mood != w.mood || g.Since.Sub(at) != time.Duration(w.from)*time.Minute ||
+			g.Until.Sub(at) != time.Duration(w.to)*time.Minute {
 			t.Errorf("span %d: %+v, want %+v", i, g, w)
 		}
 	}

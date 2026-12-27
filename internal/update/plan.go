@@ -78,7 +78,27 @@ func appOf(k string) rules.App {
 }
 
 // databases are images whose data may not survive going back.
-var databases = []string{"postgres", "postgis", "timescaledb", "pgvector", "mysql", "mariadb", "percona", "mongo", "redis", "valkey", "influxdb", "clickhouse", "elasticsearch", "opensearch", "couchdb", "cassandra", "mssql", "neo4j", "etcd"}
+var databases = []string{
+	"postgres",
+	"postgis",
+	"timescaledb",
+	"pgvector",
+	"mysql",
+	"mariadb",
+	"percona",
+	"mongo",
+	"redis",
+	"valkey",
+	"influxdb",
+	"clickhouse",
+	"elasticsearch",
+	"opensearch",
+	"couchdb",
+	"cassandra",
+	"mssql",
+	"neo4j",
+	"etcd",
+}
 
 // IsDatabase guesses from the image's name.
 func IsDatabase(image string) bool {

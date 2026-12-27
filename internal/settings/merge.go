@@ -20,7 +20,9 @@ func (s *Settings) KeepSecrets(old Settings) {
 		s.Logins[i].Password = s.Logins[i].Password.Or(find(old.Logins, func(o Login) bool { return o.ID == s.Logins[i].ID }).Password)
 	}
 	for i := range s.Registries {
-		s.Registries[i].Password = s.Registries[i].Password.Or(find(old.Registries, func(o Registry) bool { return o.ID == s.Registries[i].ID }).Password)
+		s.Registries[i].Password = s.Registries[i].Password.Or(
+			find(old.Registries, func(o Registry) bool { return o.ID == s.Registries[i].ID }).Password,
+		)
 	}
 	for i := range s.Checks {
 		c := &s.Checks[i]

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -26,7 +27,9 @@ func TestIsNewer(t *testing.T) {
 			t.Errorf("%s after %s: %v", tc.latest, tc.now, got)
 		}
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{"tag_name":"v9.0.0"}`) }))
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{"tag_name":"v9.0.0"}`) }),
+	)
 	defer srv.Close()
 	r := &releases{client: srv.Client(), address: srv.URL}
 	r.ask(t.Context())
@@ -66,6 +69,11 @@ func TestTheWholeProgram(t *testing.T) {
 			}
 			raw, _ := io.ReadAll(res.Body)
 			_ = res.Body.Close()
+			if res.StatusCode == http.StatusServiceUnavailable { // it listens before it is ready
+				last = errors.New(string(raw))
+				time.Sleep(50 * time.Millisecond)
+				continue
+			}
 			if res.StatusCode != http.StatusOK {
 				t.Fatalf("%s %s: %d %s", method, path, res.StatusCode, raw)
 			}
@@ -89,10 +97,12 @@ func TestTheWholeProgram(t *testing.T) {
 	if checks, _ := got.Settings["checks"].([]any); len(checks) != 1 {
 		t.Errorf("the environment names what to watch: %v", got.Settings["checks"])
 	}
-	if hosts, _ := got.Settings["hosts"].([]any); len(hosts) != 2 || hosts[1].(map[string]any)["kind"] != "kubernetes" || strings.Contains(fmt.Sprint(hosts), "hush-hush") {
+	if hosts, _ := got.Settings["hosts"].([]any); len(hosts) != 2 || hosts[1].(map[string]any)["kind"] != "kubernetes" ||
+		strings.Contains(fmt.Sprint(hosts), "hush-hush") {
 		t.Errorf("the environment names a cluster, and its token stays a secret: %v", got.Settings["hosts"])
 	}
-	if sso := got.Settings["signIn"].(map[string]any)["sso"].(map[string]any); sso["on"] != true || sso["name"] != "Home" || strings.Contains(fmt.Sprint(sso), "hush-sso") {
+	if sso := got.Settings["signIn"].(map[string]any)["sso"].(map[string]any); sso["on"] != true || sso["name"] != "Home" ||
+		strings.Contains(fmt.Sprint(sso), "hush-sso") {
 		t.Errorf("the environment sets up single sign-on, and its secret stays one: %v", sso)
 	}
 	if at := got.Settings["server"].(map[string]any)["webAddress"]; at != "http://tower:8080" {
@@ -118,7 +128,8 @@ func TestTheEnvironmentLinksGroups(t *testing.T) {
 	if err := obeySSO(&in, "https://id", func(k string) string { return env[k] }); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(in.Groups[0].From, []string{"authentik Admins", "ops"}) || in.SSO.Newcomer != "" || in.SSO.Claim != "roles" || !slices.Equal(in.SSO.Scopes, []string{"groups"}) {
+	if !slices.Equal(in.Groups[0].From, []string{"authentik Admins", "ops"}) || in.SSO.Newcomer != "" || in.SSO.Claim != "roles" ||
+		!slices.Equal(in.SSO.Scopes, []string{"groups"}) {
 		t.Errorf("%+v", in)
 	}
 	env["SSO_NEWCOMERS"] = "Nobody I know"

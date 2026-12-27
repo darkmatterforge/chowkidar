@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net"
@@ -103,7 +104,7 @@ func ownScript(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		}
 	}
 	if r.Code != want {
-		s.fail("%s", or(r.Last(), "it ended with code "+strconv.Itoa(r.Code)))
+		s.fail("%s", cmp.Or(r.Last(), "it ended with code "+strconv.Itoa(r.Code)))
 	}
 	if text, on := s.want("output"); on && !strings.Contains(r.Output, text) {
 		s.fail("it didn't print %q", text)

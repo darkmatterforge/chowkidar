@@ -92,7 +92,8 @@ func TestSavedSealedAndReadBack(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	a, _ := json.Marshal(again.Get())
-	if string(a) != string(raw) || again.Get().Agents[0].Details["bottoken"].Reveal() != "hunter2" || again.Get().SignIn.People[0].Hash != "hunter2hash" {
+	if string(a) != string(raw) || again.Get().Agents[0].Details["bottoken"].Reveal() != "hunter2" ||
+		again.Get().SignIn.People[0].Hash != "hunter2hash" {
 		t.Errorf("came back different:\n%s\n%s", a, raw)
 	}
 	other, _ := secret.NewBox("another key")
@@ -180,7 +181,8 @@ func TestWatchCarriesTheRules(t *testing.T) {
 	s.PausedApps = []App{{"tower", "plex"}}
 	s.Windows = []maintenance.Window{{Title: "By hand", Active: true, Strategy: maintenance.WhenManual, Everything: true}}
 	w := s.Watch(time.Now())
-	if c := w.Checks[0]; !c.Paused || c.MaxTries != 7 || c.ForgetAfter != 30*time.Minute || len(w.PausedApps) != 1 || !w.Windows[0].All || w.HostNames[Local] == "" {
+	if c := w.Checks[0]; !c.Paused || c.MaxTries != 7 || c.ForgetAfter != 30*time.Minute || len(w.PausedApps) != 1 || !w.Windows[0].All ||
+		w.HostNames[Local] == "" {
 		t.Errorf("%+v", w)
 	}
 }
@@ -188,7 +190,11 @@ func TestWatchCarriesTheRules(t *testing.T) {
 func TestChecksOutsideDocker(t *testing.T) {
 	s := full()
 	c := NewCheck("site", "My shop")
-	c.Kind, c.Action, c.Target = "http", "", Target{Address: "https://shop.example", Login: "l1", Expect: map[string]string{"status": "200"}}
+	c.Kind, c.Action, c.Target = "http", "", Target{
+		Address: "https://shop.example",
+		Login:   "l1",
+		Expect:  map[string]string{"status": "200"},
+	}
 	s.Checks, s.Logins = append(s.Checks, c), []Login{{ID: "l1", Name: "Shop", Password: "tok"}}
 	if p := s.Problems(); len(p) > 0 {
 		t.Fatal(p)
@@ -197,7 +203,9 @@ func TestChecksOutsideDocker(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	site := rules.App{Host: Outside, Name: "My shop"}
-	if s.Checks[1].fit(site, rules.Facts{}) != rules.Own || s.Checks[0].fit(rules.App{Host: Outside, Name: "plex"}, rules.Facts{}) != rules.No || c.fit(rules.App{Host: Local, Name: "My shop"}, rules.Facts{}) != rules.No {
+	if s.Checks[1].fit(site, rules.Facts{}) != rules.Own ||
+		s.Checks[0].fit(rules.App{Host: Outside, Name: "plex"}, rules.Facts{}) != rules.No ||
+		c.fit(rules.App{Host: Local, Name: "My shop"}, rules.Facts{}) != rules.No {
 		t.Error("checks for containers and for the outside must not mix")
 	}
 	for want, spoil := range map[string]func(*Check){

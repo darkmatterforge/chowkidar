@@ -21,7 +21,12 @@ func (t telegram) body(m Message) map[string]any {
 	if m.Text != "" {
 		text += "\n" + html.EscapeString(m.Text)
 	}
-	b := map[string]any{"chat_id": t.get("chatid"), "text": text, "parse_mode": "HTML", "link_preview_options": map[string]bool{"is_disabled": true}}
+	b := map[string]any{
+		"chat_id":              t.get("chatid"),
+		"text":                 text,
+		"parse_mode":           "HTML",
+		"link_preview_options": map[string]bool{"is_disabled": true},
+	}
 	var row []map[string]string
 	switch {
 	case m.Press != "" && t.yes("buttons"):

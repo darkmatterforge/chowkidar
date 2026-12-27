@@ -189,7 +189,9 @@ func newest(now version, tags []string, big bool) version {
 	best := now
 	for _, t := range tags {
 		v, ok := parse(t)
-		if ok && v.before == now.before && v.after == now.after && len(v.nums) == len(now.nums) && (v.nums[0] == now.nums[0] || big && v.nums[0]-now.nums[0] < 100) && slices.Compare(v.nums, best.nums) > 0 {
+		if ok && v.before == now.before && v.after == now.after && len(v.nums) == len(now.nums) &&
+			(v.nums[0] == now.nums[0] || big && v.nums[0]-now.nums[0] < 100) &&
+			slices.Compare(v.nums, best.nums) > 0 {
 			best = v
 		}
 	}

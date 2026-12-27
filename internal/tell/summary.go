@@ -13,7 +13,7 @@ import (
 )
 
 // SummaryDue says whether today's summary should go out, and counts it as sent.
-func (d *Desk) SummaryDue(s settings.Settings, now time.Time) bool {
+func (d *Planner) SummaryDue(s settings.Settings, now time.Time) bool {
 	today := now.In(zone(s)).Format(time.DateOnly)
 	if !s.Messages.Summary || d.Summary == today || now.In(zone(s)).Format("15:04") < s.Messages.SummaryAt {
 		return false
@@ -24,7 +24,7 @@ func (d *Desk) SummaryDue(s settings.Settings, now time.Time) bool {
 }
 
 // Announce queues a message that stands alone for the given agents, or for all.
-func (d *Desk) Announce(m send.Message, to []string, s settings.Settings) {
+func (d *Planner) Announce(m send.Message, to []string, s settings.Settings) {
 	for _, a := range s.Agents {
 		if !a.Off && (len(to) == 0 || slices.Contains(to, a.ID)) {
 			d.Notices = append(d.Notices, &Notice{Agent: a.ID, Message: m})
@@ -33,7 +33,7 @@ func (d *Desk) Announce(m send.Message, to []string, s settings.Settings) {
 }
 
 // Recap sums up a day from its decisions and uptime.
-func (d *Desk) Recap(made []store.Entry, spans []store.Span, from, to time.Time, more []string, s settings.Settings) send.Message {
+func (d *Planner) Recap(made []store.Entry, spans []store.Span, from, to time.Time, more []string, s settings.Settings) send.Message {
 	broke, fixed := map[string]int{}, 0
 	for _, e := range made {
 		switch {

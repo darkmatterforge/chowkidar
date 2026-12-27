@@ -101,8 +101,18 @@ func newRig(t *testing.T) *rig {
 	}
 	w := watch.New(file, fakeDoer{r.did}, func() watch.Setup { return keep.Get().Watch(time.Now()) }, quiet, voice.Hear, 1, fakeHost{})
 	w.Pass(ctx, fakeHost{}, time.Second)
-	r.parts = Parts{Settings: keep, File: file, Watcher: w, Outside: r.out, Voice: voice, Updates: up, Web: http.DefaultClient, Log: quiet, Version: "1.0", Newer: func() *Release { return nil },
-		Pages: fstest.MapFS{"index.html": {Data: []byte("<title>page</title>")}, "app.js": {Data: []byte("js")}},
+	r.parts = Parts{
+		Settings: keep,
+		File:     file,
+		Watcher:  w,
+		Outside:  r.out,
+		Voice:    voice,
+		Updates:  up,
+		Web:      http.DefaultClient,
+		Log:      quiet,
+		Version:  "1.0",
+		Newer:    func() *Release { return nil },
+		Pages:    fstest.MapFS{"index.html": {Data: []byte("<title>page</title>")}, "app.js": {Data: []byte("js")}},
 		TryHost: func(_ context.Context, h settings.Host) (int, error) {
 			_, err := docker.New(docker.Config{Address: h.Address})
 			return 3, err
@@ -110,7 +120,8 @@ func newRig(t *testing.T) *rig {
 		TryScript: func(ctx context.Context, a rules.App, text string) (script.Result, error) {
 			return script.Run(ctx, text, []string{"DRY_RUN=1"}, "id", a.Name)
 		},
-		TryRegistry: func(_ context.Context, r settings.Registry) error { return errors.New("no " + r.Password.Reveal()) }}
+		TryRegistry: func(_ context.Context, r settings.Registry) error { return errors.New("no " + r.Password.Reveal()) },
+	}
 	r.start()
 	return r
 }
@@ -258,7 +269,9 @@ func TestTheBellPausesAnAgentAndABannerNamesTheWindow(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	err := r.keep.Change(t.Context(), func(s *settings.Settings) error {
 		s.Agents = []settings.Agent{{ID: "tg", Name: "Telegram", Service: "telegram"}}
-		s.Windows = []maintenance.Window{{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"}}
+		s.Windows = []maintenance.Window{
+			{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"},
+		}
 		return nil
 	})
 	if err != nil {
@@ -269,7 +282,8 @@ func TestTheBellPausesAnAgentAndABannerNamesTheWindow(t *testing.T) {
 	if r.keep.Get().Agents[0].PausedUntil == nil {
 		t.Error("the pause is not saved")
 	}
-	if text := r.want(200, "", "POST", "/api/pause", `{"agent":"tg","until":null}`); strings.Contains(text, `"agent":"tg"`) || r.keep.Get().Agents[0].PausedUntil != nil {
+	if text := r.want(200, "", "POST", "/api/pause", `{"agent":"tg","until":null}`); strings.Contains(text, `"agent":"tg"`) ||
+		r.keep.Get().Agents[0].PausedUntil != nil {
 		t.Error("it is still paused:", text)
 	}
 	r.want(404, "isn't there", "POST", "/api/pause", `{"agent":"gone"}`)
@@ -306,7 +320,13 @@ func TestTryingThingsOut(t *testing.T) {
 	r.want(200, `"value":"1"`, "POST", "/api/try/check", `{"match":{"names":["ple"]}}`)
 	r.want(200, "finds no containers", "POST", "/api/try/check", `{"match":{"names":["nobody"]}}`)
 	r.want(200, `"ok":false`, "POST", "/api/try/check", `{"kind":"tcp","timeout":"1s","target":{"address":"127.0.0.1:1"}}`)
-	r.want(200, "would fix plex", "POST", "/api/try/script", `{"host":"local","app":"plex","script":"[ $DRY_RUN = 1 ] && echo would fix $2"}`)
+	r.want(
+		200,
+		"would fix plex",
+		"POST",
+		"/api/try/script",
+		`{"host":"local","app":"plex","script":"[ $DRY_RUN = 1 ] && echo would fix $2"}`,
+	)
 	r.want(200, "code 3", "POST", "/api/try/script", `{"script":"exit 3"}`)
 	r.want(200, `"value":"3"`, "POST", "/api/try/host", `{"address":"/var/run/docker.sock"}`)
 	r.want(200, "no typed", "POST", "/api/try/registry", `{"password":"typed"}`)
@@ -333,7 +353,9 @@ func TestTheBell(t *testing.T) {
 	r.want(200, "[]", "POST", "/api/alerts", `{"gone":["`+list[0].ID+`"]}`)
 	r.server.parts.Newer = func() *Release { return &Release{Version: "1.1"} }
 	err := r.keep.Change(t.Context(), func(s *settings.Settings) error {
-		s.Windows = []maintenance.Window{{ID: "w1", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"}}
+		s.Windows = []maintenance.Window{
+			{ID: "w1", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenManual, Timezone: "UTC"},
+		}
 		return nil
 	})
 	if err != nil {
@@ -342,7 +364,8 @@ func TestTheBell(t *testing.T) {
 	r.want(200, "Backup is on", "GET", "/api/alerts", "")
 	r.want(200, "Chowkidar 1.1 is out", "GET", "/api/alerts", "")
 	r.server.parts.Begins = time.Now().Add(-time.Hour)
-	if err := json.Unmarshal([]byte(r.want(200, "Monitoring active", "GET", "/api/alerts", "")), &list); err != nil || list[len(list)-1].Kind != "running" {
+	if err := json.Unmarshal([]byte(r.want(200, "Monitoring active", "GET", "/api/alerts", "")), &list); err != nil ||
+		list[len(list)-1].Kind != "running" {
 		t.Errorf("%v %v", list, err)
 	}
 	note("sonarr", rules.GaveUp, 0)
@@ -361,7 +384,20 @@ func TestABackupHoldsEverythingButNoPlainSecret(t *testing.T) {
 
 func TestTheBellFollowsAMaintenanceWindow(t *testing.T) {
 	day := func(hour int) time.Time { return time.Date(2026, 6, 2, hour, 30, 0, 0, time.UTC) }
-	set := settings.Settings{Windows: []maintenance.Window{{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenCron, Timezone: "UTC", Cron: &maintenance.Cron{Expression: "0 7 * * *", DurationMinutes: 90}, CreatedAt: day(0)}}}
+	set := settings.Settings{
+		Windows: []maintenance.Window{
+			{
+				ID:         "w",
+				Title:      "Backup",
+				Active:     true,
+				Everything: true,
+				Strategy:   maintenance.WhenCron,
+				Timezone:   "UTC",
+				Cron:       &maintenance.Cron{Expression: "0 7 * * *", DurationMinutes: 90},
+				CreatedAt:  day(0),
+			},
+		},
+	}
 	for hour, want := range map[int]string{7: "began", 9: "upcoming began ended"} {
 		var kinds []string
 		for _, a := range maintained(set, day(hour)) {

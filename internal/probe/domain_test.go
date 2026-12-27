@@ -27,8 +27,12 @@ func TestADomainWarnsBeforeItRunsOut(t *testing.T) {
 		case !ok:
 			http.NotFound(w, r)
 		default:
-			_, _ = fmt.Fprintf(w, `{"events":[{"eventAction":"registration","eventDate":"2001-01-01T00:00:00Z"},{"eventAction":"expiration","eventDate":%q}],
-				"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Names Ltd"]]]}]}`, time.Now().AddDate(0, 0, d).Add(time.Hour).UTC().Format(time.RFC3339))
+			_, _ = fmt.Fprintf(
+				w,
+				`{"events":[{"eventAction":"registration","eventDate":"2001-01-01T00:00:00Z"},{"eventAction":"expiration","eventDate":%q}],
+				"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Names Ltd"]]]}]}`,
+				time.Now().AddDate(0, 0, d).Add(time.Hour).UTC().Format(time.RFC3339),
+			)
 		}
 	})
 	r := &registries{list: srv.URL + "/list", names: map[string]registered{}}

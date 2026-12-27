@@ -56,7 +56,8 @@ var fromEnv = map[string]string{
 	"HTTP_MAX_IDLE_CONNS_PER_HOST": "httpMaxIdleConnsPerHost", "HTTP_IDLE_CONN_TIMEOUT_SECONDS": "httpIdleConnTimeoutSeconds",
 	"DOCKER_PING_TIMEOUT_SECONDS": "dockerPingTimeoutSeconds", "DOCKER_SOCKET_PATH": "dockerSocketPath",
 	"EXTERNAL_HOSTNAME": "externalHostname", "STARTUP_DELAY_SECONDS": "startupDelaySeconds", "START_EXITED": "startExited",
-	"RUN_SCRIPT_PATH": "runScriptPath", "ACTION_TIMEOUT_SECONDS": "actionTimeoutSeconds", "DISPLAY_TIMEZONE": "displayTimezone", "SERVER_TIMEZONE": "serverTimezone",
+	"RUN_SCRIPT_PATH": "runScriptPath", "ACTION_TIMEOUT_SECONDS": "actionTimeoutSeconds", "DISPLAY_TIMEZONE": "displayTimezone",
+	"SERVER_TIMEZONE":  "serverTimezone",
 	"PRIMARY_BASE_URL": "primaryBaseURL", "LOG_LEVEL": "logLevel", "LOG_TO_FILE": "logToFile", "LOG_RETENTION_DAYS": "logRetentionDays",
 }
 
@@ -200,7 +201,9 @@ func read(dir string, getenv func(string) string) (f oldFiles, err error) {
 	if err := yaml.Unmarshal(merged, &f.config); err != nil {
 		return f, fmt.Errorf("config.yaml: %w", err)
 	}
-	f.jobs, f.hosts, f.agents, f.words, f.windows = append(jobs.Jobs, jobs.Rules...), hosts.Profiles, agents.Profiles, words.Templates, windows.Windows
+	f.jobs, f.hosts, f.agents, f.words, f.windows = append(
+		jobs.Jobs,
+		jobs.Rules...), hosts.Profiles, agents.Profiles, words.Templates, windows.Windows
 	return f, nil
 }
 

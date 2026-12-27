@@ -17,7 +17,8 @@ export interface Names {
 
 export type Facets = Record<string, (a: App) => string[]>;
 
-const NOISE = /^(org\.opencontainers|org\.label-schema|maintainer|build|com\.docker\.compose\.(config|container|depends|image|oneoff|version|project\.(config|working))|desktop\.docker)/;
+const NOISE =
+  /^(org\.opencontainers|org\.label-schema|maintainer|build|com\.docker\.compose\.(config|container|depends|image|oneoff|version|project\.(config|working))|desktop\.docker)/;
 
 /** What the search can filter by: each has a name, and the values one app has for it. */
 export const facetsOf = (n: Names): Facets => ({
@@ -40,7 +41,8 @@ export const STATES: Record<string, (a: App) => boolean> = {
   Updates: (a) => !!a.update?.new || !!a.update?.bigger,
 };
 
-const has = (tokens: Token[], facets: Facets, a: App, facet: string) => tokens.some((t) => t.facet === facet && facets[facet]!(a).includes(t.value));
+const has = (tokens: Token[], facets: Facets, a: App, facet: string) =>
+  tokens.some((t) => t.facet === facet && facets[facet]!(a).includes(t.value));
 
 /** Values of one filter widen it; different filters narrow it. */
 export function byTokens(apps: App[], tokens: Token[], facets: Facets, except = ''): App[] {
@@ -67,7 +69,8 @@ export interface FacetRow {
 /** Every filter with its values, and how many apps each would leave. */
 export function countFacets(apps: App[], tokens: Token[], facets: Facets, most = 24): { facet: string; rows: FacetRow[] }[] {
   return Object.keys(facets).flatMap((facet) => {
-    const base = byTokens(apps, tokens, facets, facet), count = new Map<string, number>();
+    const base = byTokens(apps, tokens, facets, facet),
+      count = new Map<string, number>();
     for (const a of base) for (const v of new Set(facets[facet]!(a))) count.set(v, (count.get(v) ?? 0) + 1);
     for (const t of tokens) if (t.facet === facet && !count.has(t.value)) count.set(t.value, 0);
     const rows = [...count].map(([value, n]) => ({ value, count: n, on: tokens.some((t) => t.facet === facet && t.value === value) }));

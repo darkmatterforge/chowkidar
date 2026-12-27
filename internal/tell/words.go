@@ -16,7 +16,7 @@ import (
 func fingerprint(m send.Message) string { return m.Title + "\n" + m.Text }
 
 // write puts a thread into words, as things stand now.
-func (d *Desk) write(a settings.Agent, t *Thread, s settings.Settings, now time.Time) send.Message {
+func (d *Planner) write(a settings.Agent, t *Thread, s settings.Settings, now time.Time) send.Message {
 	var list []*Problem
 	for _, k := range t.Problems {
 		if p := d.Problems[k]; p != nil {
@@ -133,7 +133,13 @@ func own(m *send.Message, a settings.Agent, p *Problem, s settings.Settings) {
 	}
 	for _, k := range kinds {
 		if w, ok := a.Wording[k]; ok {
-			f := facts{ContainerName: p.App.Name, Reason: p.Why, Cycle: p.Tries, BaseURL: s.Server.WebAddress, ExternalHostname: s.Server.Name}
+			f := facts{
+				ContainerName:    p.App.Name,
+				Reason:           p.Why,
+				Cycle:            p.Tries,
+				BaseURL:          s.Server.WebAddress,
+				ExternalHostname: s.Server.Name,
+			}
 			for _, c := range s.Checks {
 				if c.ID == p.Check {
 					f.RuleName, f.Action, f.MaxRetries, f.Cooldown = c.Name, c.Action, c.MaxTries, int(time.Duration(c.Wait).Seconds())

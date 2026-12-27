@@ -20,7 +20,9 @@ export function situation(app: App, worse: { last: Change; text: string } | null
   if (!u) return { is: 'unknown', why: looked ? 'Its image can’t be looked up' : 'It hasn’t been looked up yet', login: '' };
   if (u.approved) return { is: 'queued', to: u.approved };
   if (worse) return { is: 'worse', ...worse };
-  const to = u.new || u.bigger, big = !u.new, last = u.past?.[0];
+  const to = u.new || u.bigger,
+    big = !u.new,
+    last = u.past?.[0];
   if (to && (u.keeper || u.fixed)) return { is: 'elsewhere', to, keeper: u.keeper, forced: !!u.keeper && !u.fixed };
   if (to && last?.back && last.to === to) return { is: 'undone', to, why: last.why, big };
   if (to) return { is: 'ready', to, big, database: u.database };
@@ -31,7 +33,10 @@ export function situation(app: App, worse: { last: Change; text: string } | null
 
 /** Where the people who make an app say what is new, when its image tells where that is. */
 export function releaseNotes(labels: Record<string, string> | null): string {
-  const source = (labels?.['org.opencontainers.image.source'] || labels?.['org.opencontainers.image.url'] || '').replace(/(\.git)?\/*$/, '');
+  const source = (labels?.['org.opencontainers.image.source'] || labels?.['org.opencontainers.image.url'] || '').replace(
+    /(\.git)?\/*$/,
+    '',
+  );
   // the image says it, so nothing but a web page is opened
   if (!/^https:\/\/[^/]/.test(source)) return '';
   if (/^https:\/\/(github\.com|codeberg\.org)\/[^/]+\/[^/]+$/.test(source)) return `${source}/releases`;

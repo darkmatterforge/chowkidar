@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"html/template"
 	"net/http"
@@ -23,12 +24,22 @@ const (
 
 // base is the address people reach Chowkidar at.
 func (s *Server) base(r *http.Request) string {
-	return strings.TrimRight(or(s.settings.Get().Server.WebAddress, map[bool]string{true: "https://", false: "http://"}[secure(r)]+r.Host), "/")
+	return strings.TrimRight(
+		cmp.Or(s.settings.Get().Server.WebAddress, map[bool]string{true: "https://", false: "http://"}[secure(r)]+r.Host),
+		"/",
+	)
 }
 
 func (s *Server) ssoServer(r *http.Request) sso.Server {
 	set := s.settings.Get().SignIn.SSO
-	return sso.Server{Issuer: set.Issuer, ID: set.ClientID, Secret: set.Secret.Reveal(), Back: s.base(r) + ssoBack, Scopes: set.Scopes, Claim: set.GroupsClaim()}
+	return sso.Server{
+		Issuer: set.Issuer,
+		ID:     set.ClientID,
+		Secret: set.Secret.Reveal(),
+		Back:   s.base(r) + ssoBack,
+		Scopes: set.Scopes,
+		Claim:  set.GroupsClaim(),
+	}
 }
 
 // ssoSend sends the browser to the sign-in server.
@@ -49,7 +60,18 @@ func (s *Server) ssoSend(w http.ResponseWriter, r *http.Request) error {
 		s.parts.Log.Warn("SINGLE SIGN-ON failed", "why", err)
 		return s.ssoSorry(w, "The sign-in server doesn't answer. The log says why.")
 	}
-	http.SetCookie(w, &http.Cookie{Name: ticketCookie, Value: ticket, Path: ssoPath, MaxAge: 600, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	http.SetCookie(
+		w,
+		&http.Cookie{
+			Name:     ticketCookie,
+			Value:    ticket,
+			Path:     ssoPath,
+			MaxAge:   600,
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
+			Secure:   secure(r),
+		},
+	)
 	http.Redirect(w, r, address, http.StatusFound)
 	return nil
 }
@@ -61,7 +83,10 @@ func (s *Server) ssoWelcome(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || !same(c.Value, q.Get("state")) {
 		return s.ssoSorry(w, "That sign-in wasn't started in this browser, so please try again.")
 	}
-	http.SetCookie(w, &http.Cookie{Name: ticketCookie, Path: ssoPath, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	http.SetCookie(
+		w,
+		&http.Cookie{Name: ticketCookie, Path: ssoPath, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)},
+	)
 	if q.Get("error") != "" {
 		return s.ssoSorry(w, "The sign-in server said no.")
 	}
@@ -119,7 +144,8 @@ func (s *Server) newcomer(r *http.Request, who sso.Person) (settings.Person, err
 // local keeps an address on this site.
 func local(to string) string {
 	u, err := url.Parse(to)
-	if err != nil || u.Host != "" || u.Scheme != "" || !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.Contains(to, "\\") {
+	if err != nil || u.Host != "" || u.Scheme != "" || !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") ||
+		strings.Contains(to, "\\") {
 		return "/"
 	}
 	return to
@@ -129,10 +155,12 @@ func (s *Server) ssoSorry(w http.ResponseWriter, why string) error {
 	return s.ssoPage(w, http.StatusForbidden, why, "Back to the sign-in", "/")
 }
 
-var ssoTemplate = template.Must(template.New("").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+var ssoTemplate = template.Must(
+	template.New("").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 {{if not .Link}}<meta http-equiv="refresh" content="0;url={{.To}}">{{end}}<title>Chowkidar</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:20vh auto;padding:0 1.5rem}</style>
-<p>{{.Say}}</p><p><a href="{{.To}}">{{if .Link}}{{.Link}}{{else}}Go on{{end}}</a></p></html>`))
+<p>{{.Say}}</p><p><a href="{{.To}}">{{if .Link}}{{.Link}}{{else}}Go on{{end}}</a></p></html>`),
+)
 
 // ssoPage is a page of its own and not a redirect: the browser sends the new cookie only
 // from a page of this site.
@@ -150,7 +178,10 @@ func (s *Server) makeKey(w http.ResponseWriter, r *http.Request) error {
 	}
 	key := "chowkidar_" + secret.New().Reveal()
 	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
-		n.SignIn.Keys = append(n.SignIn.Keys, settings.Key{ID: settings.NewID(), Name: strings.TrimSpace(in.Name), May: in.May, Made: time.Now().UTC(), Hash: hashed(key)})
+		n.SignIn.Keys = append(
+			n.SignIn.Keys,
+			settings.Key{ID: settings.NewID(), Name: strings.TrimSpace(in.Name), May: in.May, Made: time.Now().UTC(), Hash: hashed(key)},
+		)
 		return nil
 	})
 	if err != nil {

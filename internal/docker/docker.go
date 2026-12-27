@@ -124,7 +124,10 @@ func (h *Host) Look(ctx context.Context) (map[string]watch.Seen, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[strings.TrimPrefix(c.Names[0], "/")] = watch.Seen{Reading: in, Facts: rules.Facts{ID: c.ID, Image: c.Image, Labels: c.Labels, Env: k.env}}
+		out[strings.TrimPrefix(c.Names[0], "/")] = watch.Seen{
+			Reading: in,
+			Facts:   rules.Facts{ID: c.ID, Image: c.Image, Labels: c.Labels, Env: k.env},
+		}
 	}
 	h.known = still
 	return out, nil

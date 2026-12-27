@@ -14,50 +14,105 @@ const ALL = '';
 function lanes() {
   const picked = pickedHosts.value;
   return [ALL, ...hosts.value].map((id) => {
-    const mine = apps.value.filter((a) => !id || a.host === id), name = id ? (phone.value && id === OUTSIDE ? 'Others' : hostName(id)) : 'All hosts';
-    const on = id ? picked.includes(hostName(id)) : !picked.length, red = mine.filter(hurt).length, orange = mine.filter(flagged).length - red;
+    const mine = apps.value.filter((a) => !id || a.host === id),
+      name = id ? (phone.value && id === OUTSIDE ? 'Others' : hostName(id)) : 'All hosts';
+    const on = id ? picked.includes(hostName(id)) : !picked.length,
+      red = mine.filter(hurt).length,
+      orange = mine.filter(flagged).length - red;
     const away = !!id && lost.value[id] && !back.value;
-    const note = away ? 'Can’t be reached' : red ? `${red} ${back.value ? 'went down' : 'failing'}` : orange ? plural(orange, 'warning') : !back.value && mine.filter((a) => !isHost(a)).every(isUnwatched) ? 'Not checked' : 'Healthy';
-    const updates = activity.value.filter((h) => h.sort === 'update' && (!id || h.host === id)).map((h) => Math.floor((h.at - slots.value.from(0)) / slots.value.width));
-    return { id, name, on, note, tone: away || red ? 'bad' : orange ? 'warn' : 'quiet', count: mine.filter((a) => !isHost(a)).length, dim: picked.length > 0 && !on, bars: lane(mine.map(stretches), slots.value), updates: [...new Set(updates)].filter((i) => i >= 0 && i < slots.value.count) };
+    const note = away
+      ? 'Can’t be reached'
+      : red
+        ? `${red} ${back.value ? 'went down' : 'failing'}`
+        : orange
+          ? plural(orange, 'warning')
+          : !back.value && mine.filter((a) => !isHost(a)).every(isUnwatched)
+            ? 'Not checked'
+            : 'Healthy';
+    const updates = activity.value
+      .filter((h) => h.sort === 'update' && (!id || h.host === id))
+      .map((h) => Math.floor((h.at - slots.value.from(0)) / slots.value.width));
+    return {
+      id,
+      name,
+      on,
+      note,
+      tone: away || red ? 'bad' : orange ? 'warn' : 'quiet',
+      count: mine.filter((a) => !isHost(a)).length,
+      dim: picked.length > 0 && !on,
+      bars: lane(mine.map(stretches), slots.value),
+      updates: [...new Set(updates)].filter((i) => i >= 0 && i < slots.value.count),
+    };
   });
 }
 
 function pickHost(id: string, on: boolean): void {
-  const rest = tokens.value.filter((t) => t.facet !== 'Host'), only = on && pickedHosts.value.length === 1;
+  const rest = tokens.value.filter((t) => t.facet !== 'Host'),
+    only = on && pickedHosts.value.length === 1;
   tokens.value = !id || only ? rest : [...rest, { facet: 'Host', value: hostName(id) }];
   opened.value = {};
 }
 
 /** The moments under the timeline: whole hours or days, placed where they fall. */
 function ticks(): { x: string; text: string }[] {
-  const s = slots.value, start = s.from(0), every = tickEvery(s.period) * (phone.value ? 2 : 1), c = clock.value;
-  const out: { x: string; text: string }[] = [], edge = s.period.length * (phone.value ? 0.16 : 0.06);
+  const s = slots.value,
+    start = s.from(0),
+    every = tickEvery(s.period) * (phone.value ? 2 : 1),
+    c = clock.value;
+  const out: { x: string; text: string }[] = [],
+    edge = s.period.length * (phone.value ? 0.16 : 0.06);
   // step by hours to the first round moment in the person's own time zone
   let at = Math.ceil(start / 3_600_000) * 3_600_000;
   while (c.hour(at) % (s.period.key === '24h' ? 4 : 24) !== 0) at += 3_600_000;
-  for (; at < s.now - edge; at += every) out.push({ x: `${(100 * (at - start)) / s.period.length}%`, text: s.period.key === '24h' ? c.time(at) : s.period.key === '7d' ? c.weekday(at) : c.date(at) });
+  for (; at < s.now - edge; at += every)
+    out.push({
+      x: `${(100 * (at - start)) / s.period.length}%`,
+      text: s.period.key === '24h' ? c.time(at) : s.period.key === '7d' ? c.weekday(at) : c.date(at),
+    });
   return out;
 }
 
 export function Timeline(): JSX.Element {
-  const list = lanes(), n = slots.value.count, at = slot.value;
-  const picked = list.filter((l) => l.id && l.on), trouble = slots.value.each((i) => (picked.length ? picked : [list[0]!]).some((l) => l.bars.trouble[i]));
-  const all = stops(trouble), cur = at ?? n - 1, earlier = all.filter((i) => i < cur).pop(), later = back.value ? all.find((i) => i > cur) : undefined;
-  const step = at !== null && trouble[at] ? `Problem ${all.filter((i) => i <= at).length} of ${all.length}` : all.length ? plural(all.length, 'problem') : 'No problems';
+  const list = lanes(),
+    n = slots.value.count,
+    at = slot.value;
+  const picked = list.filter((l) => l.id && l.on),
+    trouble = slots.value.each((i) => (picked.length ? picked : [list[0]!]).some((l) => l.bars.trouble[i]));
+  const all = stops(trouble),
+    cur = at ?? n - 1,
+    earlier = all.filter((i) => i < cur).pop(),
+    later = back.value ? all.find((i) => i > cur) : undefined;
+  const step =
+    at !== null && trouble[at]
+      ? `Problem ${all.filter((i) => i <= at).length} of ${all.length}`
+      : all.length
+        ? plural(all.length, 'problem')
+        : 'No problems';
   const place = at === null ? 100 : (100 * (at + 0.5)) / n;
   return (
     <section class="timeline" aria-label="Timeline of every host">
       <div class="time-row head">
         <div class="names">
           <div role="group" aria-label="Step through problems" class="stepper">
-            <button type="button" aria-label="Earlier problem" title="Earlier problem" disabled={earlier === undefined} onClick={() => lookBack(earlier!)}>
+            <button
+              type="button"
+              aria-label="Earlier problem"
+              title="Earlier problem"
+              disabled={earlier === undefined}
+              onClick={() => lookBack(earlier!)}
+            >
               <Left />
             </button>
             <span class="desk" aria-live="polite">
               {step}
             </span>
-            <button type="button" aria-label="Later problem" title="Later problem" disabled={later === undefined} onClick={() => lookBack(later!)}>
+            <button
+              type="button"
+              aria-label="Later problem"
+              title="Later problem"
+              disabled={later === undefined}
+              onClick={() => lookBack(later!)}
+            >
               <Right />
             </button>
           </div>
@@ -128,7 +183,8 @@ export function Timeline(): JSX.Element {
 
 /** Where on the bars the page is looking. */
 export function Cursor(p: { frame?: boolean }): JSX.Element | null {
-  const at = slot.value, n = slots.value.count;
+  const at = slot.value,
+    n = slots.value.count;
   if (p.frame && at === null) return null;
   const style = at === null ? { left: 'calc(100% - 2px)', width: '2px' } : { left: `${(100 * at) / n}%`, width: `${100 / n}%` };
   return <span aria-hidden="true" class={p.frame ? 'cursor frame' : at === null ? 'cursor' : 'cursor then'} style={style} />;
@@ -136,7 +192,8 @@ export function Cursor(p: { frame?: boolean }): JSX.Element | null {
 
 /** An unseen slider over the bars, so dragging, touch and the arrow keys all work. */
 export function Scrubber(p: { label: string }): JSX.Element {
-  const at = slot.value, n = slots.value.count;
+  const at = slot.value,
+    n = slots.value.count;
   return (
     <input
       class="scrubber"

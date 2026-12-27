@@ -2,18 +2,28 @@
 
 import type { JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
-import type { Trial } from '../api/types';
 import { api } from '../api/client';
+import type { Trial } from '../api/types';
 import { saved } from '../lib/settings';
-import { runFile } from '../settings/lists';
 import { copy, say } from '../parts/controls';
+import { runFile } from '../settings/lists';
 import type { Template } from './templates';
 
-export function ScriptBox(p: { label: string; hint: string; value: string; set: (v: string) => void; templates: Template[]; on?: { host: string; name: string } }): JSX.Element {
-  const id = useId(), [out, setOut] = useState<Trial | null>(null), [busy, setBusy] = useState(false);
+export function ScriptBox(p: {
+  label: string;
+  hint: string;
+  value: string;
+  set: (v: string) => void;
+  templates: Template[];
+  on?: { host: string; name: string };
+}): JSX.Element {
+  const id = useId(),
+    [out, setOut] = useState<Trial | null>(null),
+    [busy, setBusy] = useState(false);
   const files = (saved.value?.settings.scripts ?? []).filter((s) => !s.off);
   const start = (v: string) => {
-    const t = p.templates.find((x) => x.name === v)?.text ?? (files.find((f) => f.id === v) && runFile(files.find((f) => f.id === v)!.path));
+    const t =
+      p.templates.find((x) => x.name === v)?.text ?? (files.find((f) => f.id === v) && runFile(files.find((f) => f.id === v)!.path));
     if (t) p.set(t);
   };
   const run = async () => {

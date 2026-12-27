@@ -116,7 +116,13 @@ func (l Listener) listen(ctx context.Context, token string) {
 	next, trouble := int64(0), false
 	for ctx.Err() == nil {
 		var got struct{ Result []update }
-		err := l.call(ctx, token, "getUpdates", map[string]any{"offset": next, "timeout": int(poll.Seconds()), "allowed_updates": []string{"callback_query"}}, &got)
+		err := l.call(
+			ctx,
+			token,
+			"getUpdates",
+			map[string]any{"offset": next, "timeout": int(poll.Seconds()), "allowed_updates": []string{"callback_query"}},
+			&got,
+		)
 		if err != nil {
 			if ctx.Err() == nil && !trouble {
 				l.Log.Warn("TELEGRAM BUTTONS don't work now", "why", err)
@@ -133,7 +139,8 @@ func (l Listener) listen(ctx context.Context, token string) {
 			next = u.ID + 1
 			if u.Press != nil {
 				say := l.pressed(ctx, token, *u.Press)
-				if err := l.call(ctx, token, "answerCallbackQuery", map[string]any{"callback_query_id": u.Press.ID, "text": say}, nil); err != nil && ctx.Err() == nil {
+				if err := l.call(ctx, token, "answerCallbackQuery", map[string]any{"callback_query_id": u.Press.ID, "text": say}, nil); err != nil &&
+					ctx.Err() == nil {
 					l.Log.Warn("TELEGRAM BUTTON not answered", "why", err)
 				}
 			}
@@ -146,7 +153,8 @@ func (l Listener) listen(ctx context.Context, token string) {
 func (l Listener) pressed(ctx context.Context, token string, p tapped) string {
 	known := false
 	for _, chat := range l.chats()[token] {
-		known = known || chat == strconv.FormatInt(p.Message.Chat.ID, 10) || p.Message.Chat.Name != "" && strings.EqualFold(chat, "@"+p.Message.Chat.Name)
+		known = known || chat == strconv.FormatInt(p.Message.Chat.ID, 10) ||
+			p.Message.Chat.Name != "" && strings.EqualFold(chat, "@"+p.Message.Chat.Name)
 	}
 	if !known {
 		return "This chat can't do that."

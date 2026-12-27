@@ -79,7 +79,15 @@ func TestAgainstRealDocker(t *testing.T) {
 		PausedApps: []rules.App{{Host: "here", Name: "ck-held"}},
 	}
 	var log bytes.Buffer
-	w := watch.New(file, dockerOnly{h}, func() watch.Setup { return setup }, slog.New(slog.NewTextHandler(&log, nil)), func(store.Entry, string) {}, 2, h)
+	w := watch.New(
+		file,
+		dockerOnly{h},
+		func() watch.Setup { return setup },
+		slog.New(slog.NewTextHandler(&log, nil)),
+		func(store.Entry, string) {},
+		2,
+		h,
+	)
 	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
 	defer cancel()
 	w.Run(ctx)

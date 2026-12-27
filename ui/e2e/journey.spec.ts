@@ -1,6 +1,6 @@
 // What a person does in the first hour, in order. test.sh starts the containers:
 // e2e-good is healthy, e2e-sick is unhealthy until it is restarted.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -41,7 +41,12 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
 });
 
 test('every page comes back after a refresh', async ({ page }) => {
-  for (const [path, heading] of [['/settings/image-updates', 'Image updates'], ['/settings/hosts/local', 'Hosts'], ['/settings/registries/new', 'Add a registry'], ['/apps/local/e2e-good', 'e2e-good']] as const) {
+  for (const [path, heading] of [
+    ['/settings/image-updates', 'Image updates'],
+    ['/settings/hosts/local', 'Hosts'],
+    ['/settings/registries/new', 'Add a registry'],
+    ['/apps/local/e2e-good', 'e2e-good'],
+  ] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     await page.reload();

@@ -20,7 +20,7 @@ const (
 	dayRows   = 5000 // plenty for one day's summary
 )
 
-// Runner sends what the desk plans, and saves the desk after every change so that no
+// Runner sends what the planner plans, and saves the planner after every change so that no
 // message is lost or sent twice over a restart.
 type Runner struct {
 	file     *store.Store
@@ -30,16 +30,24 @@ type Runner struct {
 	More     func() []string // extra lines for the daily summary
 	service  func(settings.Agent) (send.Service, error)
 
-	mu   sync.Mutex
-	desk *Desk
-	wake chan struct{}
+	mu      sync.Mutex
+	planner *Planner
+	wake    chan struct{}
 }
 
 // NewRunner reads back what was still to be said.
 func NewRunner(ctx context.Context, file *store.Store, get func() settings.Settings, web *http.Client, log *slog.Logger) (*Runner, error) {
-	r := &Runner{file: file, settings: get, web: web, log: log, desk: NewDesk(), wake: make(chan struct{}, 1), More: func() []string { return nil }}
+	r := &Runner{
+		file:     file,
+		settings: get,
+		web:      web,
+		log:      log,
+		planner:  NewPlanner(),
+		wake:     make(chan struct{}, 1),
+		More:     func() []string { return nil },
+	}
 	r.service = func(a settings.Agent) (send.Service, error) { return send.New(a.Service, a.Details, r.web) }
-	if _, err := file.State(ctx, stateKey, r.desk); err != nil {
+	if _, err := file.State(ctx, stateKey, r.planner); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -48,7 +56,7 @@ func NewRunner(ctx context.Context, file *store.Store, get func() settings.Setti
 // Hear takes in a decision. It never waits for a message to go out.
 func (r *Runner) Hear(e store.Entry, checkID string) {
 	r.mu.Lock()
-	r.desk.Hear(e, checkID, r.settings())
+	r.planner.Hear(e, checkID, r.settings())
 	r.mu.Unlock()
 	select {
 	case r.wake <- struct{}{}:
@@ -60,7 +68,7 @@ func (r *Runner) Hear(e store.Entry, checkID string) {
 func (r *Runner) Say(m send.Message) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.desk.Announce(m, nil, r.settings())
+	r.planner.Announce(m, nil, r.settings())
 }
 
 // Started tells whoever asked for it that Chowkidar is up.
@@ -71,7 +79,15 @@ func (r *Runner) Started() {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.desk.Announce(send.Message{Title: "Chowkidar has started", Text: fmt.Sprintf("Watching %s on %s.", count(len(s.Checks), "check"), count(len(s.Hosts), "host")), Link: s.Server.WebAddress}, s.Messages.StartTell, s)
+	r.planner.Announce(
+		send.Message{
+			Title: "Chowkidar has started",
+			Text:  fmt.Sprintf("Watching %s on %s.", count(len(s.Checks), "check"), count(len(s.Hosts), "host")),
+			Link:  s.Server.WebAddress,
+		},
+		s.Messages.StartTell,
+		s,
+	)
 }
 
 // Test sends one message now and returns what went wrong, if anything did.
@@ -82,7 +98,14 @@ func (r *Runner) Test(ctx context.Context, a settings.Agent) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, sendLimit)
 	defer cancel()
-	_, err = svc.Post(ctx, send.Message{Title: "Test from Chowkidar", Text: "If you can read this, " + a.Name + " works.", Link: r.settings().Server.WebAddress})
+	_, err = svc.Post(
+		ctx,
+		send.Message{
+			Title: "Test from Chowkidar",
+			Text:  "If you can read this, " + a.Name + " works.",
+			Link:  r.settings().Server.WebAddress,
+		},
+	)
 	return err
 }
 
@@ -91,7 +114,7 @@ func (r *Runner) Sent() map[string]int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := map[string]int{}
-	for id, a := range r.desk.Agents {
+	for id, a := range r.planner.Agents {
 		out[id] = len(a.Sent)
 	}
 	return out
@@ -101,7 +124,7 @@ func (r *Runner) Sent() map[string]int {
 func (r *Runner) Resume(ctx context.Context, agent string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if a := r.desk.Agents[agent]; a != nil {
+	if a := r.planner.Agents[agent]; a != nil {
 		a.PausedUntil, a.Why, a.Trouble = time.Time{}, "", ""
 		a.Sent = nil // or the same limit would pause it again at once
 		r.save(ctx)
@@ -114,7 +137,7 @@ func (r *Runner) Trouble() (out map[string]string, held map[string]bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out, held = map[string]string{}, map[string]bool{}
-	for id, a := range r.desk.Agents {
+	for id, a := range r.planner.Agents {
 		held[id] = a.PausedUntil.After(time.Now())
 		if a.Trouble != "" {
 			out[id] = a.Trouble
@@ -145,7 +168,7 @@ func (r *Runner) round(ctx context.Context, now time.Time) {
 	s := r.settings()
 	r.mu.Lock()
 	r.summary(ctx, s, now)
-	jobs := r.desk.Due(s, now)
+	jobs := r.planner.Due(s, now)
 	r.save(ctx)
 	r.mu.Unlock()
 
@@ -176,7 +199,7 @@ func (r *Runner) send(ctx context.Context, j Job, s settings.Settings) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.desk.Done(j, ref, err, s, time.Now())
+	r.planner.Done(j, ref, err, s, time.Now())
 	r.save(ctx)
 }
 
@@ -194,7 +217,7 @@ func (r *Runner) deliver(ctx context.Context, j Job) (string, error) {
 }
 
 func (r *Runner) summary(ctx context.Context, s settings.Settings, now time.Time) {
-	if !r.desk.SummaryDue(s, now) {
+	if !r.planner.SummaryDue(s, now) {
 		return
 	}
 	from := now.Add(-24 * time.Hour)
@@ -202,7 +225,7 @@ func (r *Runner) summary(ctx context.Context, s settings.Settings, now time.Time
 	if err == nil {
 		var spans []store.Span
 		if spans, err = r.checked(ctx, from); err == nil {
-			r.desk.Announce(r.desk.Recap(made, spans, from, now, r.More(), s), nil, s)
+			r.planner.Announce(r.planner.Recap(made, spans, from, now, r.More(), s), nil, s)
 		}
 	}
 	if err != nil {
@@ -222,7 +245,7 @@ func (r *Runner) checked(ctx context.Context, from time.Time) ([]store.Span, err
 }
 
 func (r *Runner) save(ctx context.Context) {
-	if err := r.file.SaveState(context.WithoutCancel(ctx), stateKey, r.desk); err != nil {
+	if err := r.file.SaveState(context.WithoutCancel(ctx), stateKey, r.planner); err != nil {
 		r.log.Error("could not save the messages", "err", err)
 	}
 }

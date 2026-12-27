@@ -81,7 +81,11 @@ func (m Meter) Round(ctx context.Context, now time.Time) {
 	all.Wait()
 	for name, a := range m.Outside.Answers() {
 		if a.Healthy {
-			points[rules.App{Host: settings.Outside, Name: name}] = store.Point{At: now, First: float64(a.Took.Microseconds()) / 1000, Second: -1}
+			points[rules.App{Host: settings.Outside, Name: name}] = store.Point{
+				At:     now,
+				First:  float64(a.Took.Microseconds()) / 1000,
+				Second: -1,
+			}
 		}
 	}
 	if err := m.Memory.Measure(ctx, points); err != nil && ctx.Err() == nil {

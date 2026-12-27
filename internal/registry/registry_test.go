@@ -71,10 +71,12 @@ func TestFind(t *testing.T) {
 	if _, err := Find(t.Context(), host+"/private/app:latest", false, Login{}, http.DefaultTransport); !errors.Is(err, ErrNoLogin) {
 		t.Error(err)
 	}
-	if _, err := Find(t.Context(), host+"/none:latest", false, login, http.DefaultTransport); err == nil || !strings.Contains(err.Error(), "doesn't have") {
+	if _, err := Find(t.Context(), host+"/none:latest", false, login, http.DefaultTransport); err == nil ||
+		!strings.Contains(err.Error(), "doesn't have") {
 		t.Error(err)
 	}
-	if _, err := Find(t.Context(), "app@sha256:"+strings.Repeat("a", 64), false, login, nil); err == nil || !strings.Contains(err.Error(), "pinned") {
+	if _, err := Find(t.Context(), "app@sha256:"+strings.Repeat("a", 64), false, login, nil); err == nil ||
+		!strings.Contains(err.Error(), "pinned") {
 		t.Error(err)
 	}
 }

@@ -1,7 +1,7 @@
 // Talks to the server. Every answer that isn't good becomes a Refusal with sentences a
 // person can read.
 
-import type { Alert, Apps, Check, Entry, Hello, Host, Agent, Key, Registry, Saved, Settings, SpanRow, Trial } from './types';
+import type { Agent, Alert, Apps, Check, Entry, Hello, Host, Key, Registry, Saved, Settings, SpanRow, Trial } from './types';
 
 export class Refusal extends Error {
   constructor(
@@ -18,7 +18,11 @@ export const session = { lost: () => {} };
 async function ask<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   } catch {
     throw new Refusal(0, ['Chowkidar doesn’t answer. Is it running?']);
   }
@@ -34,17 +38,18 @@ const query = (o: Record<string, string | number>) => new URLSearchParams(Object
 
 export const api = {
   hello: () => get<Hello>('/api/hello'),
-  signIn: (user: string, password: string, stay: boolean) => post('/api/sign-in', { user, password, stay, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  signIn: (user: string, password: string, stay: boolean) =>
+    post('/api/sign-in', { user, password, stay, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   signOut: () => post('/api/sign-out'),
   password: (now: string, next: string) => post('/api/password', { now, next }),
 
   makeKey: (name: string, may: Key['may']) => post<{ key: string }>('/api/keys', { name, may }),
 
   apps: () => get<Apps>('/api/apps'),
-  uptime: (hours: number) => get<SpanRow[]>('/api/uptime?' + query({ hours })),
-  history: (before = 0, limit = 5000) => get<Entry[]>('/api/history?' + query({ before, limit })),
+  uptime: (hours: number) => get<SpanRow[]>(`/api/uptime?${query({ hours })}`),
+  history: (before = 0, limit = 5000) => get<Entry[]>(`/api/history?${query({ before, limit })}`),
   clearHistory: () => ask<{ ok: boolean }>('DELETE', '/api/history'),
-  metrics: (host: string, app: string, hours: number) => get<[number, number, number][]>('/api/metrics?' + query({ host, app, hours })),
+  metrics: (host: string, app: string, hours: number) => get<[number, number, number][]>(`/api/metrics?${query({ host, app, hours })}`),
   alerts: () => get<Alert[]>('/api/alerts'),
   bell: (did: { gone?: string[]; read?: string[] }) => post<Alert[]>('/api/alerts', did),
 

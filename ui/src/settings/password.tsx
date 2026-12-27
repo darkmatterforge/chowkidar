@@ -1,8 +1,8 @@
 // The pop-up for changing the password.
 
+import { signal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
 import { api } from '../api/client';
 import { Dialog, say } from '../parts/controls';
 
@@ -14,7 +14,10 @@ export function Password(): JSX.Element | null {
 }
 
 function Form({ close }: { close: () => void }): JSX.Element {
-  const [now, setNow] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState(''), [why, setWhy] = useState('');
+  const [now, setNow] = useState(''),
+    [next, setNext] = useState(''),
+    [again, setAgain] = useState(''),
+    [why, setWhy] = useState('');
   const send = async (e: Event) => {
     e.preventDefault();
     if (next !== again) return setWhy('The two new passwords aren’t the same.');

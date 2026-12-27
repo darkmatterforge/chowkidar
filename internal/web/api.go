@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ type me struct {
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) error {
 	set, button, v := s.settings.Get(), "", s.visitor(r)
 	if set.SignIn.SSO.On {
-		button = or(set.SignIn.SSO.Name, "single sign-on")
+		button = cmp.Or(set.SignIn.SSO.Name, "single sign-on")
 	}
 	var who *me
 	if v.May != "" && !v.Key {
@@ -108,7 +109,7 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		}
 		if a.Check != "" {
 			v.State, v.Tries, v.Next, v.Since = a.Record.State, a.Record.Tries, when(a.Record.WaitUntil), when(a.Record.FailingSince)
-			v.Why = or(a.Record.Why, v.Why)
+			v.Why = cmp.Or(a.Record.Why, v.Why)
 		}
 		if a.App.Host == settings.Outside {
 			v.Facts = answers[a.App.Name].Facts
@@ -132,12 +133,26 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		}
 	}
 	trouble, _ := s.parts.Voice.Trouble()
-	return answer(w, map[string]any{"apps": out, "version": s.parts.Version, "lost": lost, "now": time.Now(), "looked": when(looked), "begins": when(s.parts.Begins), "windows": windowsNow(set, time.Now()), "trouble": trouble, "watchOnly": s.parts.WatchOnly, "sent": s.parts.Voice.Sent()})
+	return answer(
+		w,
+		map[string]any{
+			"apps":      out,
+			"version":   s.parts.Version,
+			"lost":      lost,
+			"now":       time.Now(),
+			"looked":    when(looked),
+			"begins":    when(s.parts.Begins),
+			"windows":   windowsNow(set, time.Now()),
+			"trouble":   trouble,
+			"watchOnly": s.parts.WatchOnly,
+			"sent":      s.parts.Voice.Sent(),
+		},
+	)
 }
 
 // hostView shows a host as one more row. It has no name of its own among the apps.
 func hostView(h settings.Host, r watch.Reach) appView {
-	v := appView{Host: h.ID, Kind: or(h.Kind, "docker"), State: rules.Healthy, Result: rules.Good, Address: h.Address, Held: r.Held}
+	v := appView{Host: h.ID, Kind: cmp.Or(h.Kind, "docker"), State: rules.Healthy, Result: rules.Good, Address: h.Address, Held: r.Held}
 	switch {
 	case r.Held != "":
 		v.State = rules.Paused
@@ -166,7 +181,7 @@ func windowsNow(set settings.Settings, now time.Time) []windowView {
 
 // uptime answers with [host, app, since, until, mood] rows, which stay small.
 func (s *Server) uptime(w http.ResponseWriter, r *http.Request) error {
-	hours, err := strconv.Atoi(or(r.URL.Query().Get("hours"), "168"))
+	hours, err := strconv.Atoi(cmp.Or(r.URL.Query().Get("hours"), "168"))
 	if err != nil || hours < 1 || hours > mostHours {
 		return refuse(http.StatusBadRequest, "Ask for between 1 hour and a year.")
 	}
@@ -226,7 +241,16 @@ func (s *Server) clearHistory(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) error {
 	set := s.settings.Get()
 	if s.visitor(r).May != settings.MayAll {
-		return answer(w, map[string]any{"settings": set.ForViewers(), "version": s.settings.Version(), "beats": map[string]string{}, "kinds": probe.Kinds(), "ssoBack": ""})
+		return answer(
+			w,
+			map[string]any{
+				"settings": set.ForViewers(),
+				"version":  s.settings.Version(),
+				"beats":    map[string]string{},
+				"kinds":    probe.Kinds(),
+				"ssoBack":  "",
+			},
+		)
 	}
 	beats := map[string]string{}
 	base := s.base(r)
@@ -235,7 +259,10 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) error {
 			beats[c.ID] = base + "/beat/" + c.Target.Beat.Reveal()
 		}
 	}
-	return answer(w, map[string]any{"settings": set, "version": s.settings.Version(), "beats": beats, "kinds": probe.Kinds(), "ssoBack": base + ssoBack})
+	return answer(
+		w,
+		map[string]any{"settings": set, "version": s.settings.Version(), "beats": beats, "kinds": probe.Kinds(), "ssoBack": base + ssoBack},
+	)
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) error {
@@ -393,11 +420,17 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) error {
 // metrics answers with [time, first, second] rows for an app's charts.
 func (s *Server) metrics(w http.ResponseWriter, r *http.Request) error {
 	q, now := r.URL.Query(), time.Now()
-	hours, err := strconv.Atoi(or(q.Get("hours"), "168"))
+	hours, err := strconv.Atoi(cmp.Or(q.Get("hours"), "168"))
 	if err != nil || hours < 1 || hours > mostHours {
 		return refuse(http.StatusBadRequest, "Ask for between 1 hour and a year.")
 	}
-	points, err := s.file.Points(r.Context(), rules.App{Host: q.Get("host"), Name: q.Get("app")}, now.Add(-time.Duration(hours)*time.Hour), now, chartPoints)
+	points, err := s.file.Points(
+		r.Context(),
+		rules.App{Host: q.Get("host"), Name: q.Get("app")},
+		now.Add(-time.Duration(hours)*time.Hour),
+		now,
+		chartPoints,
+	)
 	if err != nil {
 		return err
 	}

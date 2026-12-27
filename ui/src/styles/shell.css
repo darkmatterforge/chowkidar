@@ -26,7 +26,7 @@
   min-height: 44px;
   margin-right: 18px;
   color: var(--text);
-  font-size: 20px;
+  font-size: var(--text-xl);
   font-weight: 700;
   text-decoration: none;
 }
@@ -37,7 +37,7 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 12px 0 8px;
-  border-radius: 6px;
+  border-radius: var(--round-m);
   color: var(--mute);
   font-weight: 700;
   text-decoration: none;
@@ -51,7 +51,7 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--round-m);
   background: transparent;
   color: var(--text);
 }
@@ -72,10 +72,10 @@ a.tool:hover,
   top: 5px;
   right: 3px;
   padding: 0 5px;
-  border-radius: 8px;
+  border-radius: var(--round-m);
   background: #ffc861;
   color: #241700;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -101,7 +101,7 @@ a.tool:hover,
   max-height: min(70vh, 640px);
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--round-l);
   background: var(--panel);
   box-shadow: var(--drop);
 }
@@ -117,7 +117,7 @@ a.tool:hover,
 
 .alerts h2 {
   flex: 1;
-  font-size: 18px;
+  font-size: var(--text-xl);
 }
 
 .alerts-list {
@@ -134,7 +134,7 @@ a.tool:hover,
   padding: 8px 18px;
   background: var(--well);
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--text-s);
 }
 
 .alert {
@@ -162,7 +162,7 @@ a.tool:hover,
 }
 
 .alert-words strong {
-  font-size: 15px;
+  font-size: var(--text-l);
 }
 
 .alert.read strong {
@@ -171,7 +171,7 @@ a.tool:hover,
 
 .alert-words span {
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--text-s);
 }
 
 .alert .tool {
@@ -189,7 +189,7 @@ a.tool:hover,
 
 .alert-actions .button {
   min-height: 40px;
-  border-radius: 20px;
+  border-radius: var(--round-xl);
 }
 
 .alert-actions .yellow,
@@ -207,7 +207,7 @@ a.tool:hover,
   border-top: 1px solid var(--line);
   background: var(--panel);
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--text-s);
 }
 
 .bottom a {
@@ -222,7 +222,7 @@ a.tool:hover,
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  font-size: 15px;
+  font-size: var(--text-l);
 }
 
 .sign-in main {
@@ -237,13 +237,13 @@ a.tool:hover,
   max-width: 400px;
   padding: 30px 34px 34px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--round-l);
   background: var(--panel);
 }
 
 .sign-in h1 {
   margin: 14px 0 4px;
-  font-size: 34px;
+  font-size: var(--text-3xl);
   line-height: 1.1;
 }
 

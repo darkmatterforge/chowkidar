@@ -176,11 +176,18 @@ func (h *Host) recipe(ctx context.Context, old container.InspectResponse, image 
 			}
 		}
 	}
-	return client.ContainerCreateOptions{Config: &cfg, HostConfig: &host, NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: nets}}, nil
+	return client.ContainerCreateOptions{
+		Config:           &cfg,
+		HostConfig:       &host,
+		NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: nets},
+	}, nil
 }
 
 func mentioned(h container.HostConfig, dest string) bool {
-	return slices.ContainsFunc(h.Binds, func(b string) bool { parts := strings.Split(b, ":"); return len(parts) > 1 && parts[1] == dest }) ||
+	return slices.ContainsFunc(
+		h.Binds,
+		func(b string) bool { parts := strings.Split(b, ":"); return len(parts) > 1 && parts[1] == dest },
+	) ||
 		slices.ContainsFunc(h.Mounts, func(m mount.Mount) bool { return m.Target == dest })
 }
 
@@ -264,7 +271,12 @@ const copyScript = `cd /to && find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + &
 // help runs a small script as root in the app's own image, with nothing but the given folders.
 func (h *Host) help(ctx context.Context, image, script string, binds []string) error {
 	made, err := h.api.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Config:     &container.Config{Image: image, Entrypoint: []string{"sh", "-c", script}, User: "0:0", Labels: map[string]string{helperLabel: "copy"}},
+		Config: &container.Config{
+			Image:      image,
+			Entrypoint: []string{"sh", "-c", script},
+			User:       "0:0",
+			Labels:     map[string]string{helperLabel: "copy"},
+		},
 		HostConfig: &container.HostConfig{Binds: binds, NetworkMode: "none"},
 	})
 	if err != nil {

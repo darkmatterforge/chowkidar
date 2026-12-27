@@ -119,7 +119,11 @@ func (e email) sign(raw []byte) ([]byte, error) {
 		}
 	}
 	var out bytes.Buffer
-	err = dkim.Sign(&out, bytes.NewReader(raw), &dkim.SignOptions{Domain: e.get("dkimDomain"), Selector: e.get("dkimSelector"), Signer: key, Hash: crypto.SHA256, HeaderKeys: sign})
+	err = dkim.Sign(
+		&out,
+		bytes.NewReader(raw),
+		&dkim.SignOptions{Domain: e.get("dkimDomain"), Selector: e.get("dkimSelector"), Signer: key, Hash: crypto.SHA256, HeaderKeys: sign},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("the DKIM signature: %w", err)
 	}
@@ -150,7 +154,11 @@ func (e email) deliver(ctx context.Context, from *mail.Address, to []string, raw
 			port = "465"
 		}
 	}
-	secure := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12, InsecureSkipVerify: e.yes("ignoreTlsError")} // #nosec G402 -- a setting, off by default
+	secure := &tls.Config{
+		ServerName:         host,
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: e.yes("ignoreTlsError"),
+	} // #nosec G402 -- a setting, off by default
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return err

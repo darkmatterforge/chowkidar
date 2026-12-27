@@ -21,9 +21,18 @@ echo "$2 answered $code"
 `;
 
 export const HEALTH: Template[] = [
-  { name: 'Ask its page from inside the container', text: web('inside, so no port has to be open; needs curl in it', 'docker exec "$1" curl -s -o /dev/null -w "%{http_code}" "$url"') },
-  { name: 'Ask its page from Chowkidar', text: web('here, so its port must be published', 'curl -s -o /dev/null -w "%{http_code}" "$url"') },
-  { name: 'An empty one', text: `${HEAD}# End with 0 for healthy, anything else for unhealthy. The last line you print is shown.\necho "looks fine"\nexit 0\n` },
+  {
+    name: 'Ask its page from inside the container',
+    text: web('inside, so no port has to be open; needs curl in it', 'docker exec "$1" curl -s -o /dev/null -w "%{http_code}" "$url"'),
+  },
+  {
+    name: 'Ask its page from Chowkidar',
+    text: web('here, so its port must be published', 'curl -s -o /dev/null -w "%{http_code}" "$url"'),
+  },
+  {
+    name: 'An empty one',
+    text: `${HEAD}# End with 0 for healthy, anything else for unhealthy. The last line you print is shown.\necho "looks fine"\nexit 0\n`,
+  },
 ];
 
 export const FIX: Template[] = [
@@ -53,11 +62,23 @@ curl -sf -X POST "$hook" -H 'Content-Type: application/json' -d "{\\"text\\": \\
 docker restart "$1"
 `,
   },
-  { name: 'Only look around', text: `${HEAD}# Changes nothing.\ndocker inspect -f '{{.Name}} is {{.State.Status}}' "$1"\ndocker ps --format 'table {{.Names}}\\t{{.Status}}\\t{{.Image}}'\n` },
+  {
+    name: 'Only look around',
+    text: `${HEAD}# Changes nothing.\ndocker inspect -f '{{.Name}} is {{.State.Status}}' "$1"\ndocker ps --format 'table {{.Names}}\\t{{.Status}}\\t{{.Image}}'\n`,
+  },
 ];
 
 export const OWN: Template[] = [
-  { name: 'Disk space', text: '#!/usr/bin/env bash\n# Healthy while the disk is less than 85% full.\nused=$(df --output=pcent / | tail -1 | tr -dc 0-9)\necho "disk ${used}% full"\n[ "$used" -lt 85 ]\n' },
-  { name: 'A file was written today', text: '#!/usr/bin/env bash\n# Healthy when the newest backup is less than a day old.\nnewest=$(find /config/backups -type f -mtime -1 | wc -l)\necho "$newest files since yesterday"\n[ "$newest" -gt 0 ]\n' },
-  { name: 'An empty one', text: '#!/usr/bin/env bash\n# End with 0 for healthy. The last line you print is shown on the dashboard.\necho "looks fine"\n' },
+  {
+    name: 'Disk space',
+    text: '#!/usr/bin/env bash\n# Healthy while the disk is less than 85% full.\nused=$(df --output=pcent / | tail -1 | tr -dc 0-9)\necho "disk ${used}% full"\n[ "$used" -lt 85 ]\n',
+  },
+  {
+    name: 'A file was written today',
+    text: '#!/usr/bin/env bash\n# Healthy when the newest backup is less than a day old.\nnewest=$(find /config/backups -type f -mtime -1 | wc -l)\necho "$newest files since yesterday"\n[ "$newest" -gt 0 ]\n',
+  },
+  {
+    name: 'An empty one',
+    text: '#!/usr/bin/env bash\n# End with 0 for healthy. The last line you print is shown on the dashboard.\necho "looks fine"\n',
+  },
 ];

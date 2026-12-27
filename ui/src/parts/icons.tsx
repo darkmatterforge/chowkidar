@@ -9,7 +9,18 @@ const line = (size: number, d: string, width = 1.9, box = 24) =>
   function Icon(p: Props): JSX.Element {
     const s = p.size ?? size;
     return (
-      <svg class={p.class} width={s} height={s} viewBox={`0 0 ${box} ${box}`} fill="none" stroke="currentColor" stroke-width={width} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        class={p.class}
+        width={s}
+        height={s}
+        viewBox={`0 0 ${box} ${box}`}
+        fill="none"
+        stroke="currentColor"
+        stroke-width={width}
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d={d} />
       </svg>
     );
@@ -28,7 +39,9 @@ const solid = (d: string) =>
 
 export const Play = solid('M3.5 1.8v12.4a.8.8 0 0 0 1.2.7l9.6-6.2a.8.8 0 0 0 0-1.4L4.7 1.1a.8.8 0 0 0-1.2.7z');
 export const Halt = solid('M3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9A1.5 1.5 0 0 1 3.5 2z');
-export const Pause = solid('M3.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM10.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z');
+export const Pause = solid(
+  'M3.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM10.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z',
+);
 
 export const Grip = solid('M5 2h2v2H5zM9 2h2v2H9zM5 7h2v2H5zM9 7h2v2H9zM5 12h2v2H5zM9 12h2v2H9z');
 export const Bell = line(19, 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0');
@@ -36,7 +49,10 @@ export const Someone = line(19, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 20.5c.8-4 
 export const Leave = line(19, 'M14 4H5v16h9M10 12h11M18 9l3 3-3 3');
 export const Again = line(17, 'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5', 2.2);
 export const Cross = line(13, 'M2 2l10 10M12 2L2 12', 2, 14);
-export const Tools = line(17, 'M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8L21.3 4.5a4 4 0 0 1-5.3 5L7 18.5a1.8 1.8 0 0 1-2.5-2.5L13.5 7M4 4l5 5M14 14l6 6');
+export const Tools = line(
+  17,
+  'M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8L21.3 4.5a4 4 0 0 1-5.3 5L7 18.5a1.8 1.8 0 0 1-2.5-2.5L13.5 7M4 4l5 5M14 14l6 6',
+);
 export const Tick = line(17, 'M5 12.5l4.5 4.5L19 7.5', 2.8);
 export const Warn = line(17, 'M12 4L2.8 20h18.4zM12 10v4.5M12 17.3v.1', 2.2);
 export const Pulse = line(17, 'M3 12h4l2.5-6 4 12 2.5-6h5', 2.3);
@@ -60,9 +76,15 @@ export function Theme(): JSX.Element {
 
 /** A cogwheel: teeth between two circles. */
 const cog = (() => {
-  const teeth = 8, points: string[] = [];
+  const teeth = 8,
+    points: string[] = [];
   for (let i = 0; i < teeth; i++)
-    for (const [turn, r] of [[-0.3, 7.1], [-0.19, 9.6], [0.19, 9.6], [0.3, 7.1]] as const) {
+    for (const [turn, r] of [
+      [-0.3, 7.1],
+      [-0.19, 9.6],
+      [0.19, 9.6],
+      [0.3, 7.1],
+    ] as const) {
       const a = (2 * Math.PI * (i + turn)) / teeth;
       points.push(`${(12 + r * Math.sin(a)).toFixed(2)} ${(12 - r * Math.cos(a)).toFixed(2)}`);
     }
@@ -71,7 +93,16 @@ const cog = (() => {
 
 export function Cog(): JSX.Element {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.9"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="3.2" />
       <path d={cog} />
     </svg>

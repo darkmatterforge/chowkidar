@@ -64,13 +64,20 @@ type Server struct {
 	parts    Parts
 	who      *sessions
 	guesses  guesses
-	sso      *sso.Desk
+	sso      *sso.Client
 	began    time.Time
 }
 
 // New returns the server, with everyone who was signed in still signed in.
 func New(ctx context.Context, p Parts) (*Server, error) {
-	s := &Server{settings: p.Settings, file: p.File, parts: p, who: &sessions{In: map[string]session{}}, sso: &sso.Desk{Web: p.Web}, began: time.Now()}
+	s := &Server{
+		settings: p.Settings,
+		file:     p.File,
+		parts:    p,
+		who:      &sessions{In: map[string]session{}},
+		sso:      &sso.Client{Web: p.Web},
+		began:    time.Now(),
+	}
 	_, err := p.File.State(ctx, sessionKey, &s.who.In)
 	return s, err
 }
@@ -157,7 +164,10 @@ func guard(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set(
+			"Content-Security-Policy",
+			"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+		)
 		if from := r.Header.Get("Origin"); from != "" && r.Method != http.MethodGet && !strings.HasPrefix(r.URL.Path, "/beat/") {
 			if u, err := url.Parse(from); err != nil || u.Host != r.Host {
 				http.Error(w, "This came from another site.", http.StatusForbidden)

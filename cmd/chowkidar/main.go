@@ -80,7 +80,15 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 	}()
 	begins := time.Now().Add(time.Duration(keep.Get().Server.StartDelay))
 	for first := true; ctx.Err() == nil; first = false {
-		e := &engine{file: file, keep: keep, logs: filepath.Join(dir, "logs"), front: front, first: first, begins: begins, only: getenv("WATCH_ONLY") == "true"}
+		e := &engine{
+			file:   file,
+			keep:   keep,
+			logs:   filepath.Join(dir, "logs"),
+			front:  front,
+			first:  first,
+			begins: begins,
+			only:   getenv("WATCH_ONLY") == "true",
+		}
 		if err := e.run(ctx); err != nil {
 			return err
 		}
@@ -122,7 +130,13 @@ func load(ctx context.Context, dir string, getenv func(string) string, file *sto
 }
 
 // bringAcross reads a setup from before 1.0, and says in the log what is different now.
-func bringAcross(ctx context.Context, dir string, getenv func(string) string, file *store.Store, box *secret.Box) (*settings.Keeper, error) {
+func bringAcross(
+	ctx context.Context,
+	dir string,
+	getenv func(string) string,
+	file *store.Store,
+	box *secret.Box,
+) (*settings.Keeper, error) {
 	began := time.Now()
 	notes, err := legacy.Import(ctx, dir, getenv, file, box)
 	if err != nil {

@@ -1,6 +1,7 @@
 package legacy
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -46,14 +47,6 @@ func seconds(n int, or settings.Span) settings.Span {
 	return settings.Span(time.Duration(n) * time.Second)
 }
 
-func or[T comparable](v, other T) T {
-	var zero T
-	if v == zero {
-		return other
-	}
-	return v
-}
-
 // secret opens a sealed value. One that can't be opened is left out and noted.
 func (m *mover) secret(what, v string) secret.Text {
 	plain, err := m.box.Open(v)
@@ -70,7 +63,7 @@ func (m *mover) server() {
 	s.SideBySide = max(o.WorkerCount, 1)
 	s.StartDelay = seconds(o.StartupDelaySeconds, 0)
 	s.WebTimeout = seconds(o.HTTPClientTimeoutSeconds, s.WebTimeout)
-	s.IdleConns, s.IdlePerHost = or(o.HTTPMaxIdleConns, s.IdleConns), or(o.HTTPMaxIdleConnsPerHost, s.IdlePerHost)
+	s.IdleConns, s.IdlePerHost = cmp.Or(o.HTTPMaxIdleConns, s.IdleConns), cmp.Or(o.HTTPMaxIdleConnsPerHost, s.IdlePerHost)
 	s.IdleFor = seconds(o.HTTPIdleConnTimeoutSeconds, s.IdleFor)
 	if o.ServerTimezone != "UTC" { // what every old install had, so nobody chose it
 		s.ScheduleZone = m.zone(o.ServerTimezone, s.ScheduleZone)
@@ -126,7 +119,7 @@ var oldMessages = []string{"bootUp", "unhealthyDetected", "retrying", "cooldown"
 func (m *mover) agents() {
 	for _, o := range m.old.agents {
 		a := settings.Agent{
-			ID: o.ID, Name: or(o.Name, o.ID), Service: o.Provider, Off: !o.Enabled, EveryCheck: o.IsDefault,
+			ID: o.ID, Name: cmp.Or(o.Name, o.ID), Service: o.Provider, Off: !o.Enabled, EveryCheck: o.IsDefault,
 			BurstLimit: o.BurstLimit, BurstWindow: seconds(o.BurstWindowMinutes*60, 0), DailyLimit: o.DailyLimit,
 			DropQuietly: o.OnLimitAction == "drop", PauseOnFull: o.AutoSuspendOnError, PausedUntil: o.SuspendedUntil,
 			Details: map[string]secret.Text{}, Wording: map[string]settings.Words{},
@@ -168,15 +161,24 @@ func (m *mover) agentIDs(who string, ids []string) (out []string) {
 
 func (m *mover) hosts() {
 	here := &m.new.Hosts[0]
-	here.Address = or(m.old.config.DockerSocketPath, here.Address)
+	here.Address = cmp.Or(m.old.config.DockerSocketPath, here.Address)
 	here.LookTimeout = seconds(m.old.config.DockerPingTimeoutSeconds, here.LookTimeout)
 	for _, o := range m.old.hosts {
 		if o.ID == settings.Local || o.Endpoint == "" {
 			continue
 		}
-		h := settings.NewHost(o.ID, or(o.Name, o.ID), o.Endpoint)
+		h := settings.NewHost(o.ID, cmp.Or(o.Name, o.ID), o.Endpoint)
 		h.Off, h.SkipVerify, h.Tell = !o.Enabled, o.SkipVerify, m.agentIDs(h.Name, o.Notifications)
-		h.CA, h.Cert, h.Key = m.secret(h.Name+"'s CA certificate", o.CA), m.secret(h.Name+"'s client certificate", o.Cert), m.secret(h.Name+"'s client key", o.Key)
+		h.CA, h.Cert, h.Key = m.secret(
+			h.Name+"'s CA certificate",
+			o.CA,
+		), m.secret(
+			h.Name+"'s client certificate",
+			o.Cert,
+		), m.secret(
+			h.Name+"'s client key",
+			o.Key,
+		)
 		if (h.Cert == "") != (h.Key == "") {
 			h.Cert, h.Key = "", "" // one is no use without the other
 		}
@@ -189,7 +191,8 @@ func (m *mover) hosts() {
 
 func (m *mover) checks() {
 	jobs := m.old.jobs
-	if c := m.old.config; !slices.ContainsFunc(jobs, func(j oldJob) bool { return j.Enabled }) && c.ContainerNameFilter+c.ContainerLabelFilter+c.ContainerEnvVarFilter != "" {
+	if c := m.old.config; !slices.ContainsFunc(jobs, func(j oldJob) bool { return j.Enabled }) &&
+		c.ContainerNameFilter+c.ContainerLabelFilter+c.ContainerEnvVarFilter != "" {
 		// Without a job that was on, these filters used to apply.
 		jobs = append(jobs, oldJob{
 			ID: "global", Name: "Containers from the old filters", Enabled: true, Action: c.Action, StartExited: c.StartExited,
@@ -198,11 +201,11 @@ func (m *mover) checks() {
 	}
 	endless := 0
 	for _, j := range jobs {
-		c := settings.NewCheck(j.ID, or(j.Name, j.ID))
+		c := settings.NewCheck(j.ID, cmp.Or(j.Name, j.ID))
 		c.Off, c.Group, c.HealthScript, c.StartStopped = !j.Enabled, j.Group, j.HealthCheckScript, j.StartExited
 		c.Tell = m.agentIDs(c.Name, j.Notifications)
 		c.Match = settings.Match{Names: list(j.ContainerNameFilter), Label: j.ContainerLabelFilter, Env: j.ContainerEnvVarFilter}
-		c.Action, c.Script = or(strings.ToLower(j.Action), "restart"), j.Script
+		c.Action, c.Script = cmp.Or(strings.ToLower(j.Action), "restart"), j.Script
 		switch c.Action {
 		case "none":
 			c.Action = ""
@@ -213,9 +216,12 @@ func (m *mover) checks() {
 			c.Every = seconds(j.MonitorIntervalSeconds, c.Every)
 		}
 		c.BadChecks = 1 // it used to act on the first one
-		c.GoodChecks = or(j.StableScansRequired, c.GoodChecks)
+		c.GoodChecks = cmp.Or(j.StableScansRequired, c.GoodChecks)
 		c.Wait = seconds(j.PostActionWaitSeconds, c.Every) // what 0 really did
-		c.Timeout = max(seconds(j.ActionTimeoutSeconds, seconds(m.old.config.ActionTimeoutSeconds, c.Timeout)), settings.Span(5*time.Second))
+		c.Timeout = max(
+			seconds(j.ActionTimeoutSeconds, seconds(m.old.config.ActionTimeoutSeconds, c.Timeout)),
+			settings.Span(5*time.Second),
+		)
 		c.MaxTries, c.GiveUpAfter = j.RetryCount, seconds(j.MaxMonitoringDurationMinutes*60, 0)
 		if c.GiveUpAfter > 0 {
 			c.MaxTries = 0 // the time limit used to win over the number

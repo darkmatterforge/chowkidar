@@ -18,10 +18,10 @@ import (
 	"chowkidar/internal/store"
 )
 
-// scene plays decisions through a desk and writes down what each agent would see.
+// scene plays decisions through a planner and writes down what each agent would see.
 type scene struct {
 	t    *testing.T
-	d    *Desk
+	d    *Planner
 	s    settings.Settings
 	now  time.Time
 	edit bool  // the service can change messages
@@ -35,7 +35,7 @@ func newScene(t *testing.T, level settings.Level, edit bool) *scene {
 	s := settings.Defaults()
 	s.Hosts = append(s.Hosts, settings.NewHost("edge", "Edge", "tcp://edge:2376"))
 	s.Agents = []settings.Agent{{ID: "tg", Name: "Telegram", EveryCheck: true, Level: level}}
-	return &scene{t: t, d: NewDesk(), s: s, now: noon, edit: edit}
+	return &scene{t: t, d: NewPlanner(), s: s, now: noon, edit: edit}
 }
 
 func (c *scene) hear(host, app string, k rules.Kind, why string, try int) {
@@ -127,7 +127,13 @@ func TestEveryProblem(t *testing.T) {
 func TestEverythingWithoutChanges(t *testing.T) {
 	c := newScene(t, settings.Everything, false)
 	c.stubborn()
-	c.want("new: sonarr is unhealthy", "new: sonarr is unhealthy", "new: sonarr is unhealthy", "new: sonarr needs you", "new: sonarr is fine again")
+	c.want(
+		"new: sonarr is unhealthy",
+		"new: sonarr is unhealthy",
+		"new: sonarr is unhealthy",
+		"new: sonarr needs you",
+		"new: sonarr is fine again",
+	)
 }
 
 func TestTogetherIsOneMessage(t *testing.T) {
@@ -272,16 +278,25 @@ func TestWhoHears(t *testing.T) {
 func TestWords(t *testing.T) {
 	c := newScene(t, "", true)
 	c.s.Server.WebAddress, c.s.Server.Name = "https://c.example/", "tower"
-	c.s.Agents[0].Wording = map[string]settings.Words{"containerRecovered": {Title: "{{.ContainerName}} OK", Text: "after {{.Cycle}} on {{.ExternalHostname}}, {{.BaseURL}}"}, "retryLimit": {Text: "{{.Broken"}}
+	c.s.Agents[0].Wording = map[string]settings.Words{
+		"containerRecovered": {Title: "{{.ContainerName}} OK", Text: "after {{.Cycle}} on {{.ExternalHostname}}, {{.BaseURL}}"},
+		"retryLimit":         {Text: "{{.Broken"},
+	}
 	c.hear("local", "my app", rules.GaveUp, "crashed with code 2", 3)
 	th := &Thread{Agent: "tg", Problems: []string{"local/my app"}}
 	m := c.d.write(c.s.Agents[0], th, c.s, c.now)
-	if m.Title != "my app needs you" || m.Text != "{{.Broken\nFrom tower." || m.Link != "https://c.example/apps/local/my%20app" || m.Restart != m.Link+"?do=restart" || m.Press == "" || m.Tone != send.Bad {
+	if m.Title != "my app needs you" || m.Text != "{{.Broken\nFrom tower." || m.Link != "https://c.example/apps/local/my%20app" ||
+		m.Restart != m.Link+"?do=restart" ||
+		m.Press == "" ||
+		m.Tone != send.Bad {
 		t.Errorf("%+v", m)
 	}
 	c.now = c.now.Add(6 * time.Minute)
 	c.hear("local", "my app", rules.Recovered, "", 3)
-	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Title != "my app OK" || m.Text != "after 3 on tower, https://c.example/\nFrom tower." || m.Restart+m.Press != "" || m.Tone != send.Good {
+	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Title != "my app OK" ||
+		m.Text != "after 3 on tower, https://c.example/\nFrom tower." ||
+		m.Restart+m.Press != "" ||
+		m.Tone != send.Good {
 		t.Errorf("%+v", m)
 	}
 	c.s.Agents[0].Wording = nil
@@ -297,7 +312,7 @@ func TestSummary(t *testing.T) {
 	if c.d.SummaryDue(c.s, c.now) || !c.d.SummaryDue(c.s, c.now.Add(time.Minute)) || c.d.SummaryDue(c.s, c.now.Add(time.Hour)) {
 		t.Error("it is due once, at 08:00")
 	}
-	if NewDesk().SummaryDue(c.s, noon) {
+	if NewPlanner().SummaryDue(c.s, noon) {
 		t.Error("a new install has nothing to sum up")
 	}
 	from, web := noon.Add(-24*time.Hour), rules.App{Host: "local", Name: "web"}
@@ -306,7 +321,10 @@ func TestSummary(t *testing.T) {
 		{At: noon.Add(-2 * time.Hour), App: web, Event: rules.Event{Kind: rules.SawFailing}},
 		{At: noon.Add(-48 * time.Hour), App: web, Event: rules.Event{Kind: rules.SawFailing}},
 	}
-	spans := []store.Span{{App: web, Since: from.Add(-time.Hour), Until: noon.Add(-6 * time.Hour), Mood: rules.Up}, {App: web, Since: noon.Add(-6 * time.Hour), Until: noon, Mood: rules.Down}}
+	spans := []store.Span{
+		{App: web, Since: from.Add(-time.Hour), Until: noon.Add(-6 * time.Hour), Mood: rules.Up},
+		{App: web, Since: noon.Add(-6 * time.Hour), Until: noon, Mood: rules.Down},
+	}
 	m := c.d.Recap(made, spans, from, noon, nil, c.s)
 	if m.Title != "1 problem, 1 fixed" || m.Text != "web: 1 problem\n75.00% uptime over the last 24 hours" {
 		t.Errorf("%+v", m)

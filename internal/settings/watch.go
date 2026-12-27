@@ -25,14 +25,25 @@ func (s Settings) Watch(now time.Time) watch.Setup {
 				GiveUpAfter: time.Duration(c.GiveUpAfter), Wait: time.Duration(c.Wait), ForgetAfter: time.Duration(c.ForgetAfter),
 				StuckAfter: time.Duration(c.StuckAfter), StartStopped: c.StartStopped,
 			},
-			Every: time.Duration(c.Every), Timeout: time.Duration(c.Timeout), HealthScript: c.HealthScript, MemoryBelow: c.MemoryBelow, Script: c.Script, FixApp: rules.App(c.FixApp),
+			Every: time.Duration(
+				c.Every,
+			), Timeout: time.Duration(c.Timeout), HealthScript: c.HealthScript, MemoryBelow: c.MemoryBelow, Script: c.Script, FixApp: rules.App(c.FixApp),
 		})
 	}
 	for _, a := range s.PausedApps {
 		out.PausedApps = append(out.PausedApps, rules.App(a))
 	}
 	for _, w := range maintenance.Open(s.Windows, now) {
-		out.Windows = append(out.Windows, rules.Window{Name: w.Title, All: w.Everything, Hosts: w.DockerHostIDs, Checks: w.JobIDs, Stops: w.OnStart == maintenance.CancelRunning})
+		out.Windows = append(
+			out.Windows,
+			rules.Window{
+				Name:   w.Title,
+				All:    w.Everything,
+				Hosts:  w.DockerHostIDs,
+				Checks: w.JobIDs,
+				Stops:  w.OnStart == maintenance.CancelRunning,
+			},
+		)
 	}
 	return out
 }
@@ -60,7 +71,16 @@ func (s Settings) Probes() (out []probe.Check) {
 				}
 			}
 		}
-		out = append(out, probe.Check{Name: c.Name, Every: time.Duration(c.Every), Timeout: max(time.Duration(c.Timeout), time.Second), Target: p, BeatKey: probe.BeatKey(c.ID)})
+		out = append(
+			out,
+			probe.Check{
+				Name:    c.Name,
+				Every:   time.Duration(c.Every),
+				Timeout: max(time.Duration(c.Timeout), time.Second),
+				Target:  p,
+				BeatKey: probe.BeatKey(c.ID),
+			},
+		)
 	}
 	return out
 }

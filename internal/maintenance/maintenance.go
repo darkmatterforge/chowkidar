@@ -3,6 +3,7 @@
 package maintenance
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -15,8 +16,8 @@ import (
 // Window describes a period during which monitoring is paused for
 // selected jobs and/or Docker hosts.
 type Window struct {
-	ID          string `yaml:"id" json:"id"`
-	Title       string `yaml:"title" json:"title"`
+	ID          string `yaml:"id"                    json:"id"`
+	Title       string `yaml:"title"                 json:"title"`
 	Description string `yaml:"description,omitempty" json:"description,omitempty"`
 
 	// Active is the master on/off switch. For the "manual" strategy it IS the
@@ -28,8 +29,8 @@ type Window struct {
 	// pauses every job pinned to that host plus the host's own connectivity
 	// monitoring. The built-in "local" host additionally pauses the entire
 	// scan cycle.
-	JobIDs        []string `yaml:"jobIDs,omitempty" json:"jobIDs,omitempty"`
-	Everything    bool     `yaml:"everything,omitempty" json:"everything,omitempty"`
+	JobIDs        []string `yaml:"jobIDs,omitempty"        json:"jobIDs,omitempty"`
+	Everything    bool     `yaml:"everything,omitempty"    json:"everything,omitempty"`
 	DockerHostIDs []string `yaml:"dockerHostIDs,omitempty" json:"dockerHostIDs,omitempty"`
 
 	Strategy string `yaml:"strategy" json:"strategy"`
@@ -39,16 +40,16 @@ type Window struct {
 	// the OnStart* constants. Defaults to "allow-finish".
 	OnStart string `yaml:"onStart,omitempty" json:"onStart,omitempty"`
 
-	Single        *Single    `yaml:"single,omitempty" json:"single,omitempty"`
-	Cron          *Cron      `yaml:"cron,omitempty" json:"cron,omitempty"`
+	Single        *Single    `yaml:"single,omitempty"        json:"single,omitempty"`
+	Cron          *Cron      `yaml:"cron,omitempty"          json:"cron,omitempty"`
 	RecurInterval *EveryDays `yaml:"recurInterval,omitempty" json:"recurInterval,omitempty"`
-	RecurWeekly   *Weekly    `yaml:"recurWeekly,omitempty" json:"recurWeekly,omitempty"`
-	RecurMonthly  *Monthly   `yaml:"recurMonthly,omitempty" json:"recurMonthly,omitempty"`
+	RecurWeekly   *Weekly    `yaml:"recurWeekly,omitempty"   json:"recurWeekly,omitempty"`
+	RecurMonthly  *Monthly   `yaml:"recurMonthly,omitempty"  json:"recurMonthly,omitempty"`
 
 	// Shared by the cron + recurring strategies; left empty for manual & single.
-	Timezone      string     `yaml:"timezone,omitempty" json:"timezone,omitempty"`
+	Timezone      string     `yaml:"timezone,omitempty"      json:"timezone,omitempty"`
 	EffectiveFrom *time.Time `yaml:"effectiveFrom,omitempty" json:"effectiveFrom,omitempty"`
-	EffectiveTo   *time.Time `yaml:"effectiveTo,omitempty" json:"effectiveTo,omitempty"`
+	EffectiveTo   *time.Time `yaml:"effectiveTo,omitempty"   json:"effectiveTo,omitempty"`
 
 	CreatedAt time.Time `yaml:"createdAt" json:"createdAt"`
 	UpdatedAt time.Time `yaml:"updatedAt" json:"updatedAt"`
@@ -81,33 +82,33 @@ const (
 // Single is a one-off start/end timestamp range.
 type Single struct {
 	Start time.Time `yaml:"start" json:"start"`
-	End   time.Time `yaml:"end" json:"end"`
+	End   time.Time `yaml:"end"   json:"end"`
 }
 
 // Cron fires on a cron schedule, each occurrence lasting DurationMinutes.
 type Cron struct {
-	Expression      string `yaml:"expression" json:"expression"`
+	Expression      string `yaml:"expression"      json:"expression"`
 	DurationMinutes int    `yaml:"durationMinutes" json:"durationMinutes"`
 }
 
 // EveryDays fires every EveryDays days at TimeOfDay ("HH:MM").
 type EveryDays struct {
-	EveryDays       int    `yaml:"everyDays" json:"everyDays"`
-	TimeOfDay       string `yaml:"timeOfDay" json:"timeOfDay"`
+	EveryDays       int    `yaml:"everyDays"       json:"everyDays"`
+	TimeOfDay       string `yaml:"timeOfDay"       json:"timeOfDay"`
 	DurationMinutes int    `yaml:"durationMinutes" json:"durationMinutes"`
 }
 
 // Weekly fires on the given weekdays (0=Sunday..6=Saturday) at TimeOfDay.
 type Weekly struct {
-	Weekdays        []int  `yaml:"weekdays" json:"weekdays"`
-	TimeOfDay       string `yaml:"timeOfDay" json:"timeOfDay"`
+	Weekdays        []int  `yaml:"weekdays"        json:"weekdays"`
+	TimeOfDay       string `yaml:"timeOfDay"       json:"timeOfDay"`
 	DurationMinutes int    `yaml:"durationMinutes" json:"durationMinutes"`
 }
 
 // Monthly fires on the given days-of-month (1..31) at TimeOfDay.
 type Monthly struct {
-	DaysOfMonth     []int  `yaml:"daysOfMonth" json:"daysOfMonth"`
-	TimeOfDay       string `yaml:"timeOfDay" json:"timeOfDay"`
+	DaysOfMonth     []int  `yaml:"daysOfMonth"     json:"daysOfMonth"`
+	TimeOfDay       string `yaml:"timeOfDay"       json:"timeOfDay"`
 	DurationMinutes int    `yaml:"durationMinutes" json:"durationMinutes"`
 }
 
@@ -140,110 +141,110 @@ func Normalize(in Window) (Window, error) {
 		return Window{}, fmt.Errorf("a maintenance window can target either jobs or Docker hosts, not both")
 	}
 
-	// Defensive: clear all strategy sub-configs, then re-populate (and validate)
-	// only the one that matches — prevents stale data from a prior strategy
-	// switch lingering in storage.
-	single, cron, interval, weekly, monthly := in.Single, in.Cron, in.RecurInterval, in.RecurWeekly, in.RecurMonthly
-	in.Single, in.Cron, in.RecurInterval, in.RecurWeekly, in.RecurMonthly = nil, nil, nil, nil, nil
-
-	switch in.Strategy {
-	case WhenManual:
-		if err := requireValidTimezone(in.Timezone); err != nil {
-			return Window{}, err
-		}
-
-	case WhenSingle:
-		if single == nil {
-			return Window{}, fmt.Errorf("single window requires a start and end time")
-		}
-		if !single.End.After(single.Start) {
-			return Window{}, fmt.Errorf("single window end must be after start")
-		}
-		in.Single = single
-		in.Timezone = ""
-		in.EffectiveFrom = nil
-		in.EffectiveTo = nil
-
-	case WhenCron:
-		if cron == nil {
-			return Window{}, fmt.Errorf("cron strategy requires an expression and duration")
-		}
-		cron.Expression = strings.TrimSpace(cron.Expression)
-		if !gronx.IsValid(cron.Expression) {
-			return Window{}, fmt.Errorf("invalid cron expression %q", cron.Expression)
-		}
-		if cron.DurationMinutes <= 0 {
-			return Window{}, fmt.Errorf("cron strategy requires a positive duration in minutes")
-		}
-		if err := requireValidTimezone(in.Timezone); err != nil {
-			return Window{}, err
-		}
-		in.Cron = cron
-
-	case WhenInterval:
-		if interval == nil {
-			return Window{}, fmt.Errorf("recurring-interval strategy requires its fields")
-		}
-		if interval.EveryDays < 1 {
-			return Window{}, fmt.Errorf("recurring-interval requires \"every N days\" to be at least 1")
-		}
-		if _, _, err := parseTimeOfDay(interval.TimeOfDay); err != nil {
-			return Window{}, err
-		}
-		if interval.DurationMinutes <= 0 {
-			return Window{}, fmt.Errorf("recurring-interval requires a positive duration in minutes")
-		}
-		if err := requireValidTimezone(in.Timezone); err != nil {
-			return Window{}, err
-		}
-		in.RecurInterval = interval
-
-	case WhenWeekly:
-		if weekly == nil || len(weekly.Weekdays) == 0 {
-			return Window{}, fmt.Errorf("recurring-day-of-week requires at least one weekday")
-		}
-		days, err := dedupeIntsInRange(weekly.Weekdays, 0, 6, "weekday")
-		if err != nil {
-			return Window{}, err
-		}
-		weekly.Weekdays = days
-		if _, _, err := parseTimeOfDay(weekly.TimeOfDay); err != nil {
-			return Window{}, err
-		}
-		if weekly.DurationMinutes <= 0 {
-			return Window{}, fmt.Errorf("recurring-day-of-week requires a positive duration in minutes")
-		}
-		if err := requireValidTimezone(in.Timezone); err != nil {
-			return Window{}, err
-		}
-		in.RecurWeekly = weekly
-
-	case WhenMonthly:
-		if monthly == nil || len(monthly.DaysOfMonth) == 0 {
-			return Window{}, fmt.Errorf("recurring-day-of-month requires at least one day of month")
-		}
-		days, err := dedupeIntsInRange(monthly.DaysOfMonth, 1, 31, "day of month")
-		if err != nil {
-			return Window{}, err
-		}
-		monthly.DaysOfMonth = days
-		if _, _, err := parseTimeOfDay(monthly.TimeOfDay); err != nil {
-			return Window{}, err
-		}
-		if monthly.DurationMinutes <= 0 {
-			return Window{}, fmt.Errorf("recurring-day-of-month requires a positive duration in minutes")
-		}
-		if err := requireValidTimezone(in.Timezone); err != nil {
-			return Window{}, err
-		}
-		in.RecurMonthly = monthly
+	if err := in.keepOnlyItsTimes(); err != nil {
+		return Window{}, err
 	}
-
 	if in.EffectiveFrom != nil && in.EffectiveTo != nil && !in.EffectiveTo.After(*in.EffectiveFrom) {
 		return Window{}, fmt.Errorf("effective date range end must be after start")
 	}
 
 	return in, nil
+}
+
+// keepOnlyItsTimes checks the part that belongs to the strategy, and drops the parts of
+// the others, which are left behind when someone switches between them.
+func (w *Window) keepOnlyItsTimes() error {
+	was := *w
+	w.Single, w.Cron, w.RecurInterval, w.RecurWeekly, w.RecurMonthly = nil, nil, nil, nil, nil
+	var err error
+	switch w.Strategy {
+	case WhenManual:
+	case WhenSingle:
+		w.Single, err = was.Single.checked()
+		w.Timezone, w.EffectiveFrom, w.EffectiveTo = "", nil, nil
+		return err // its times are moments, the same in every zone
+	case WhenCron:
+		w.Cron, err = was.Cron.checked()
+	case WhenInterval:
+		w.RecurInterval, err = was.RecurInterval.checked()
+	case WhenWeekly:
+		w.RecurWeekly, err = was.RecurWeekly.checked()
+	case WhenMonthly:
+		w.RecurMonthly, err = was.RecurMonthly.checked()
+	}
+	if err != nil {
+		return err
+	}
+	return requireValidTimezone(w.Timezone)
+}
+
+func (s *Single) checked() (*Single, error) {
+	if s == nil {
+		return nil, errors.New("single window requires a start and end time")
+	}
+	if !s.End.After(s.Start) {
+		return nil, errors.New("single window end must be after start")
+	}
+	return s, nil
+}
+
+func (c *Cron) checked() (*Cron, error) {
+	if c == nil {
+		return nil, errors.New("cron strategy requires an expression and duration")
+	}
+	c.Expression = strings.TrimSpace(c.Expression)
+	if !gronx.IsValid(c.Expression) {
+		return nil, fmt.Errorf("invalid cron expression %q", c.Expression)
+	}
+	if c.DurationMinutes <= 0 {
+		return nil, errors.New("cron strategy requires a positive duration in minutes")
+	}
+	return c, nil
+}
+
+func (r *EveryDays) checked() (*EveryDays, error) {
+	if r == nil {
+		return nil, errors.New("recurring-interval strategy requires its fields")
+	}
+	if r.EveryDays < 1 {
+		return nil, errors.New("recurring-interval requires \"every N days\" to be at least 1")
+	}
+	return r, span("recurring-interval", r.TimeOfDay, r.DurationMinutes)
+}
+
+func (r *Weekly) checked() (*Weekly, error) {
+	if r == nil || len(r.Weekdays) == 0 {
+		return nil, errors.New("recurring-day-of-week requires at least one weekday")
+	}
+	days, err := dedupeIntsInRange(r.Weekdays, 0, 6, "weekday")
+	if err != nil {
+		return nil, err
+	}
+	r.Weekdays = days
+	return r, span("recurring-day-of-week", r.TimeOfDay, r.DurationMinutes)
+}
+
+func (r *Monthly) checked() (*Monthly, error) {
+	if r == nil || len(r.DaysOfMonth) == 0 {
+		return nil, errors.New("recurring-day-of-month requires at least one day of month")
+	}
+	days, err := dedupeIntsInRange(r.DaysOfMonth, 1, 31, "day of month")
+	if err != nil {
+		return nil, err
+	}
+	r.DaysOfMonth = days
+	return r, span("recurring-day-of-month", r.TimeOfDay, r.DurationMinutes)
+}
+
+// span checks when something starts on its days, and how long it lasts.
+func span(strategy, timeOfDay string, minutes int) error {
+	if _, _, err := parseTimeOfDay(timeOfDay); err != nil {
+		return err
+	}
+	if minutes <= 0 {
+		return fmt.Errorf("%s requires a positive duration in minutes", strategy)
+	}
+	return nil
 }
 
 func isSupportedOnStart(v string) bool {

@@ -45,9 +45,18 @@ func TestWebsite(t *testing.T) {
 	}))
 	defer srv.Close()
 	expect(t, Target{Kind: "http", Address: srv.URL}, map[string]when{
-		"healthy": {"status": "200 to 299", "contains": "ok", "json": "$.status = ok", "faster": "5 s"}, "healthy with a number": {"json": "$.n = 7"}, "healthy with a list": {"json": "$.items[0].id = 3"},
-		"answered with status 200": {"status": "301, 400-499"}, "doesn't contain": {"contains": "nope"}, "$.status is ok, not bad": {"json": "$.status = bad"},
-		"is missing": {"json": "$.a.b = 1"}, "needs an =": {"json": "$.a"}, "over 0 ms": {"faster": "0ms"}, "isn't a time": {"faster": "soon"},
+		"healthy": {
+			"status":   "200 to 299",
+			"contains": "ok",
+			"json":     "$.status = ok",
+			"faster":   "5 s",
+		}, "healthy with a number": {"json": "$.n = 7"}, "healthy with a list": {"json": "$.items[0].id = 3"},
+		"answered with status 200": {
+			"status": "301, 400-499",
+		}, "doesn't contain": {"contains": "nope"}, "$.status is ok, not bad": {"json": "$.status = bad"},
+		"is missing": {
+			"json": "$.a.b = 1",
+		}, "needs an =": {"json": "$.a"}, "over 0 ms": {"faster": "0ms"}, "isn't a time": {"faster": "soon"},
 	})
 	expect(t, Target{Kind: "http", Address: srv.URL + "/private"}, map[string]when{"status 401": {}})
 	expect(t, Target{Kind: "http", Address: srv.URL + "/private", User: "a", Password: "b"}, map[string]when{"healthy": {}})
@@ -101,7 +110,12 @@ func TestDNS(t *testing.T) {
 			}
 			m.Response, m.Additionals = true, nil
 			if q := m.Questions[0]; q.Type == dnsmessage.TypeA {
-				m.Answers = []dnsmessage.Resource{{Header: dnsmessage.ResourceHeader{Name: q.Name, Class: q.Class, TTL: 1}, Body: &dnsmessage.AResource{A: [4]byte{192, 0, 2, 10}}}}
+				m.Answers = []dnsmessage.Resource{
+					{
+						Header: dnsmessage.ResourceHeader{Name: q.Name, Class: q.Class, TTL: 1},
+						Body:   &dnsmessage.AResource{A: [4]byte{192, 0, 2, 10}},
+					},
+				}
 			}
 			raw, _ := m.Pack()
 			_, _ = conn.WriteTo(raw, from)
@@ -114,12 +128,20 @@ func TestDNS(t *testing.T) {
 }
 
 func TestScriptAndHeartbeat(t *testing.T) {
-	expect(t, Target{Kind: "script", Script: "echo disk 71% full; exit 0"}, map[string]when{"healthy": {"output": "disk"}, "disk 71% full": {"exit": "2"}, "didn't print": {"output": "x"}})
+	expect(
+		t,
+		Target{Kind: "script", Script: "echo disk 71% full; exit 0"},
+		map[string]when{"healthy": {"output": "disk"}, "disk 71% full": {"exit": "2"}, "didn't print": {"output": "x"}},
+	)
 	expect(t, Target{Kind: "script", Script: "echo disk full; exit 1"}, map[string]when{"disk full": {}})
 
 	now := time.Now().UTC()
 	expect(t, Target{Kind: "heartbeat"}, map[string]when{"healthy": {"every": "1h"}})
-	expect(t, Target{Kind: "heartbeat", Last: now.Add(-2 * time.Hour), LastOK: true}, map[string]when{"healthy": {"every": "3 hours", "said": ""}, "no signal for": {"every": "1 hour"}})
+	expect(
+		t,
+		Target{Kind: "heartbeat", Last: now.Add(-2 * time.Hour), LastOK: true},
+		map[string]when{"healthy": {"every": "3 hours", "said": ""}, "no signal for": {"every": "1 hour"}},
+	)
 	expect(t, Target{Kind: "heartbeat", Last: now.Add(-time.Minute)}, map[string]when{"said it failed": {"said": ""}})
 	deadline := now.Add(-time.Hour).Format("15:04")
 	expect(t, Target{Kind: "heartbeat", Last: now.Add(-3 * time.Hour)}, map[string]when{"healthy": {"by": deadline}})

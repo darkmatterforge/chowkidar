@@ -7,8 +7,12 @@ import { hello } from './lib/live';
 import { Mark } from './parts/icons';
 
 export function SignIn(p: { first: boolean }): JSX.Element {
-  const [user, setUser] = useState(''), [password, setPassword] = useState(''), [again, setAgain] = useState('');
-  const [stay, setStay] = useState(true), [why, setWhy] = useState(''), [busy, setBusy] = useState(false);
+  const [user, setUser] = useState(''),
+    [password, setPassword] = useState(''),
+    [again, setAgain] = useState('');
+  const [stay, setStay] = useState(true),
+    [why, setWhy] = useState(''),
+    [busy, setBusy] = useState(false);
   const send = async (e: Event) => {
     e.preventDefault();
     if (p.first && password !== again) return setWhy('The two passwords aren’t the same.');
@@ -28,19 +32,43 @@ export function SignIn(p: { first: boolean }): JSX.Element {
         <form onSubmit={send}>
           <Mark size={62} />
           <h1>{p.first ? 'Set up Chowkidar' : 'Chowkidar'}</h1>
-          <p class="mute">{p.first ? 'Make the account you’ll sign in with. Next you’ll say what to watch.' : 'Sign in to see how everything is doing.'}</p>
+          <p class="mute">
+            {p.first ? 'Make the account you’ll sign in with. Next you’ll say what to watch.' : 'Sign in to see how everything is doing.'}
+          </p>
           <label class="stack">
             Username
-            <input class="field" autocomplete="username" autocapitalize="none" required value={user} onInput={(e) => setUser(e.currentTarget.value)} />
+            <input
+              class="field"
+              autocomplete="username"
+              autocapitalize="none"
+              required
+              value={user}
+              onInput={(e) => setUser(e.currentTarget.value)}
+            />
           </label>
           <label class="stack">
             Password
-            <input class="field" type="password" autocomplete={p.first ? 'new-password' : 'current-password'} required minLength={p.first ? 8 : undefined} value={password} onInput={(e) => setPassword(e.currentTarget.value)} />
+            <input
+              class="field"
+              type="password"
+              autocomplete={p.first ? 'new-password' : 'current-password'}
+              required
+              minLength={p.first ? 8 : undefined}
+              value={password}
+              onInput={(e) => setPassword(e.currentTarget.value)}
+            />
           </label>
           {p.first ? (
             <label class="stack">
               Password again
-              <input class="field" type="password" autocomplete="new-password" required value={again} onInput={(e) => setAgain(e.currentTarget.value)} />
+              <input
+                class="field"
+                type="password"
+                autocomplete="new-password"
+                required
+                value={again}
+                onInput={(e) => setAgain(e.currentTarget.value)}
+              />
             </label>
           ) : (
             <label class="tick">

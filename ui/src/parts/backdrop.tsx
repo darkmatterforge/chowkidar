@@ -11,10 +11,36 @@ const SKY = 1600; // the clouds repeat after this many pixels
 const PHONE_SCALE = 0.7;
 
 /** Names for before anyone has signed in: a stranger must not learn what runs here. */
-const MADE_UP: Label[] = ['web', 'photos', 'database', 'music', 'mail', 'backup', 'notes', 'proxy', 'films', 'search', 'files', 'cache', 'wiki', 'calendar', 'queue', 'logs', 'recipes', 'maps', 'books', 'chat', 'games', 'camera', 'metrics', 'printer'].map((name, i) => ({ name, light: i === 9 ? 'bad' : 'good' }));
+const MADE_UP: Label[] = [
+  'web',
+  'photos',
+  'database',
+  'music',
+  'mail',
+  'backup',
+  'notes',
+  'proxy',
+  'films',
+  'search',
+  'files',
+  'cache',
+  'wiki',
+  'calendar',
+  'queue',
+  'logs',
+  'recipes',
+  'maps',
+  'books',
+  'chat',
+  'games',
+  'camera',
+  'metrics',
+  'printer',
+].map((name, i) => ({ name, light: i === 9 ? 'bad' : 'good' }));
 
 export function Backdrop(p: { labels?: Label[]; faint?: boolean }): JSX.Element {
-  const scale = width.value < 700 ? PHONE_SCALE : 1, across = Math.ceil(width.value / scale);
+  const scale = width.value < 700 ? PHONE_SCALE : 1,
+    across = Math.ceil(width.value / scale);
   const yard = (lit: boolean) => <Port width={across} scale={scale} labels={p.labels ?? MADE_UP} lit={lit} />;
   return (
     <div class={`backdrop ${p.faint ? 'faint' : ''}`} aria-hidden="true">
@@ -30,7 +56,13 @@ export function Backdrop(p: { labels?: Label[]; faint?: boolean }): JSX.Element 
 
 function Port(p: { width: number; scale: number; labels: Label[]; lit: boolean }): JSX.Element {
   return (
-    <svg class={`port ${p.lit ? 'lit' : ''}`} viewBox={`0 0 ${p.width} ${HEIGHT}`} width={p.width * p.scale} height={HEIGHT * p.scale}>
+    <svg
+      aria-hidden="true"
+      class={`port ${p.lit ? 'lit' : ''}`}
+      viewBox={`0 0 ${p.width} ${HEIGHT}`}
+      width={p.width * p.scale}
+      height={HEIGHT * p.scale}
+    >
       {!p.lit && cranes(p.width).map((x) => <Crane key={x} x={x} />)}
       {containers(p.width, p.labels).map((c) => (
         <g key={`${c.x} ${c.y}`} transform={`translate(${c.x} ${c.y})`}>
@@ -70,15 +102,34 @@ function Crane({ x }: { x: number }): JSX.Element {
 
 /** One cloud: its middle, how wide it is, and how much of it shows. */
 type Cloud = [x: number, y: number, width: number, shows: number];
-const FAR: Cloud[] = [[170, 205, 250, 0.55], [640, 250, 300, 0.5], [1010, 212, 230, 0.5], [1420, 236, 280, 0.5]];
-const NEAR: Cloud[] = [[260, 110, 400, 0.9], [830, 150, 360, 0.85], [1240, 86, 330, 0.8]];
+const FAR: Cloud[] = [
+  [170, 205, 250, 0.55],
+  [640, 250, 300, 0.5],
+  [1010, 212, 230, 0.5],
+  [1420, 236, 280, 0.5],
+];
+const NEAR: Cloud[] = [
+  [260, 110, 400, 0.9],
+  [830, 150, 360, 0.85],
+  [1240, 86, 330, 0.8],
+];
 /** The rounds one cloud is made of, as parts of its width: across, up, and their two radii. */
-const ROUNDS = [[-0.43, 0.01, 0.1, 0.035], [-0.31, 0.035, 0.12, 0.055], [-0.18, 0.05, 0.11, 0.075], [-0.04, 0.07, 0.14, 0.08], [0.11, 0.045, 0.12, 0.07], [0.25, 0.04, 0.13, 0.055], [0.4, 0.012, 0.11, 0.035], [0, -0.012, 0.52, 0.026]] as const;
+const ROUNDS = [
+  [-0.43, 0.01, 0.1, 0.035],
+  [-0.31, 0.035, 0.12, 0.055],
+  [-0.18, 0.05, 0.11, 0.075],
+  [-0.04, 0.07, 0.14, 0.08],
+  [0.11, 0.045, 0.12, 0.07],
+  [0.25, 0.04, 0.13, 0.055],
+  [0.4, 0.012, 0.11, 0.035],
+  [0, -0.012, 0.52, 0.026],
+] as const;
 
 function Clouds(p: { kind: 'far' | 'near'; clouds: Cloud[] }): JSX.Element {
-  const copies = Math.ceil(width.value / SKY) + 1, fill = `cloud-${p.kind}`;
+  const copies = Math.ceil(width.value / SKY) + 1,
+    fill = `cloud-${p.kind}`;
   return (
-    <svg class={`clouds ${p.kind}`} width={copies * SKY} height="320">
+    <svg aria-hidden="true" class={`clouds ${p.kind}`} width={copies * SKY} height="320">
       <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
         <stop class="top" offset="0" />
         <stop class="under" offset="1" />

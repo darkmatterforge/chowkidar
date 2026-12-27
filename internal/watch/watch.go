@@ -109,13 +109,13 @@ type Watcher struct {
 	slots   chan struct{} // how many fixes may run side by side
 	running sync.WaitGroup
 
-	mu      sync.Mutex
-	apps    map[rules.App]*app
-	marked  map[string]marks           // by host
-	reached map[string]Reach           // how each host answered last time
-	spare   map[string]map[string]Seen // apps no check covers, by host
-	shaky   map[string]map[string]int  // how often in a row each of those looked bad
-	wake    map[string]chan struct{}   // by host, to look before its next turn
+	mu        sync.Mutex
+	apps      map[rules.App]*app
+	marked    map[string]marks           // by host
+	reached   map[string]Reach           // how each host answered last time
+	unchecked map[string]map[string]Seen // apps no check covers, by host
+	badLooks  map[string]map[string]int  // how often in a row each of those looked bad
+	wake      map[string]chan struct{}   // by host, to look before its next turn
 }
 
 // Reach is how a host answered the last time it was looked at.
@@ -154,7 +154,22 @@ type app struct {
 
 // New returns a watcher that runs at most `fixes` actions at a time.
 func New(m Memory, do Doer, setup func() Setup, log *slog.Logger, tell Listener, fixes int, hosts ...Host) *Watcher {
-	w := &Watcher{Memory: m, Doer: do, Setup: setup, Log: log, Tell: tell, Now: time.Now, hosts: map[string]Host{}, slots: make(chan struct{}, max(fixes, 1)), apps: map[rules.App]*app{}, marked: map[string]marks{}, reached: map[string]Reach{}, spare: map[string]map[string]Seen{}, shaky: map[string]map[string]int{}, wake: map[string]chan struct{}{}}
+	w := &Watcher{
+		Memory:    m,
+		Doer:      do,
+		Setup:     setup,
+		Log:       log,
+		Tell:      tell,
+		Now:       time.Now,
+		hosts:     map[string]Host{},
+		slots:     make(chan struct{}, max(fixes, 1)),
+		apps:      map[rules.App]*app{},
+		marked:    map[string]marks{},
+		reached:   map[string]Reach{},
+		unchecked: map[string]map[string]Seen{},
+		badLooks:  map[string]map[string]int{},
+		wake:      map[string]chan struct{}{},
+	}
 	for _, h := range hosts {
 		w.hosts[h.ID()], w.wake[h.ID()] = h, make(chan struct{}, 1)
 	}
@@ -216,24 +231,28 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 		seen = map[string]Seen{}
 		for a, st := range w.apps {
 			if a.Host == h.ID() {
-				seen[a.Name] = Seen{rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " can't be reached: " + err.Error()}, st.facts, Current}
+				seen[a.Name] = Seen{
+					rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " can't be reached: " + err.Error()},
+					st.facts,
+					Current,
+				}
 			}
 		}
 	}
-	spare, shaky := map[string]Seen{}, map[string]int{}
+	unchecked, badLooks := map[string]Seen{}, map[string]int{}
 	for name, in := range seen {
 		a := rules.App{Host: h.ID(), Name: name}
 		if c, ok := setup.owner(a, in.Facts); ok {
 			w.step(ctx, a, c, in, setup, now)
 		} else {
-			spare[name] = in
+			unchecked[name] = in
 			if isDown(in.Result) {
-				shaky[name] = w.shaky[h.ID()][name] + 1
+				badLooks[name] = w.badLooks[h.ID()][name] + 1
 			}
 		}
 	}
 	if err == nil {
-		w.spare[h.ID()], w.shaky[h.ID()] = spare, shaky
+		w.unchecked[h.ID()], w.badLooks[h.ID()] = unchecked, badLooks
 	}
 	w.forgetGone(ctx, h, seen, now)
 	w.mark(ctx, h.ID(), setup, err == nil, now)
@@ -251,7 +270,9 @@ func (w *Watcher) judge(ctx context.Context, h Host, seen map[string]Seen, setup
 	for name, in := range seen {
 		a := rules.App{Host: h.ID(), Name: name}
 		c, ok := setup.owner(a, in.Facts)
-		if !ok || c.HealthScript == "" && c.MemoryBelow == 0 || !(in.Result == rules.Good || in.Result == rules.Bad && in.Why == "unhealthy") || !w.due(a, setup.held(a, c)) {
+		if !ok || c.HealthScript == "" && c.MemoryBelow == 0 ||
+			!(in.Result == rules.Good || in.Result == rules.Bad && in.Why == "unhealthy") ||
+			!w.due(a, setup.held(a, c)) {
 			continue
 		}
 		all.Go(func() {
@@ -405,7 +426,7 @@ func (w *Watcher) Press(ctx context.Context, a rules.App, action, who string) er
 	defer w.mu.Unlock()
 	st := w.apps[a]
 	if st == nil {
-		return w.pressSpare(ctx, a, action, who, setup)
+		return w.pressUnchecked(ctx, a, action, who, setup)
 	}
 	c, _ := setup.owner(a, st.facts)
 	now := w.Now()
@@ -434,9 +455,9 @@ func (w *Watcher) Resume(ctx context.Context, a rules.App, who string) error {
 	return nil
 }
 
-// pressSpare runs an action on an app no check covers: once, noted, and with no follow-up.
-func (w *Watcher) pressSpare(ctx context.Context, a rules.App, action, who string, setup Setup) error {
-	in, ok := w.spare[a.Host][a.Name]
+// pressUnchecked runs an action on an app no check covers: once, noted, and with no follow-up.
+func (w *Watcher) pressUnchecked(ctx context.Context, a rules.App, action, who string, setup Setup) error {
+	in, ok := w.unchecked[a.Host][a.Name]
 	if !ok {
 		return ErrNoApp
 	}
@@ -498,11 +519,11 @@ func (w *Watcher) mark(ctx context.Context, host string, setup Setup, answered b
 		}
 	}
 	if answered {
-		for name, in := range w.spare[host] {
+		for name, in := range w.unchecked[host] {
 			switch {
 			case setup.held(rules.App{Host: host, Name: name}, Check{}) != "":
 				moods[name] = rules.Unmeasured
-			case w.shaky[host][name] >= surelyBad:
+			case w.badLooks[host][name] >= surelyBad:
 				moods[name] = rules.Down
 			case in.Result == rules.Good || isDown(in.Result):
 				moods[name] = rules.Up

@@ -159,7 +159,8 @@ func (s *Server) firstPerson(w http.ResponseWriter, r *http.Request, in login) e
 
 // setZone makes schedules follow the person's own clock, unless a zone was set already.
 func (s *Server) setZone(r *http.Request, zone string) error {
-	if _, err := time.LoadLocation(zone); err != nil || zone == "" || s.settings.Get().Server.ScheduleZone != settings.Defaults().Server.ScheduleZone {
+	if _, err := time.LoadLocation(zone); err != nil || zone == "" ||
+		s.settings.Get().Server.ScheduleZone != settings.Defaults().Server.ScheduleZone {
 		return nil
 	}
 	return s.settings.Change(r.Context(), func(n *settings.Settings) error {
@@ -231,7 +232,10 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: secure(r)})
+	http.SetCookie(
+		w,
+		&http.Cookie{Name: cookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: secure(r)},
+	)
 	return answer(w, map[string]bool{"ok": true})
 }
 
@@ -298,11 +302,4 @@ func newPasswords(in *settings.SignIn) (whose []string, err error) {
 		whose = append(whose, p.ID)
 	}
 	return whose, nil
-}
-
-func or(a, b string) string {
-	if a == "" {
-		return b
-	}
-	return a
 }

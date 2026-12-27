@@ -196,9 +196,15 @@ func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
 	}
 	pages, err := web.New(ctx, web.Parts{
 		Settings: e.keep, File: e.file, Watcher: e.watcher, Outside: e.outside, Voice: e.voice, Updates: e.updates,
-		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Begins: e.begins, WatchOnly: e.only, Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
+		Web: e.client, Log: e.log, Version: version, Newer: e.releases.newer, Begins: e.begins, WatchOnly: e.only,
+		Pages: ui.Pages(), TryHost: tryHost, TryScript: e.tryScript,
 		TryRegistry: func(ctx context.Context, r settings.Registry) error {
-			return registry.Try(ctx, r.Address, registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify}, e.client.Transport)
+			return registry.Try(
+				ctx,
+				r.Address,
+				registry.Login{User: r.User, Password: r.Password.Reveal(), SkipVerify: r.SkipVerify},
+				e.client.Transport,
+			)
 		},
 	})
 	if err != nil {

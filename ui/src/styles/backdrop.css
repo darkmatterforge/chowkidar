@@ -62,7 +62,8 @@
   margin: calc(var(--orb) * -1);
   border-radius: 50%;
   background:
-    radial-gradient(circle at 34% 40%, #b9c4ea 10%, transparent 11%), radial-gradient(circle at 65% 64%, #b9c4ea 7%, transparent 8%), #dfe6ff;
+    radial-gradient(circle at 34% 40%, #b9c4ea 10%, transparent 11%), radial-gradient(circle at 65% 64%, #b9c4ea 7%, transparent 8%),
+    #dfe6ff;
   box-shadow: 0 0 0 calc(var(--orb) * 0.85) rgba(156, 192, 255, 0.07);
   opacity: 0.9;
 }

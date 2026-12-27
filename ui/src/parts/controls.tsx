@@ -1,9 +1,9 @@
 // The small controls every page is made of.
 
+import { signal } from '@preact/signals';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
-import { readLength, sayLength, fromSpan, toSpan } from '../lib/time';
+import { fromSpan, readLength, sayLength, toSpan } from '../lib/time';
 import type { Bars } from '../lib/uptime';
 
 export type Option = { value: string; label: string };
@@ -44,7 +44,8 @@ export function Select(p: { id?: string; label?: string; value: string; options:
 
 /** A length of time in words. What can't be read is marked, and goes nowhere. */
 export function Length(p: { id?: string; label?: string; span: string; none?: string; set: (span: string) => void }): JSX.Element {
-  const ms = fromSpan(p.span), said = !ms && p.none ? p.none : sayLength(ms);
+  const ms = fromSpan(p.span),
+    said = !ms && p.none ? p.none : sayLength(ms);
   const [typed, setTyped] = useState<string | null>(null); // null: nothing is being typed
   const read = (text: string) => (p.none && /^(no|none|never|off|always|0)/i.test(text) ? 0 : readLength(text));
   const wrong = typed !== null && read(typed) === null;
@@ -70,16 +71,49 @@ export function Length(p: { id?: string; label?: string; span: string; none?: st
 }
 
 /** A whole number, with what an empty or zero one means. */
-export function Count(p: { id?: string; label?: string; value: number; none?: string; min?: number; disabled?: boolean; set: (n: number) => void }): JSX.Element {
+export function Count(p: {
+  id?: string;
+  label?: string;
+  value: number;
+  none?: string;
+  min?: number;
+  disabled?: boolean;
+  set: (n: number) => void;
+}): JSX.Element {
   return (
-    <input class="field" id={p.id} aria-label={p.label} type="number" disabled={p.disabled} min={p.min ?? 0} placeholder={p.none} value={!p.value && p.none ? '' : p.value} onChange={(e) => p.set(Math.max(p.min ?? 0, Math.round(Number(e.currentTarget.value)) || 0))} />
+    <input
+      class="field"
+      id={p.id}
+      aria-label={p.label}
+      type="number"
+      disabled={p.disabled}
+      min={p.min ?? 0}
+      placeholder={p.none}
+      value={!p.value && p.none ? '' : p.value}
+      onChange={(e) => p.set(Math.max(p.min ?? 0, Math.round(Number(e.currentTarget.value)) || 0))}
+    />
   );
 }
 
 /** Bars of uptime, stretched to whatever width there is. */
-export function Strip(p: { bars: Bars; slots: number; height: number; label?: string; class?: string; children?: ComponentChildren }): JSX.Element {
+export function Strip(p: {
+  bars: Bars;
+  slots: number;
+  height: number;
+  label?: string;
+  class?: string;
+  children?: ComponentChildren;
+}): JSX.Element {
   return (
-    <svg class={`strip ${p.class ?? ''}`} viewBox={`0 0 ${p.slots} 100`} height={p.height} preserveAspectRatio="none" role={p.label ? 'img' : undefined} aria-label={p.label} aria-hidden={p.label ? undefined : 'true'}>
+    <svg
+      class={`strip ${p.class ?? ''}`}
+      viewBox={`0 0 ${p.slots} 100`}
+      height={p.height}
+      preserveAspectRatio="none"
+      role={p.label ? 'img' : undefined}
+      aria-label={p.label}
+      aria-hidden={p.label ? undefined : 'true'}
+    >
       <path d={p.bars.ok} fill="var(--ok)" />
       <path d={p.bars.none} fill="var(--none)" />
       <path d={p.bars.down} fill="var(--down)" />
@@ -170,7 +204,12 @@ export function Confirm(): JSX.Element | null {
         <button type="button" class="button" onClick={() => end(false)}>
           Cancel
         </button>
-        <button type="button" class={q.red ? 'button red' : 'button main'} disabled={!!q.type && typed !== q.type} onClick={() => end(true)}>
+        <button
+          type="button"
+          class={q.red ? 'button red' : 'button main'}
+          disabled={!!q.type && typed !== q.type}
+          onClick={() => end(true)}
+        >
           {q.yes}
         </button>
       </div>

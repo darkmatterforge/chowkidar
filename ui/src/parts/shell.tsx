@@ -16,11 +16,12 @@ import { Picture } from './picture';
 export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentChildren }): JSX.Element {
   const [open, setOpen] = useState(false);
   const unread = alerts.value.filter((a) => !a.read).length;
-  const signOut = () => attempt(async () => {
-    await api.signOut();
-    forget();
-    hello.value = await api.hello();
-  });
+  const signOut = () =>
+    attempt(async () => {
+      await api.signOut();
+      forget();
+      hello.value = await api.hello();
+    });
   return (
     <div class="page">
       <header class={`top ${p.page}`}>
@@ -35,7 +36,13 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
           </a>
         )}
         <span class="grow" />
-        <button type="button" class="tool" aria-expanded={open} aria-label={unread ? `Alerts, ${unread} unread` : 'Alerts'} onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          class="tool"
+          aria-expanded={open}
+          aria-label={unread ? `Alerts, ${unread} unread` : 'Alerts'}
+          onClick={() => setOpen(!open)}
+        >
           <Bell />
           {unread > 0 && <span class="badge">{unread}</span>}
         </button>
@@ -43,7 +50,12 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
           <Theme />
         </button>
         {p.page !== 'settings' && (
-          <a class="tool" aria-label={canChange.value ? 'Settings' : 'Your account'} title={canChange.value ? 'Settings' : 'Your account'} {...link('/settings')}>
+          <a
+            class="tool"
+            aria-label={canChange.value ? 'Settings' : 'Your account'}
+            title={canChange.value ? 'Settings' : 'Your account'}
+            {...link('/settings')}
+          >
             {canChange.value ? <Cog /> : <Someone />}
           </a>
         )}
@@ -74,10 +86,11 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
 
 /** Pauses an agent that is in trouble, or lets it go on, without leaving the bell. */
 function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
-  const until = (d: Date | null, words: string) => attempt(async () => {
-    alerts.value = await api.pauseAgent(a.agent, d);
-    await loadSettings();
-  }, words).then(lookSoon);
+  const until = (d: Date | null, words: string) =>
+    attempt(async () => {
+      alerts.value = await api.pauseAgent(a.agent, d);
+      await loadSettings();
+    }, words).then(lookSoon);
   const t = new Date();
   return (
     <div class="alert-actions">
@@ -92,7 +105,11 @@ function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
             <Pause />
             Pause for 24 hours
           </button>
-          <button type="button" class="button" onClick={() => until(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1), 'Paused until midnight.')}>
+          <button
+            type="button"
+            class="button"
+            onClick={() => until(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1), 'Paused until midnight.')}
+          >
             <Pause />
             Until midnight
           </button>
@@ -130,14 +147,17 @@ function Alerts(p: { close: () => void }): JSX.Element {
       </div>
       <div class="alerts-list">
         {!list.length && <p class="mute">Nothing needs you.</p>}
-        {parts.map((part) => part.list.length > 0 && (
-          <section key={part.title} aria-label={part.title}>
-            <h3>{part.title}</h3>
-            {part.list.map((a) => (
-              <AlertRow key={a.id} alert={a} open={() => open(a)} dismiss={() => did({ gone: [a.id] })} />
-            ))}
-          </section>
-        ))}
+        {parts.map(
+          (part) =>
+            part.list.length > 0 && (
+              <section key={part.title} aria-label={part.title}>
+                <h3>{part.title}</h3>
+                {part.list.map((a) => (
+                  <AlertRow key={a.id} alert={a} open={() => open(a)} dismiss={() => did({ gone: [a.id] })} />
+                ))}
+              </section>
+            ),
+        )}
       </div>
     </section>
   );

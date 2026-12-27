@@ -10,7 +10,21 @@ import { kindOf, nameOf, stateWord, toneOf } from '../lib/words';
 import { Select } from '../parts/controls';
 import { Cross, Filter, Find } from '../parts/icons';
 import { countFacets } from './pick';
-import { by, clearFilters, facets, filtersOpen, flipToken, groupBy, openApp, opened, openFilters, scoped, shown, tokens, words } from './state';
+import {
+  by,
+  clearFilters,
+  facets,
+  filtersOpen,
+  flipToken,
+  groupBy,
+  openApp,
+  opened,
+  openFilters,
+  scoped,
+  shown,
+  tokens,
+  words,
+} from './state';
 
 export const GROUPS = [
   { value: 'app', label: 'Group' },
@@ -28,16 +42,29 @@ interface Suggestion {
 
 function suggest(word: string): Suggestion[] {
   if (!word) return [];
-  const byName: Suggestion[] = scoped.value.filter((a) => nameOf(a).toLowerCase().includes(word)).slice(0, 4).map((a: App) => ({ text: nameOf(a), kind: kindOf(a).one, note: stateWord(a), tone: toneOf(a), go: () => openApp(a) }));
+  const byName: Suggestion[] = scoped.value
+    .filter((a) => nameOf(a).toLowerCase().includes(word))
+    .slice(0, 4)
+    .map((a: App) => ({ text: nameOf(a), kind: kindOf(a).one, note: stateWord(a), tone: toneOf(a), go: () => openApp(a) }));
   const byFilter = countFacets(apps.value, tokens.value, facets.value, 200).flatMap((f) =>
-    f.rows.filter((r) => r.count && !r.on && r.value.toLowerCase().includes(word)).map((r) => ({ text: r.value, kind: `Filter by ${f.facet.toLowerCase()}`, note: plural(r.count, 'app'), tone: 'quiet', go: () => flipToken(f.facet, r.value) })),
+    f.rows
+      .filter((r) => r.count && !r.on && r.value.toLowerCase().includes(word))
+      .map((r) => ({
+        text: r.value,
+        kind: `Filter by ${f.facet.toLowerCase()}`,
+        note: plural(r.count, 'app'),
+        tone: 'quiet',
+        go: () => flipToken(f.facet, r.value),
+      })),
   );
   return [...byName, ...byFilter.slice(0, 5)];
 }
 
 export function Search(): JSX.Element {
-  const [open, setOpen] = useState(false), [at, setAt] = useState(-1);
-  const word = words.value.trim().toLowerCase(), list = open ? suggest(word) : [];
+  const [open, setOpen] = useState(false),
+    [at, setAt] = useState(-1);
+  const word = words.value.trim().toLowerCase(),
+    list = open ? suggest(word) : [];
   const take = (s: Suggestion) => {
     words.value = '';
     setOpen(false);
@@ -63,7 +90,13 @@ export function Search(): JSX.Element {
       <div class="search-box">
         <Find />
         {tokens.value.map((t) => (
-          <button key={t.facet + t.value} type="button" class="token" aria-label={`Remove ${t.facet} ${t.value}`} onClick={() => flipToken(t.facet, t.value)}>
+          <button
+            key={t.facet + t.value}
+            type="button"
+            class="token"
+            aria-label={`Remove ${t.facet} ${t.value}`}
+            onClick={() => flipToken(t.facet, t.value)}
+          >
             <span>{t.facet}</span>
             {t.value}
             <Cross size={10} />
@@ -93,7 +126,13 @@ export function Search(): JSX.Element {
           onKeyDown={key}
         />
         {!words.value && !tokens.value.length && !narrow.value && <kbd aria-hidden="true">/</kbd>}
-        <button type="button" class="filter-button" aria-label="Filters" aria-expanded={filtersOpen.value} onClick={() => openFilters(!filtersOpen.value)}>
+        <button
+          type="button"
+          class="filter-button"
+          aria-label="Filters"
+          aria-expanded={filtersOpen.value}
+          onClick={() => openFilters(!filtersOpen.value)}
+        >
           <Filter />
           <span class="desk">Filters</span>
           {tokens.value.length > 0 && <span class="count">{tokens.value.length}</span>}
@@ -151,7 +190,13 @@ export function Filters(): JSX.Element | null {
             <span>{f.facet}</span>
             <div>
               {f.rows.map((r) => (
-                <button key={r.value} type="button" aria-pressed={r.on} class={r.count ? '' : 'zero'} onClick={() => flipToken(f.facet, r.value)}>
+                <button
+                  key={r.value}
+                  type="button"
+                  aria-pressed={r.on}
+                  class={r.count ? '' : 'zero'}
+                  onClick={() => flipToken(f.facet, r.value)}
+                >
                   {r.value} <span>{r.count}</span>
                 </button>
               ))}

@@ -1,9 +1,9 @@
 // Everything that happened, across all apps.
 
-import type { JSX } from 'preact';
 import { signal } from '@preact/signals';
-import { activity, clock, hostName, now } from '../lib/live';
+import type { JSX } from 'preact';
 import type { Happening } from '../lib/activity';
+import { activity, clock, hostName, now } from '../lib/live';
 import { Picture } from '../parts/picture';
 import { back, openApp, pickedHosts, slot, slots, slotWords } from './state';
 
@@ -26,8 +26,10 @@ export function inSlot(h: Happening): boolean {
 }
 
 export function Feed(): JSX.Element {
-  const picked = pickedHosts.value, base = activity.value.filter((h) => (!picked.length || picked.includes(hostName(h.host))) && (!back.value || inSlot(h)));
-  const hits = base.filter(KINDS[kind.value]!), days = new Map<string, Happening[]>();
+  const picked = pickedHosts.value,
+    base = activity.value.filter((h) => (!picked.length || picked.includes(hostName(h.host))) && (!back.value || inSlot(h)));
+  const hits = base.filter(KINDS[kind.value]!),
+    days = new Map<string, Happening[]>();
   for (const h of hits.slice(0, count.value)) {
     const day = clock.value.day(h.at, now.value);
     days.set(day, [...(days.get(day) ?? []), h]);
@@ -35,7 +37,11 @@ export function Feed(): JSX.Element {
   return (
     <div class="feed">
       <h2>Everything that happened</h2>
-      <p class="mute">{back.value ? `During ${slotWords.value}` : `${picked.join(' and ') || 'Every app'}, last 90 days. Pick an app to see only its own.`}</p>
+      <p class="mute">
+        {back.value
+          ? `During ${slotWords.value}`
+          : `${picked.join(' and ') || 'Every app'}, last 90 days. Pick an app to see only its own.`}
+      </p>
       <div role="group" aria-label="Kind of activity" class="pills">
         {Object.keys(KINDS).map((k) => (
           <button

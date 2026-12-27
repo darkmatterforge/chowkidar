@@ -313,9 +313,24 @@ func TestIsActiveShortCircuitsOnInactive(t *testing.T) {
 		{Strategy: WhenManual, Active: false},
 		{Strategy: WhenSingle, Active: false, Single: &Single{Start: now.Add(-time.Hour), End: now.Add(time.Hour)}},
 		{Strategy: WhenCron, Active: false, Timezone: "UTC", Cron: &Cron{Expression: "* * * * *", DurationMinutes: 60}},
-		{Strategy: WhenInterval, Active: false, Timezone: "UTC", RecurInterval: &EveryDays{EveryDays: 1, TimeOfDay: cron, DurationMinutes: 60}},
-		{Strategy: WhenWeekly, Active: false, Timezone: "UTC", RecurWeekly: &Weekly{Weekdays: []int{0, 1, 2, 3, 4, 5, 6}, TimeOfDay: cron, DurationMinutes: 60}},
-		{Strategy: WhenMonthly, Active: false, Timezone: "UTC", RecurMonthly: &Monthly{DaysOfMonth: []int{now.Day()}, TimeOfDay: cron, DurationMinutes: 60}},
+		{
+			Strategy:      WhenInterval,
+			Active:        false,
+			Timezone:      "UTC",
+			RecurInterval: &EveryDays{EveryDays: 1, TimeOfDay: cron, DurationMinutes: 60},
+		},
+		{
+			Strategy:    WhenWeekly,
+			Active:      false,
+			Timezone:    "UTC",
+			RecurWeekly: &Weekly{Weekdays: []int{0, 1, 2, 3, 4, 5, 6}, TimeOfDay: cron, DurationMinutes: 60},
+		},
+		{
+			Strategy:     WhenMonthly,
+			Active:       false,
+			Timezone:     "UTC",
+			RecurMonthly: &Monthly{DaysOfMonth: []int{now.Day()}, TimeOfDay: cron, DurationMinutes: 60},
+		},
 	}
 
 	for i, w := range windows {

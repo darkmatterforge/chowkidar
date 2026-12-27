@@ -2,6 +2,7 @@ package probe
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"database/sql"
@@ -24,10 +25,15 @@ import (
 
 // postgres signs in and asks SELECT 1. Rules: connections, lag, query.
 func postgres(ctx context.Context, t Target, _ *http.Client, s *seen) error {
-	host, p := split(t.Address, or(t.Port, "5432"))
+	host, p := split(t.Address, cmp.Or(t.Port, "5432"))
 	mode := map[string]string{"require": "require", "off": "disable"}[t.TLS]
-	u := url.URL{Scheme: "postgres", User: url.UserPassword(t.User, t.Password), Host: net.JoinHostPort(host, p), Path: or(t.Database, "postgres"),
-		RawQuery: url.Values{"sslmode": {or(mode, "prefer")}, "application_name": {"chowkidar"}}.Encode()}
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(t.User, t.Password),
+		Host:     net.JoinHostPort(host, p),
+		Path:     cmp.Or(t.Database, "postgres"),
+		RawQuery: url.Values{"sslmode": {cmp.Or(mode, "prefer")}, "application_name": {"chowkidar"}}.Encode(),
+	}
 	c, err := pgx.Connect(ctx, u.String())
 	if err != nil {
 		return err
@@ -88,10 +94,10 @@ func compare(s *seen, got, want string) {
 
 // mysqlDB signs in to MySQL or MariaDB. Rules: connections, lag, query.
 func mysqlDB(ctx context.Context, t Target, _ *http.Client, s *seen) error {
-	host, p := split(t.Address, or(t.Port, "3306"))
+	host, p := split(t.Address, cmp.Or(t.Port, "3306"))
 	cfg := mysqldriver.NewConfig()
 	cfg.Net, cfg.Addr, cfg.User, cfg.Passwd, cfg.DBName = "tcp", net.JoinHostPort(host, p), t.User, t.Password, t.Database
-	cfg.TLSConfig = or(map[string]string{"require": "true", "off": "false"}[t.TLS], "preferred")
+	cfg.TLSConfig = cmp.Or(map[string]string{"require": "true", "off": "false"}[t.TLS], "preferred")
 	if t.TLS == "require" && t.SkipVerify {
 		cfg.TLSConfig = "skip-verify"
 	}
@@ -175,7 +181,7 @@ func replicaLag(ctx context.Context, db *sql.DB) (time.Duration, error) {
 
 // redis speaks its small protocol directly. Rules: memory, evicted.
 func redis(ctx context.Context, t Target, _ *http.Client, s *seen) error {
-	host, p := split(t.Address, or(t.Port, "6379"))
+	host, p := split(t.Address, cmp.Or(t.Port, "6379"))
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(host, p))
 	if err != nil {
 		return err
@@ -185,7 +191,10 @@ func redis(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		_ = conn.SetDeadline(end)
 	}
 	if t.TLS == "require" {
-		conn = tls.Client(conn, &tls.Config{ServerName: host, InsecureSkipVerify: t.SkipVerify, MinVersion: tls.VersionTLS12}) // #nosec G402 -- a setting, off by default
+		conn = tls.Client(
+			conn,
+			&tls.Config{ServerName: host, InsecureSkipVerify: t.SkipVerify, MinVersion: tls.VersionTLS12},
+		) // #nosec G402 -- a setting, off by default
 	}
 	in := bufio.NewReader(conn)
 	if t.Password != "" {
@@ -211,7 +220,7 @@ func redis(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		}
 	}
 	num := func(k string) float64 { n, _ := strconv.ParseFloat(stats[k], 64); return n }
-	s.fact("Version", "%s", or(stats["valkey_version"], stats["redis_version"]))
+	s.fact("Version", "%s", cmp.Or(stats["valkey_version"], stats["redis_version"]))
 	s.fact("Memory", "%s", stats["used_memory_human"])
 	s.fact("Clients", "%s", stats["connected_clients"])
 	most := num("maxmemory")
@@ -263,13 +272,15 @@ func redisCall(w io.Writer, in *bufio.Reader, args ...string) (string, error) {
 
 // mongoDB signs in and pings. Rule: primary.
 func mongoDB(ctx context.Context, t Target, _ *http.Client, s *seen) error {
-	host, p := split(t.Address, or(t.Port, "27017"))
+	host, p := split(t.Address, cmp.Or(t.Port, "27017"))
 	o := options.Client().SetHosts([]string{net.JoinHostPort(host, p)}).SetDirect(true).SetAppName("chowkidar")
 	if t.User != "" {
-		o.SetAuth(options.Credential{Username: t.User, Password: t.Password, AuthSource: or(t.Database, "admin")})
+		o.SetAuth(options.Credential{Username: t.User, Password: t.Password, AuthSource: cmp.Or(t.Database, "admin")})
 	}
 	if t.TLS == "require" {
-		o.SetTLSConfig(&tls.Config{InsecureSkipVerify: t.SkipVerify, MinVersion: tls.VersionTLS12}) // #nosec G402 -- a setting, off by default
+		o.SetTLSConfig(
+			&tls.Config{InsecureSkipVerify: t.SkipVerify, MinVersion: tls.VersionTLS12},
+		) // #nosec G402 -- a setting, off by default
 	}
 	c, err := mongo.Connect(o)
 	if err != nil {
@@ -288,7 +299,7 @@ func mongoDB(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		return err
 	}
 	if hello.SetName != "" {
-		s.fact("Primary", "%s", or(hello.Primary, "none"))
+		s.fact("Primary", "%s", cmp.Or(hello.Primary, "none"))
 	}
 	if _, on := s.want("primary"); on && hello.Primary == "" && !hello.IsWritablePrimary {
 		s.fail("the replica set has no primary")

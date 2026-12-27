@@ -95,14 +95,28 @@ func newRig(t *testing.T, runs map[string]string) *rig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = file.Close() })
-	r := &rig{t: t, h: &host{runs: runs, aside: map[string]string{}}, s: settings.Defaults(), file: file, now: time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC)}
+	r := &rig{
+		t:    t,
+		h:    &host{runs: runs, aside: map[string]string{}},
+		s:    settings.Defaults(),
+		file: file,
+		now:  time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC),
+	}
 	r.s.Updates.MinAge = 0
 	r.start()
 	return r
 }
 
 func (r *rig) start() {
-	u, err := New(r.t.Context(), r.file, func() settings.Settings { return r.s }, func(m send.Message) { r.said = append(r.said, m.Title) }, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), r.h)
+	u, err := New(
+		r.t.Context(),
+		r.file,
+		func() settings.Settings { return r.s },
+		func(m send.Message) { r.said = append(r.said, m.Title) },
+		nil,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		r.h,
+	)
 	if err != nil {
 		r.t.Fatal(err)
 	}

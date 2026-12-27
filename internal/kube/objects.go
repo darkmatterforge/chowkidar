@@ -124,7 +124,8 @@ func (w *workload) ready() int { return w.Status.Ready + w.Status.NodeReady }
 // rolledOut says whether every copy runs the newest version, and no older one is left.
 func (w *workload) rolledOut() bool {
 	n := w.want()
-	return w.Status.Observed >= w.Metadata.Generation && w.Status.Updated+w.Status.NodeUpdated >= n && w.ready() >= n && (w.kind == daemonSet || w.Status.Replicas == n)
+	return w.Status.Observed >= w.Metadata.Generation && w.Status.Updated+w.Status.NodeUpdated >= n && w.ready() >= n &&
+		(w.kind == daemonSet || w.Status.Replicas == n)
 }
 
 // main is the container the workload is about: the one it names itself, the one that is

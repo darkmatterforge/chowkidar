@@ -2,8 +2,21 @@ import { describe, expect, it } from 'vitest';
 import type { App, Change, UpdateInfo } from '../api/types';
 import { releaseNotes, situation } from './update';
 
-const none: UpdateInfo = { image: 'a:1', new: '', bigger: '', seen: '', trouble: '', noLogin: '', approved: '', past: null, keeper: '', database: false, fixed: false };
-const app = (more: Partial<UpdateInfo> | null, doing: App['doing'] = null) => ({ image: 'a:1', update: more && { ...none, ...more }, doing }) as App;
+const none: UpdateInfo = {
+  image: 'a:1',
+  new: '',
+  bigger: '',
+  seen: '',
+  trouble: '',
+  noLogin: '',
+  approved: '',
+  past: null,
+  keeper: '',
+  database: false,
+  fixed: false,
+};
+const app = (more: Partial<UpdateInfo> | null, doing: App['doing'] = null) =>
+  ({ image: 'a:1', update: more && { ...none, ...more }, doing }) as App;
 const past = (more: Partial<Change>): Change[] => [{ from: 'a:1', to: 'a:2', oldID: '', at: '', back: false, why: '', ...more }];
 
 describe('the version of an app', () => {
@@ -14,11 +27,21 @@ describe('the version of an app', () => {
     expect(situation(app({ new: 'a:3' }), { last: past({})[0]!, text: 'x' }, true).is).toBe('worse');
   });
   it('names the tool that sets it', () => {
-    expect(is(app({ new: 'a:2', keeper: 'Argo CD', fixed: true }))).toEqual({ is: 'elsewhere', to: 'a:2', keeper: 'Argo CD', forced: false });
+    expect(is(app({ new: 'a:2', keeper: 'Argo CD', fixed: true }))).toEqual({
+      is: 'elsewhere',
+      to: 'a:2',
+      keeper: 'Argo CD',
+      forced: false,
+    });
     expect(is(app({ new: 'a:2', keeper: 'Flux' }))).toMatchObject({ keeper: 'Flux', forced: true });
   });
   it('remembers that this very version was undone, and no other', () => {
-    expect(is(app({ new: 'a:2', past: past({ back: true, why: 'unhealthy' }) }))).toEqual({ is: 'undone', to: 'a:2', why: 'unhealthy', big: false });
+    expect(is(app({ new: 'a:2', past: past({ back: true, why: 'unhealthy' }) }))).toEqual({
+      is: 'undone',
+      to: 'a:2',
+      why: 'unhealthy',
+      big: false,
+    });
     expect(is(app({ new: 'a:3', past: past({ back: true }) })).is).toBe('ready');
   });
   it('keeps a big version apart, and is honest when it doesn’t know', () => {

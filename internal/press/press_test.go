@@ -19,7 +19,11 @@ import (
 func TestAPressRestartsOnlyWhatNeedsItFromItsOwnChat(t *testing.T) {
 	sonarr := rules.App{Host: "local", Name: "sonarr"}
 	press := func(id int, chat, data string) string {
-		return `{"update_id":` + string(rune('0'+id)) + `,"callback_query":{"id":"q` + string(rune('0'+id)) + `","data":"` + data + `","from":{"first_name":"Ashish"},"message":{"chat":{"id":` + chat + `}}}}`
+		return `{"update_id":` + string(
+			rune('0'+id),
+		) + `,"callback_query":{"id":"q` + string(
+			rune('0'+id),
+		) + `","data":"` + data + `","from":{"first_name":"Ashish"},"message":{"chat":{"id":` + chat + `}}}}`
 	}
 	updates := make(chan string, 1)
 	updates <- press(1, "-7", Key(sonarr)) + "," + press(2, "-8", Key(sonarr)) + "," + press(3, "-7", Key(rules.App{Host: "local", Name: "plex"}))
@@ -46,7 +50,11 @@ func TestAPressRestartsOnlyWhatNeedsItFromItsOwnChat(t *testing.T) {
 	defer srv.Close()
 
 	var did []string
-	s := settings.Settings{Agents: []settings.Agent{{ID: "a", Service: "telegram", Details: map[string]secret.Text{"bottoken": "T", "chatid": "-7", "buttons": "true"}}}}
+	s := settings.Settings{
+		Agents: []settings.Agent{
+			{ID: "a", Service: "telegram", Details: map[string]secret.Text{"bottoken": "T", "chatid": "-7", "buttons": "true"}},
+		},
+	}
 	l := Listener{
 		Settings: func() settings.Settings { return s }, Needing: func() []rules.App { return []rules.App{sonarr} },
 		Restart: func(_ context.Context, a rules.App, who string) error {
@@ -72,7 +80,9 @@ func TestAPressRestartsOnlyWhatNeedsItFromItsOwnChat(t *testing.T) {
 
 func TestNobodyListensUnlessAsked(t *testing.T) {
 	l := Listener{Settings: func() settings.Settings {
-		return settings.Settings{Agents: []settings.Agent{{Service: "telegram", Details: map[string]secret.Text{"bottoken": "T", "chatid": "1"}}}}
+		return settings.Settings{
+			Agents: []settings.Agent{{Service: "telegram", Details: map[string]secret.Text{"bottoken": "T", "chatid": "1"}}},
+		}
 	}}
 	if len(l.chats()) != 0 {
 		t.Error("the buttons are off")

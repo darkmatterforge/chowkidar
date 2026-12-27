@@ -45,7 +45,10 @@ func Run(ctx context.Context, text string, env []string, args ...string) (Result
 	if err := errors.Join(err, f.Close()); err != nil {
 		return Result{}, err
 	}
-	cmd := exec.CommandContext(ctx, shell(text), append([]string{f.Name()}, args...)...) // #nosec G204 -- a person's own script, run by a known shell
+	cmd := exec.CommandContext(
+		ctx,
+		shell(text),
+		append([]string{f.Name()}, args...)...) // #nosec G204 -- a person's own script, run by a known shell
 	cmd.Env = append(append(os.Environ(), "CHOWKIDAR=1"), env...)
 	cmd.WaitDelay = time.Second // don't wait for ever on something it left running
 	var out bytes.Buffer

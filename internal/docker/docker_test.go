@@ -73,7 +73,9 @@ func TestLook(t *testing.T) {
 		c("going", "removing", "Removal In Progress"),
 		c("selfish", "running", "Up 2 hours (unhealthy)"),
 	}, map[string]any{
-		"slow":   map[string]any{"Config": map[string]any{"Env": []string{"MODE=fast"}, "Healthcheck": map[string]any{"StartPeriod": int64(3 * time.Minute)}}},
+		"slow": map[string]any{
+			"Config": map[string]any{"Env": []string{"MODE=fast"}, "Healthcheck": map[string]any{"StartPeriod": int64(3 * time.Minute)}},
+		},
 		"killed": map[string]any{"State": map[string]any{"OOMKilled": false}},
 		"oom":    map[string]any{"State": map[string]any{"OOMKilled": true}},
 	})

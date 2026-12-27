@@ -112,7 +112,14 @@ func (c *Cluster) run(ctx context.Context, a *app, image, pull string, mark any)
 	if pull != "" {
 		set["imagePullPolicy"] = pull
 	}
-	return c.api.patch(ctx, a.path(), template(map[string]any{"metadata": restarted(), "spec": map[string]any{"containers": []any{set}}}, map[string]any{beforeMark: mark}))
+	return c.api.patch(
+		ctx,
+		a.path(),
+		template(
+			map[string]any{"metadata": restarted(), "spec": map[string]any{"containers": []any{set}}},
+			map[string]any{beforeMark: mark},
+		),
+	)
 }
 
 // Keep forgets what an update replaced.

@@ -3,10 +3,21 @@
 import type { JSX } from 'preact';
 
 export function Story({ level }: { level: string }): JSX.Element {
-  const quiet = level === 'needed', all = level === 'everything';
+  const quiet = level === 'needed',
+    all = level === 'everything';
   const steps = [
-    { when: 'Something breaks', title: quiet ? '' : 'sonarr is unhealthy', text: all ? 'Trying to fix it, try 1.' : 'Trying to fix it.', tone: 'down' },
-    { when: 'It fixes itself', title: quiet ? '' : 'sonarr is fine again', text: 'It took one try and 6 minutes. This replaces the message before.', tone: 'ok' },
+    {
+      when: 'Something breaks',
+      title: quiet ? '' : 'sonarr is unhealthy',
+      text: all ? 'Trying to fix it, try 1.' : 'Trying to fix it.',
+      tone: 'down',
+    },
+    {
+      when: 'It fixes itself',
+      title: quiet ? '' : 'sonarr is fine again',
+      text: 'It took one try and 6 minutes. This replaces the message before.',
+      tone: 'ok',
+    },
     { when: 'Or it can’t be fixed', title: 'sonarr needs you', text: 'Unhealthy, and every try was used. Since 14:05.', tone: 'down' },
   ];
   return (

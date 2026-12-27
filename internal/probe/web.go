@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -22,7 +23,7 @@ func website(ctx context.Context, t Target, web *http.Client, s *seen) error {
 	if !strings.Contains(address, "://") {
 		address = "https://" + address
 	}
-	req, err := http.NewRequestWithContext(ctx, strings.ToUpper(or(t.Method, "GET")), address, nil)
+	req, err := http.NewRequestWithContext(ctx, strings.ToUpper(cmp.Or(t.Method, "GET")), address, nil)
 	if err != nil {
 		return err
 	}
@@ -126,7 +127,7 @@ func jsonRule(body []byte, rule string, s *seen) {
 
 // certificate looks only at the certificate. Rules: cert, name.
 func certificate(ctx context.Context, t Target, _ *http.Client, s *seen) error {
-	host, p := split(t.Address, or(t.Port, "443"))
+	host, p := split(t.Address, cmp.Or(t.Port, "443"))
 	// The certificate is judged below, so that one that ran out can still be read.
 	d := tls.Dialer{Config: &tls.Config{ServerName: host, InsecureSkipVerify: true, MinVersion: tls.VersionTLS10}} // #nosec G402
 	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, p))
@@ -135,7 +136,7 @@ func certificate(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 	}
 	defer func() { _ = conn.Close() }()
 	c := conn.(*tls.Conn).ConnectionState().PeerCertificates[0]
-	s.fact("Issued by", "%s", or(strings.Join(c.Issuer.Organization, ", "), c.Issuer.CommonName))
+	s.fact("Issued by", "%s", cmp.Or(strings.Join(c.Issuer.Organization, ", "), c.Issuer.CommonName))
 	if _, on := s.want("name"); on {
 		if err := c.VerifyHostname(host); err != nil {
 			s.fail("the certificate isn't for %s", host)
@@ -183,7 +184,7 @@ func dns(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 	}
 	var got []string
 	var err error
-	switch strings.ToUpper(or(t.Record, "A")) {
+	switch strings.ToUpper(cmp.Or(t.Record, "A")) {
 	case "A", "AAAA":
 		var ips []net.IP
 		network := map[bool]string{true: "ip6", false: "ip4"}[strings.EqualFold(t.Record, "AAAA")]
@@ -211,7 +212,7 @@ func dns(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 	}
 	s.fact("Gives", "%s", strings.Join(got, ", "))
 	if want, on := s.want("gives"); on && !slices.Contains(got, want) {
-		s.fail("it gives %s, not %s", or(strings.Join(got, ", "), "nothing"), want)
+		s.fail("it gives %s, not %s", cmp.Or(strings.Join(got, ", "), "nothing"), want)
 	}
 	return nil
 }
@@ -221,11 +222,4 @@ func split(address, p string) (host, port string) {
 		return h, own
 	}
 	return address, p
-}
-
-func or(v, other string) string {
-	if v == "" {
-		return other
-	}
-	return v
 }

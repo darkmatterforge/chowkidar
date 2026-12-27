@@ -3,8 +3,8 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import type { Key } from '../api/types';
 import { api } from '../api/client';
+import type { Key } from '../api/types';
 import { clock, now } from '../lib/live';
 import { change, loadSettings } from '../lib/settings';
 import { attempt, confirm, copy, options, Select } from '../parts/controls';
@@ -12,7 +12,9 @@ import { attempt, confirm, copy, options, Select } from '../parts/controls';
 const MAY: Record<Key['may'], string> = { look: 'Only look', act: 'Look, restart, pause and update' };
 
 export function Keys({ keys }: { keys: Key[] }): JSX.Element {
-  const [name, setName] = useState(''), [may, setMay] = useState<Key['may']>('look'), [made, setMade] = useState('');
+  const [name, setName] = useState(''),
+    [may, setMay] = useState<Key['may']>('look'),
+    [made, setMade] = useState('');
   const make = async (e: Event) => {
     e.preventDefault();
     await attempt(async () => {
@@ -43,7 +45,13 @@ export function Keys({ keys }: { keys: Key[] }): JSX.Element {
       <form onSubmit={make}>
         <label class="stack">
           What is it for?
-          <input class="field" required value={name} placeholder="For example Home Assistant" onInput={(e) => setName(e.currentTarget.value)} />
+          <input
+            class="field"
+            required
+            value={name}
+            placeholder="For example Home Assistant"
+            onInput={(e) => setName(e.currentTarget.value)}
+          />
         </label>
         <label class="stack">
           What may it do?

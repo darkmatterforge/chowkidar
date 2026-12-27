@@ -24,7 +24,7 @@ type Job struct {
 }
 
 // Due says what must be sent now.
-func (d *Desk) Due(s settings.Settings, now time.Time) (jobs []Job) {
+func (d *Planner) Due(s settings.Settings, now time.Time) (jobs []Job) {
 	d.tidy(now)
 	for _, a := range s.Agents {
 		if a.Off || a.PausedUntil != nil && now.Before(*a.PausedUntil) {
@@ -35,7 +35,7 @@ func (d *Desk) Due(s settings.Settings, now time.Time) (jobs []Job) {
 	return jobs
 }
 
-func (d *Desk) dueFor(a settings.Agent, s settings.Settings, now time.Time) (jobs []Job) {
+func (d *Planner) dueFor(a settings.Agent, s settings.Settings, now time.Time) (jobs []Job) {
 	quiet := quietAt(s, now)
 	if a.Level != settings.SummaryOnly {
 		d.open(a, s, now, quiet)
@@ -56,7 +56,7 @@ func (d *Desk) dueFor(a settings.Agent, s settings.Settings, now time.Time) (job
 }
 
 // open starts threads for problems this agent should hear about and hasn't yet.
-func (d *Desk) open(a settings.Agent, s settings.Settings, now time.Time, quiet bool) {
+func (d *Planner) open(a settings.Agent, s settings.Settings, now time.Time, quiet bool) {
 	level := cmp.Or(a.Level, s.Messages.Level)
 	var urgent, trying []string
 	ask, say := false, false // whether one of them has waited long enough for all
@@ -97,7 +97,7 @@ func (d *Desk) open(a settings.Agent, s settings.Settings, now time.Time, quiet 
 
 // takeOver ends an earlier message about a problem that now needs a person. One that
 // can still be changed stays, so it ends up telling the truth.
-func (d *Desk) takeOver(agent, k string) {
+func (d *Planner) takeOver(agent, k string) {
 	d.Threads = slices.DeleteFunc(d.Threads, func(t *Thread) bool {
 		if t.Agent != agent || t.Ref != "" || !slices.Contains(t.Problems, k) {
 			return false
@@ -107,7 +107,7 @@ func (d *Desk) takeOver(agent, k string) {
 	})
 }
 
-func (d *Desk) threadsOf(agent, k string) (has, asked bool) {
+func (d *Planner) threadsOf(agent, k string) (has, asked bool) {
 	for _, t := range d.Threads {
 		if t.Agent == agent && slices.Contains(t.Problems, k) {
 			has, asked = true, asked || t.Urgent
@@ -117,11 +117,12 @@ func (d *Desk) threadsOf(agent, k string) (has, asked bool) {
 }
 
 // thread says what one thread needs now: its first message, a change, or a reminder.
-func (d *Desk) thread(a settings.Agent, t *Thread, s settings.Settings, now time.Time, quiet bool) (Job, bool) {
+func (d *Planner) thread(a settings.Agent, t *Thread, s settings.Settings, now time.Time, quiet bool) (Job, bool) {
 	m := d.write(a, t, s, now)
 	over := d.over(t)
 	j := Job{Agent: a, Message: m, thread: t, text: fingerprint(m), forced: t.Urgent, last: over}
-	remind := t.Urgent && !over && !quiet && s.Messages.RemindEvery > 0 && !t.Sent.IsZero() && now.Sub(t.Sent) >= time.Duration(s.Messages.RemindEvery)
+	remind := t.Urgent && !over && !quiet && s.Messages.RemindEvery > 0 && !t.Sent.IsZero() &&
+		now.Sub(t.Sent) >= time.Duration(s.Messages.RemindEvery)
 	switch {
 	case t.Dropped:
 		return j, false
@@ -144,7 +145,7 @@ func (d *Desk) thread(a settings.Agent, t *Thread, s settings.Settings, now time
 	return j, cmp.Or(a.Level, s.Messages.Level) == settings.Everything && !quiet && !asks
 }
 
-func (d *Desk) over(t *Thread) bool {
+func (d *Planner) over(t *Thread) bool {
 	for _, k := range t.Problems {
 		if p := d.Problems[k]; p != nil && !p.over() {
 			return false
@@ -154,7 +155,7 @@ func (d *Desk) over(t *Thread) bool {
 }
 
 // allowed holds back what goes over an agent's limits. What needs a person always goes.
-func (d *Desk) allowed(j Job, s settings.Settings, now time.Time) bool {
+func (d *Planner) allowed(j Job, s settings.Settings, now time.Time) bool {
 	if j.forced {
 		return true
 	}
@@ -190,7 +191,7 @@ func (d *Desk) allowed(j Job, s settings.Settings, now time.Time) bool {
 }
 
 // drop gives up on a job for good.
-func (d *Desk) drop(j Job) {
+func (d *Planner) drop(j Job) {
 	if j.notice != nil {
 		j.notice.Tries = giveUp
 		return
@@ -199,7 +200,7 @@ func (d *Desk) drop(j Job) {
 }
 
 // Done takes in what came of a job.
-func (d *Desk) Done(j Job, ref string, err error, s settings.Settings, now time.Time) {
+func (d *Planner) Done(j Job, ref string, err error, s settings.Settings, now time.Time) {
 	m := d.agent(j.Agent.ID)
 	if j.thread != nil && errors.Is(err, send.ErrNoEdit) {
 		j.thread.Ref = "" // from now on, treat it as a message that can't change
@@ -225,7 +226,7 @@ func (d *Desk) Done(j Job, ref string, err error, s settings.Settings, now time.
 	}
 }
 
-func (d *Desk) failed(j Job, err error, m *Agent, s settings.Settings, now time.Time) {
+func (d *Planner) failed(j Job, err error, m *Agent, s settings.Settings, now time.Time) {
 	var tries *int
 	var next *time.Time
 	if j.notice != nil {
@@ -248,7 +249,7 @@ func (d *Desk) failed(j Job, err error, m *Agent, s settings.Settings, now time.
 	}
 }
 
-func (d *Desk) agent(id string) *Agent {
+func (d *Planner) agent(id string) *Agent {
 	if d.Agents[id] == nil {
 		d.Agents[id] = &Agent{}
 	}
@@ -256,7 +257,7 @@ func (d *Desk) agent(id string) *Agent {
 }
 
 // tidy forgets what nobody needs any more.
-func (d *Desk) tidy(now time.Time) {
+func (d *Planner) tidy(now time.Time) {
 	d.Notices = slices.DeleteFunc(d.Notices, func(n *Notice) bool { return n.Tries >= giveUp })
 	d.Threads = slices.DeleteFunc(d.Threads, func(t *Thread) bool {
 		untold := t.Sent.IsZero() || t.Dropped // it ended before anyone heard of it
@@ -278,7 +279,7 @@ func (d *Desk) tidy(now time.Time) {
 	}
 }
 
-func (d *Desk) ended(t *Thread) (last time.Time) {
+func (d *Planner) ended(t *Thread) (last time.Time) {
 	for _, k := range t.Problems {
 		if p := d.Problems[k]; p != nil && p.Ended.After(last) {
 			last = p.Ended

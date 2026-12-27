@@ -83,7 +83,9 @@ func as(t *testing.T, name string) *Cluster {
 	kubectl(t, "", "apply", "-f", "../../deploy/kubernetes/"+name+".yaml")
 	field := func(f string) string {
 		for range 30 {
-			raw, err := base64.StdEncoding.DecodeString(kubectl(t, "", "-n", "chowkidar", "get", "secret", "chowkidar-"+name, "-o", "jsonpath={.data."+f+"}"))
+			raw, err := base64.StdEncoding.DecodeString(
+				kubectl(t, "", "-n", "chowkidar", "get", "secret", "chowkidar-"+name, "-o", "jsonpath={.data."+f+"}"),
+			)
 			if err == nil && len(raw) > 0 {
 				return string(raw)
 			}
@@ -92,7 +94,15 @@ func as(t *testing.T, name string) *Cluster {
 		t.Fatal("no token was made")
 		return ""
 	}
-	c, err := New(Config{ID: "k", Name: "Real", Address: kubectl(t, "", "config", "view", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}"), Token: field("token"), CA: field("ca\\.crt")})
+	c, err := New(
+		Config{
+			ID:      "k",
+			Name:    "Real",
+			Address: kubectl(t, "", "config", "view", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}"),
+			Token:   field("token"),
+			CA:      field("ca\\.crt"),
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +221,8 @@ func TestAgainstARealCluster(t *testing.T) {
 		t.Errorf("a token that only looks: %v", err)
 	}
 	for _, name := range []string{"act", "look"} {
-		out, _ := exec.Command("kubectl", "auth", "can-i", "get", "secrets", "--as", "system:serviceaccount:chowkidar:chowkidar-"+name).CombinedOutput()
+		out, _ := exec.Command("kubectl", "auth", "can-i", "get", "secrets", "--as", "system:serviceaccount:chowkidar:chowkidar-"+name).
+			CombinedOutput()
 		if !strings.HasPrefix(string(out), "no") {
 			t.Errorf("%s must not read secrets: %s", name, out)
 		}

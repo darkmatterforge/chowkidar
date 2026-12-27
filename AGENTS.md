@@ -19,6 +19,17 @@ For a person, Claude or any other assistant.
 7. **Everything a person set or did survives a restart.** Save first, then act.
 8. **Our own code.** Read other projects for ideas; never copy from them.
 
+9. **Formatted by tools.** `gofmt` for Go, with lines of 160 at most; Biome for the pages (`npm run fix` in `ui/`).
+   Both are checked, so nobody argues about it. A linter rule is turned off in `ui/biome.json`, never in a file.
+
+## Pages
+
+- **Styles** have a file for each part of the page, in `ui/src/styles`. A rule for phones sits in the same file as what
+  it changes. Sizes of text, roundings and colours are the variables at the top of `base.css`; no others.
+- **What happened** has its icon and colour from `parts/picture.tsx`, everywhere.
+- **What someone may do** is asked with `canAct` and `canChange`. A button they may not press isn't shown, and the
+  server refuses it as well: every address says who may use it in `internal/web/web.go`.
+
 ## Layout
 
 | Folder | Job |

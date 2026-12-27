@@ -1,23 +1,23 @@
 // The settings: the list of pages at the side, the open page, and the bar that saves.
 
+import { signal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
 import type { Settings, Trial } from '../api/types';
+import { CheckForm } from '../checks/form';
+import { CheckList } from '../checks/list';
+import { useLatest } from '../lib/latest';
 import { canChange, clock, hello, now, problem } from '../lib/live';
 import { go, link, parts, path } from '../lib/router';
-import { useLatest } from '../lib/latest';
 import { narrow } from '../lib/screen';
 import { change, dirty, draft, edit, problems, save, saved, saving, undo } from '../lib/settings';
 import { attempt, confirm, say } from '../parts/controls';
 import { Back, Cross } from '../parts/icons';
-import { CheckForm } from '../checks/form';
-import { CheckList } from '../checks/list';
 import { Groups } from './groups';
 import { LISTS, type List } from './lists';
-import { countOf, pages, type Page } from './pages';
+import { countOf, type Page, pages } from './pages';
 import { Password } from './password';
-import { Blocks, RowView, Tabs, useTab, type Row } from './rows';
+import { Blocks, type Row, RowView, Tabs, useTab } from './rows';
 import { Story } from './story';
 
 const query = signal('');
@@ -42,7 +42,7 @@ export function SettingsPage(): JSX.Element {
   const side = canChange.value && (!narrow.value || !page);
   return (
     <main class={side || narrow.value ? 'settings' : 'settings alone'}>
-      {side && <Nav at={words ? undefined : page} />}
+      {side ? <Nav at={words ? undefined : page} /> : <h1 class="unseen">Settings</h1>}
       {words ? <Results words={words} /> : page && <Section key={page.slug + (item ?? '')} page={page} item={item} />}
       <SaveBar />
       <Password />
@@ -54,25 +54,35 @@ function Nav({ at }: { at?: Page }): JSX.Element {
   return (
     <div class="nav">
       <h1>Settings</h1>
-      <input class="field" type="search" aria-label="Search settings" placeholder="Search settings" value={query.value} onInput={(e) => (query.value = e.currentTarget.value)} />
+      <input
+        class="field"
+        type="search"
+        aria-label="Search settings"
+        placeholder="Search settings"
+        value={query.value}
+        onInput={(e) => (query.value = e.currentTarget.value)}
+      />
       <nav aria-label="Settings sections">
-        {pages().filter((p) => !p.parent).map((p) => {
-          const to = link(`/settings/${p.slug}`), here = at && (at.parent ?? at.slug) === p.slug;
-          return (
-            <a
-              key={p.slug}
-              href={to.href}
-              aria-current={here ? 'page' : undefined}
-              onClick={(e) => {
-                query.value = '';
-                to.onClick(e);
-              }}
-            >
-              <span>{p.title}</span>
-              <span class="mute">{countOf(p.slug)}</span>
-            </a>
-          );
-        })}
+        {pages()
+          .filter((p) => !p.parent)
+          .map((p) => {
+            const to = link(`/settings/${p.slug}`),
+              here = at && (at.parent ?? at.slug) === p.slug;
+            return (
+              <a
+                key={p.slug}
+                href={to.href}
+                aria-current={here ? 'page' : undefined}
+                onClick={(e) => {
+                  query.value = '';
+                  to.onClick(e);
+                }}
+              >
+                <span>{p.title}</span>
+                <span class="mute">{countOf(p.slug)}</span>
+              </a>
+            );
+          })}
       </nav>
       <Version />
     </div>
@@ -81,7 +91,9 @@ function Nav({ at }: { at?: Page }): JSX.Element {
 
 /** Which Chowkidar this is, and a card when there is a later one. */
 function Version(): JSX.Element {
-  const h = hello.value, v = (n = '') => (/^\d+\./.test(n) ? `v${n}` : n), newer = h?.newer;
+  const h = hello.value,
+    v = (n = '') => (/^\d+\./.test(n) ? `v${n}` : n),
+    newer = h?.newer;
   return (
     <div class="about">
       <p>
@@ -89,7 +101,12 @@ function Version(): JSX.Element {
         <strong>{v(h?.version)}</strong>
       </p>
       {newer && (
-        <a class="newer" href={`https://github.com/darkmatterforge/chowkidar/releases/tag/v${newer.version}`} target="_blank" rel="noreferrer">
+        <a
+          class="newer"
+          href={`https://github.com/darkmatterforge/chowkidar/releases/tag/v${newer.version}`}
+          target="_blank"
+          rel="noreferrer"
+        >
           <strong>Update available</strong>
           <span>{v(newer.version)}</span>
           <span class="mute">Released {clock.value.day(Date.parse(newer.at), now.value)}. See what’s new</span>
@@ -100,10 +117,13 @@ function Version(): JSX.Element {
 }
 
 function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
-  const s = draft.value!, list = LISTS[page.slug], base = `/settings/${page.slug}`, up = item ? base : `/settings${page.parent ? `/${page.parent}` : ''}`;
+  const s = draft.value!,
+    list = LISTS[page.slug],
+    base = `/settings/${page.slug}`,
+    up = item ? base : `/settings${page.parent ? `/${page.parent}` : ''}`;
   const upName = item ? page.title : page.parent ? 'Advanced' : 'Settings';
-  const tabs = page.slug === 'notifications' ? [AGENTS, WHEN] : [], [tab, openTab] = useTab(tabs);
-  const Title = narrow.value || !canChange.value ? 'h1' : 'h2'; // the list at the side has the h1
+  const tabs = page.slug === 'notifications' ? [AGENTS, WHEN] : [],
+    [tab, openTab] = useTab(tabs);
   const add = page.slug === 'checks' ? 'Add a check' : list?.add;
   return (
     <section class="section" aria-label={page.title}>
@@ -115,7 +135,7 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
       )}
       <div class="section-head">
         <div>
-          <Title>{item === NEW ? add : page.title}</Title>
+          <h2>{item === NEW ? add : page.title}</h2>
           {!item && page.intro && <p class="mute">{page.intro}</p>}
         </div>
         {add && !item && (
@@ -130,7 +150,11 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
         )}
       </div>
       {page.slug === 'checks' ? (
-        item ? <CheckForm id={item === NEW ? undefined : item} /> : <CheckList />
+        item ? (
+          <CheckForm id={item === NEW ? undefined : item} />
+        ) : (
+          <CheckList />
+        )
       ) : list && item ? (
         <Item list={list} id={item === NEW ? undefined : item} base={base} />
       ) : (
@@ -147,7 +171,8 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
 }
 
 function Cards({ list, base }: { list: List<{ id: string }>; base: string }): JSX.Element | null {
-  const s = saved.value!.settings, items = list.of(s);
+  const s = saved.value!.settings,
+    items = list.of(s);
   if (!items.length) return <p class="panel nothing mute">{list.empty ?? 'None yet.'}</p>;
   return (
     <table class="panel list-table">
@@ -181,14 +206,23 @@ async function tryOut(list: List<{ id: string }>, item: { id: string }): Promise
 }
 
 function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { id: string }; base: string; s: Settings }): JSX.Element {
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null),
+    [busy, setBusy] = useState(false);
   const c = list.card(item, s);
   const test = async () => {
     setBusy(true);
     setNote(await tryOut(list, item));
     setBusy(false);
   };
-  const flip = () => attempt(() => change((x) => list.of(x).filter((y) => y.id === item.id).forEach(list.flip!)));
+  const flip = () =>
+    attempt(() =>
+      change((x) =>
+        list
+          .of(x)
+          .filter((y) => y.id === item.id)
+          .forEach(list.flip!),
+      ),
+    );
   const more = list.more?.(item);
   return (
     <tr>
@@ -238,19 +272,38 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
 async function removeFrom(list: List<{ id: string }>, item: { id: string }, s: Settings): Promise<boolean> {
   const name = list.card(item, s).title;
   if (!(await confirm({ title: `Remove ${name}?`, text: list.removeText(item), yes: 'Remove' }))) return false;
-  return attempt(() => change((x) => list.put(x, list.of(x).filter((y) => y.id !== item.id))), `${name} is removed.`);
+  return attempt(
+    () =>
+      change((x) =>
+        list.put(
+          x,
+          list.of(x).filter((y) => y.id !== item.id),
+        ),
+      ),
+    `${name} is removed.`,
+  );
 }
 
 /** The form for one thing in a list. A new one is kept apart until it is added. */
 function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; base: string }): JSX.Element {
   const s = draft.value!;
-  const form = useLatest(() => (id ? { id: '' } : list.fresh(s))), fresh = id ? null : form.now, [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState('');
+  const form = useLatest(() => (id ? { id: '' } : list.fresh(s))),
+    fresh = id ? null : form.now,
+    [note, setNote] = useState<{ ok: boolean; text: string } | null>(null),
+    [busy, setBusy] = useState(false),
+    [wrong, setWrong] = useState('');
   const newest = () => (id ? list.of(draft.value!).find((x) => x.id === id) : form.get());
   const item = fresh ?? list.of(s).find((x) => x.id === id);
   if (!item) return <p class="mute">That isn’t here any more.</p>;
   const set = (f: (x: { id: string }) => void) => {
     setNote(null);
-    if (id) edit((x) => list.of(x).filter((y) => y.id === id).forEach(f));
+    if (id)
+      edit((x) =>
+        list
+          .of(x)
+          .filter((y) => y.id === id)
+          .forEach(f),
+      );
     else form.change(f);
   };
   const clean = (x: { id: string }) => {
@@ -311,10 +364,14 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
 
 /** Every setting whose name or explanation has the words, from every page. */
 function Results({ words }: { words: string }): JSX.Element {
-  const s = draft.value!, hits = pages().flatMap((p) => {
-    const rows = (p.blocks?.(s) ?? []).flatMap((b) => b.rows).filter((r) => `${r.label} ${r.hint ?? ''} ${p.title}`.toLowerCase().includes(words)), named = `${p.title} ${p.intro}`.toLowerCase().includes(words);
-    return rows.length || named ? [{ page: p, rows: rows as Row[] }] : [];
-  });
+  const s = draft.value!,
+    hits = pages().flatMap((p) => {
+      const rows = (p.blocks?.(s) ?? [])
+          .flatMap((b) => b.rows)
+          .filter((r) => `${r.label} ${r.hint ?? ''} ${p.title}`.toLowerCase().includes(words)),
+        named = `${p.title} ${p.intro}`.toLowerCase().includes(words);
+      return rows.length || named ? [{ page: p, rows: rows as Row[] }] : [];
+    });
   return (
     <section class="section" aria-label="Search results">
       <div class="section-head">
@@ -324,7 +381,14 @@ function Results({ words }: { words: string }): JSX.Element {
       {hits.map(({ page, rows }) => (
         <div key={page.slug} class="panel">
           <h3>
-            <button type="button" class="text-button" onClick={() => { query.value = ''; go(`/settings/${page.slug}`); }}>
+            <button
+              type="button"
+              class="text-button"
+              onClick={() => {
+                query.value = '';
+                go(`/settings/${page.slug}`);
+              }}
+            >
               {page.title}
             </button>
           </h3>

@@ -47,7 +47,11 @@ func (w *Writer) turn(day string) error {
 	if err := os.MkdirAll(w.dir, 0o750); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(w.dir, before+day+after), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600) // #nosec G304 -- a fixed name in the config folder
+	f, err := os.OpenFile(
+		filepath.Join(w.dir, before+day+after),
+		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
+		0o600,
+	) // #nosec G304 -- a fixed name in the config folder
 	if err != nil {
 		return err
 	}

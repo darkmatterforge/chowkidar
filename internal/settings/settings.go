@@ -289,15 +289,38 @@ const (
 func Defaults() Settings {
 	c := NewCheck("", "")
 	return Settings{
-		NewChecks: Starts{Every: c.Every, BadChecks: c.BadChecks, GoodChecks: c.GoodChecks, MaxTries: c.MaxTries, Wait: c.Wait, Timeout: c.Timeout, ForgetAfter: c.ForgetAfter},
-		Server:    Server{SideBySide: 2, WebTimeout: Span(15 * time.Second), IdleConns: 20, IdlePerHost: 10, IdleFor: Span(90 * time.Second)},
-		Look:      Look{Graph: "cards", Theme: "auto", Period: "7d", GroupBy: "app", RefreshEvery: Span(30 * time.Second)},
-		SignIn:    defaultSignIn(),
-		Hosts:     []Host{NewHost(Local, LocalName, "/var/run/docker.sock")},
-		Groups:    Groups{By: "label"},
-		Messages:  Messages{Level: OnlyWhenNeeded, Quiet: true, QuietFrom: "22:00", QuietTo: "07:00", Summary: true, SummaryAt: "08:00", WaitFirst: Span(30 * time.Second), RemindEvery: Span(4 * time.Hour)},
-		Updates:   Updates{LookEvery: Span(4 * time.Hour), Do: "install", Install: "day", At: "03:00", MinAge: 3 * day, KeepOld: 7 * day},
-		Data:      Data{KeepHistory: 90 * day, LogLevel: "info", LogToFile: true, KeepLogs: 7 * day},
+		NewChecks: Starts{
+			Every:       c.Every,
+			BadChecks:   c.BadChecks,
+			GoodChecks:  c.GoodChecks,
+			MaxTries:    c.MaxTries,
+			Wait:        c.Wait,
+			Timeout:     c.Timeout,
+			ForgetAfter: c.ForgetAfter,
+		},
+		Server: Server{
+			SideBySide:  2,
+			WebTimeout:  Span(15 * time.Second),
+			IdleConns:   20,
+			IdlePerHost: 10,
+			IdleFor:     Span(90 * time.Second),
+		},
+		Look:   Look{Graph: "cards", Theme: "auto", Period: "7d", GroupBy: "app", RefreshEvery: Span(30 * time.Second)},
+		SignIn: defaultSignIn(),
+		Hosts:  []Host{NewHost(Local, LocalName, "/var/run/docker.sock")},
+		Groups: Groups{By: "label"},
+		Messages: Messages{
+			Level:       OnlyWhenNeeded,
+			Quiet:       true,
+			QuietFrom:   "22:00",
+			QuietTo:     "07:00",
+			Summary:     true,
+			SummaryAt:   "08:00",
+			WaitFirst:   Span(30 * time.Second),
+			RemindEvery: Span(4 * time.Hour),
+		},
+		Updates: Updates{LookEvery: Span(4 * time.Hour), Do: "install", Install: "day", At: "03:00", MinAge: 3 * day, KeepOld: 7 * day},
+		Data:    Data{KeepHistory: 90 * day, LogLevel: "info", LogToFile: true, KeepLogs: 7 * day},
 	}
 }
 
@@ -311,7 +334,14 @@ func OwnCluster() Host {
 
 // NewHost returns a host with the default timings.
 func NewHost(id, name, address string) Host {
-	return Host{ID: id, Name: name, Address: address, LookEvery: Span(10 * time.Second), LookTimeout: Span(5 * time.Second), OfflineAfter: Span(30 * time.Second)}
+	return Host{
+		ID:           id,
+		Name:         name,
+		Address:      address,
+		LookEvery:    Span(10 * time.Second),
+		LookTimeout:  Span(5 * time.Second),
+		OfflineAfter: Span(30 * time.Second),
+	}
 }
 
 // NewCheck returns a check with the default timings.

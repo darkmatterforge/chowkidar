@@ -3,7 +3,7 @@
 
 import type { ComponentChildren, JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
-import { Count, Length, Select, Switch, type Option } from '../parts/controls';
+import { Count, Length, type Option, Select, Switch } from '../parts/controls';
 import { Turn } from '../parts/icons';
 
 interface Common {
@@ -13,7 +13,13 @@ interface Common {
 
 export type Row = Common &
   (
-    | { kind: 'text'; value: string; set: (v: string) => void; placeholder?: string; type?: 'text' | 'password' | 'time' | 'date' | 'datetime-local' | 'url' }
+    | {
+        kind: 'text';
+        value: string;
+        set: (v: string) => void;
+        placeholder?: string;
+        type?: 'text' | 'password' | 'time' | 'date' | 'datetime-local' | 'url';
+      }
     | { kind: 'long'; value: string; set: (v: string) => void; placeholder?: string }
     | { kind: 'pick'; value: string; options: Option[]; set: (v: string) => void }
     | { kind: 'switch'; value: boolean; set: (v: boolean) => void }
@@ -56,13 +62,16 @@ export function Tabs(p: { names: string[]; at: string; open: (name: string) => v
 }
 
 export function Blocks(p: { blocks: Block[] }): JSX.Element {
-  const names = [...new Set(p.blocks.map((b) => b.tab ?? ''))], [at, open] = useTab(names);
+  const names = [...new Set(p.blocks.map((b) => b.tab ?? ''))],
+    [at, open] = useTab(names);
   return (
     <>
       <Tabs names={names} at={at} open={open} />
-      {p.blocks.filter((b) => (b.tab ?? '') === at).map((b, i) => (
-        <BlockView key={(b.title ?? '') + i} block={b} />
-      ))}
+      {p.blocks
+        .filter((b) => (b.tab ?? '') === at)
+        .map((b, i) => (
+          <BlockView key={(b.title ?? '') + i} block={b} />
+        ))}
     </>
   );
 }
@@ -118,9 +127,31 @@ export function RowView({ row }: { row: Row }): JSX.Element {
 function Value({ row, id }: { row: Exclude<Row, { kind: 'wide' }>; id: string }): JSX.Element {
   switch (row.kind) {
     case 'text':
-      return <input class="field" id={id} {...({ type: row.type ?? 'text' } as { type: 'text' })} autocomplete={row.type === 'password' ? 'new-password' : 'off'} spellcheck={false} placeholder={row.placeholder} value={row.value} onInput={(e) => row.set(e.currentTarget.value)} onFocus={(e) => row.type === 'password' && e.currentTarget.select()} />;
+      return (
+        <input
+          class="field"
+          id={id}
+          {...({ type: row.type ?? 'text' } as { type: 'text' })}
+          autocomplete={row.type === 'password' ? 'new-password' : 'off'}
+          spellcheck={false}
+          placeholder={row.placeholder}
+          value={row.value}
+          onInput={(e) => row.set(e.currentTarget.value)}
+          onFocus={(e) => row.type === 'password' && e.currentTarget.select()}
+        />
+      );
     case 'long':
-      return <textarea class="field code" id={id} rows={4} spellcheck={false} placeholder={row.placeholder} value={row.value} onInput={(e) => row.set(e.currentTarget.value)} />;
+      return (
+        <textarea
+          class="field code"
+          id={id}
+          rows={4}
+          spellcheck={false}
+          placeholder={row.placeholder}
+          value={row.value}
+          onInput={(e) => row.set(e.currentTarget.value)}
+        />
+      );
     case 'pick':
       return <Select id={id} value={row.value} options={row.options} pick={row.set} />;
     case 'switch':
@@ -160,7 +191,12 @@ function Many(p: { id: string; value: string[]; options: Option[]; none?: string
 }
 
 /** Large choices with a line of explanation each, and maybe a picture. */
-export function Cards(p: { label: string; value: string; options: { value: string; title: string; text: string; picture?: JSX.Element; badge?: JSX.Element | null }[]; pick: (v: string) => void }): JSX.Element {
+export function Cards(p: {
+  label: string;
+  value: string;
+  options: { value: string; title: string; text: string; picture?: JSX.Element; badge?: JSX.Element | null }[];
+  pick: (v: string) => void;
+}): JSX.Element {
   return (
     <div role="radiogroup" aria-label={p.label} class="cards">
       {p.options.map((o) => (

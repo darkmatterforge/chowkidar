@@ -1,0 +1,286 @@
+/* Search and filters over the apps. */
+
+/* Search and filters */
+
+.list > .row:first-child {
+  margin-bottom: 10px;
+}
+
+.list h2 {
+  font-size: var(--text-xl);
+}
+
+.list .inline {
+  color: var(--mute);
+  font-size: var(--text-s);
+}
+
+.list .inline .field {
+  color: var(--text);
+}
+
+.search {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.search-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--round-m);
+  background: var(--panel);
+}
+
+.search-box:focus-within {
+  outline: 2px solid var(--up);
+  outline-offset: 1px;
+}
+
+.search-box > svg {
+  flex: none;
+  color: var(--mute);
+}
+
+.search-box input {
+  flex: 1 1 90px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--text-field);
+}
+
+.search-box input::placeholder {
+  color: var(--mute);
+  font-size: var(--text-m);
+  opacity: 1;
+}
+
+.search-box kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-s);
+  color: var(--mute);
+  font:
+    600 12px 'Manrope Variable',
+    sans-serif;
+}
+
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--round-s);
+  background: var(--panel-2);
+  font-size: var(--text-s);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.token span {
+  color: var(--mute);
+  font-weight: 500;
+}
+
+.filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--round-s);
+  background: transparent;
+  font-weight: 700;
+}
+
+.filter-button:hover,
+.filter-button[aria-expanded='true'] {
+  background: var(--panel-2);
+}
+
+.filter-button .count {
+  min-width: 18px;
+  height: 18px;
+  border-radius: var(--round-m);
+  background: var(--strong);
+  color: var(--on-strong);
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+
+#suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 6;
+  padding: 5px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--round-m);
+  background: var(--panel);
+  box-shadow: var(--drop);
+}
+
+#suggestions > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--round-s);
+  font-size: var(--text-l);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+#suggestions > div:hover,
+#suggestions > div[aria-selected='true'] {
+  background: var(--panel-2);
+}
+
+#suggestions mark {
+  background: none;
+  color: var(--up);
+  font-weight: 700;
+}
+
+#suggestions .kind {
+  flex: 0 0 130px;
+  color: var(--mute);
+  font-size: var(--text-s);
+  text-align: right;
+}
+
+.filters {
+  margin: -4px 0 12px;
+  padding: 6px 16px 14px;
+  border-radius: var(--round-m);
+  background: var(--panel);
+}
+
+.facet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.facet > span {
+  flex: 0 0 76px;
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+.facet > div {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.facet button,
+.chips button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-s);
+  background: transparent;
+  font-size: var(--text-s);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.facet button span {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.facet button.zero {
+  color: var(--mute);
+}
+
+.facet button[aria-pressed='true'],
+.chips button[aria-pressed='true'] {
+  border-color: var(--strong);
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+.facet > .field {
+  flex: 1;
+}
+
+.result {
+  margin: -4px 0 6px;
+  color: var(--mute);
+  font-size: var(--text-s);
+}
+
+.nothing {
+  padding: 34px 16px;
+  text-align: center;
+}
+
+.nothing p {
+  margin-bottom: 12px;
+}
+
+p.nothing {
+  margin: 0;
+}
+
+@media (max-width: 699px) {
+  .filters {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    max-height: 82dvh;
+    margin: 0;
+    padding: 0 16px;
+    overflow: auto;
+    border-radius: var(--round-l) var(--round-l) 0 0;
+    overscroll-behavior: contain;
+  }
+
+  .facet {
+    align-items: flex-start;
+  }
+
+  .facet > span {
+    padding-top: 10px;
+  }
+
+  .filters button {
+    min-height: 40px;
+  }
+
+  .filters .sticky {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 0 16px;
+    background: var(--panel);
+  }
+
+  .filters .sticky .button {
+    flex: 1;
+    min-height: 48px;
+  }
+
+  #suggestions .kind {
+    flex-basis: 90px;
+  }
+}

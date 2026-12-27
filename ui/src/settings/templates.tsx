@@ -35,12 +35,15 @@ const example = (text: string) => FACTS.reduce((t, [k, , v]) => t.replaceAll(`{{
 
 export function Templates({ agent, set }: { agent: Agent; set: (f: (a: Agent) => void) => void }): JSX.Element {
   const [at, setAt] = useState(KINDS[0]!);
-  const all = agent.wording ?? {}, mine = all[at.key];
-  const put = (x: Partial<{ title: string; text: string }>) => set((a) => {
-    const words = { title: '', text: '', ...a.wording?.[at.key], ...x }, { [at.key]: _, ...others } = a.wording ?? {};
-    const kept = words.title || words.text ? { ...others, [at.key]: words } : others;
-    a.wording = Object.keys(kept).length ? kept : null;
-  });
+  const all = agent.wording ?? {},
+    mine = all[at.key];
+  const put = (x: Partial<{ title: string; text: string }>) =>
+    set((a) => {
+      const words = { title: '', text: '', ...a.wording?.[at.key], ...x },
+        { [at.key]: _, ...others } = a.wording ?? {};
+      const kept = words.title || words.text ? { ...others, [at.key]: words } : others;
+      a.wording = Object.keys(kept).length ? kept : null;
+    });
   return (
     <div class="templates">
       <div class="pills" role="group" aria-label="Kind of message">
@@ -57,7 +60,13 @@ export function Templates({ agent, set }: { agent: Agent; set: (f: (a: Agent) =>
       </label>
       <label class="stack">
         Text
-        <textarea class="field" rows={3} value={mine?.text ?? ''} placeholder={at.text || 'How long it took'} onInput={(e) => put({ text: e.currentTarget.value })} />
+        <textarea
+          class="field"
+          rows={3}
+          value={mine?.text ?? ''}
+          placeholder={at.text || 'How long it took'}
+          onInput={(e) => put({ text: e.currentTarget.value })}
+        />
       </label>
       <div class="pills" role="group" aria-label="Add a fact to the text">
         {FACTS.map(([k, label]) => (

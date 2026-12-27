@@ -3,7 +3,24 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api/client';
-import { activity, apps, canAct, canChange, checkNames, clock, hostName, loaded, lookSoon, now, openWindows, problem, updated, waiting, watchOnly } from '../lib/live';
+import {
+  activity,
+  apps,
+  canAct,
+  canChange,
+  checkNames,
+  clock,
+  hostName,
+  loaded,
+  lookSoon,
+  now,
+  openWindows,
+  problem,
+  updated,
+  waiting,
+  watchOnly,
+} from '../lib/live';
+import { link } from '../lib/router';
 import { narrow, phone } from '../lib/screen';
 import { saved } from '../lib/settings';
 import { ago, plural } from '../lib/time';
@@ -11,12 +28,29 @@ import { PERIODS } from '../lib/uptime';
 import { isBad, isHost } from '../lib/words';
 import { attempt, Choice } from '../parts/controls';
 import { Again, Back, Pause } from '../parts/icons';
-import { link } from '../lib/router';
 import { Picture } from '../parts/picture';
 import { Detail } from './detail';
 import { Feed } from './feed';
 import { List } from './list';
-import { activeState, back, filtersOpen, found, leave, leaveTo, lookBack, openActivity, openFilters, opened, period, picked, pickPeriod, sheet, slotWords, state, states } from './state';
+import {
+  activeState,
+  back,
+  filtersOpen,
+  found,
+  leave,
+  leaveTo,
+  lookBack,
+  openActivity,
+  opened,
+  openFilters,
+  period,
+  picked,
+  pickPeriod,
+  sheet,
+  slotWords,
+  state,
+  states,
+} from './state';
 import { Timeline } from './timeline';
 
 export function Dashboard(): JSX.Element {
@@ -49,7 +83,12 @@ export function Dashboard(): JSX.Element {
         <States />
         <div class="dash-tools">
           {canAct.value && <CheckNow />}
-          <Choice label="Period" value={period.value.key} options={PERIODS.map((p) => ({ value: p.key, label: phone.value ? p.key : p.label }))} pick={pickPeriod} />
+          <Choice
+            label="Period"
+            value={period.value.key}
+            options={PERIODS.map((p) => ({ value: p.key, label: phone.value ? p.key : p.label }))}
+            pick={pickPeriod}
+          />
         </div>
       </div>
       <Timeline />
@@ -62,7 +101,12 @@ export function Dashboard(): JSX.Element {
         </div>
       )}
       {narrow.value && latest && (
-        <button type="button" class="latest" aria-label={`Open all activity. Latest: ${latest.app || hostName(latest.host)} ${latest.title}`} onClick={openActivity}>
+        <button
+          type="button"
+          class="latest"
+          aria-label={`Open all activity. Latest: ${latest.app || hostName(latest.host)} ${latest.title}`}
+          onClick={openActivity}
+        >
           <Picture of={latest.look} />
           <span class="cut grow">
             <strong>{latest.app || hostName(latest.host)}</strong> {latest.title.toLowerCase()}
@@ -115,7 +159,14 @@ function Side(): JSX.Element | null {
   );
 }
 
-const MARKS: Record<string, string> = { Failing: 'down', 'Went down': 'down', Warning: 'warn', Healthy: 'ok', 'Not checked': 'none', Updates: 'up' };
+const MARKS: Record<string, string> = {
+  Failing: 'down',
+  'Went down': 'down',
+  Warning: 'warn',
+  Healthy: 'ok',
+  'Not checked': 'none',
+  Updates: 'up',
+};
 
 /** How many apps are in each state. A host counts only while it's in trouble. Pressing one shows only those. */
 function States(): JSX.Element {
@@ -125,7 +176,8 @@ function States(): JSX.Element {
       {Object.keys(tests)
         .filter((k) => !phone.value || k !== 'All')
         .map((k) => {
-          const n = found.value.filter((a) => (!isHost(a) || (k !== 'All' && isBad(a))) && tests[k]!(a)).length, on = k === activeState.value;
+          const n = found.value.filter((a) => (!isHost(a) || (k !== 'All' && isBad(a))) && tests[k]!(a)).length,
+            on = k === activeState.value;
           return (
             <button
               key={k}
@@ -147,7 +199,8 @@ function States(): JSX.Element {
 }
 
 function CheckNow(): JSX.Element {
-  const [busy, setBusy] = useState(false), [time, setTime] = useState(Date.now());
+  const [busy, setBusy] = useState(false),
+    [time, setTime] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setTime(Date.now()), 5000);
     return () => clearInterval(t);
@@ -160,7 +213,14 @@ function CheckNow(): JSX.Element {
   };
   const words = busy ? `Checking ${apps.value.filter((a) => !isHost(a)).length} apps` : `Checked ${ago(Math.max(0, time - updated.value))}`;
   return (
-    <button type="button" class="check-now" title="Check everything now" aria-label={`Check everything now. ${words}`} disabled={busy} onClick={press}>
+    <button
+      type="button"
+      class="check-now"
+      title="Check everything now"
+      aria-label={`Check everything now. ${words}`}
+      disabled={busy}
+      onClick={press}
+    >
       <Again class={busy ? 'spin' : ''} />
       <span class="desk">{words}</span>
     </button>
@@ -181,7 +241,9 @@ function Maintenance(): JSX.Element {
         </div>
       )}
       {openWindows.value.map((w) => {
-        const what = w.all ? 'Everything' : and([...(w.hosts ?? []).map(hostName), ...(w.checks ?? []).map((c) => checkNames.value[c] ?? c)]);
+        const what = w.all
+          ? 'Everything'
+          : and([...(w.hosts ?? []).map(hostName), ...(w.checks ?? []).map((c) => checkNames.value[c] ?? c)]);
         return (
           <div key={w.id} class="maintenance" role="status">
             <Pause />
@@ -220,15 +282,20 @@ function Empty(): JSX.Element {
   return (
     <main class="empty">
       <h1>Nothing to watch yet</h1>
-      <p class="mute">Chowkidar found no apps. {canChange.value ? 'Check that it can reach your hosts, or add something else to watch.' : 'Ask whoever looks after it.'}</p>
-      {canChange.value && <div class="ends">
-        <a class="button" {...link('/settings/hosts')}>
-          Hosts
-        </a>
-        <a class="button main" {...link('/settings/checks/new')}>
-          Add a check
-        </a>
-      </div>}
+      <p class="mute">
+        Chowkidar found no apps.{' '}
+        {canChange.value ? 'Check that it can reach your hosts, or add something else to watch.' : 'Ask whoever looks after it.'}
+      </p>
+      {canChange.value && (
+        <div class="ends">
+          <a class="button" {...link('/settings/hosts')}>
+            Hosts
+          </a>
+          <a class="button main" {...link('/settings/checks/new')}>
+            Add a check
+          </a>
+        </div>
+      )}
     </main>
   );
 }

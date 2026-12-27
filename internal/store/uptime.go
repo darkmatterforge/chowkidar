@@ -34,7 +34,8 @@ func (s *Store) Mark(ctx context.Context, host string, now time.Time, moods map[
 func mark(ctx context.Context, tx *sql.Tx, host, name string, mood rules.Mood, now time.Time, gap time.Duration) error {
 	var since, until int64
 	var was rules.Mood
-	err := tx.QueryRowContext(ctx, `SELECT since, until, mood FROM span WHERE host = ? AND app = ? ORDER BY since DESC LIMIT 1`, host, name).Scan(&since, &until, &was)
+	err := tx.QueryRowContext(ctx, `SELECT since, until, mood FROM span WHERE host = ? AND app = ? ORDER BY since DESC LIMIT 1`, host, name).
+		Scan(&since, &until, &was)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -60,7 +61,11 @@ func addSpan(ctx context.Context, tx *sql.Tx, s Span) error {
 
 // Spans returns every span that touches the time since the given moment, oldest first.
 func (s *Store) Spans(ctx context.Context, since time.Time) ([]Span, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT host, app, since, until, mood FROM span WHERE until >= ? ORDER BY host, app, since`, since.UnixMilli())
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT host, app, since, until, mood FROM span WHERE until >= ? ORDER BY host, app, since`,
+		since.UnixMilli(),
+	)
 	if err != nil {
 		return nil, err
 	}

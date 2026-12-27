@@ -43,7 +43,18 @@ func (s *sim) see(n int, res Result, held string) {
 func (s *sim) want(state State, fixes, gaveUp, recovered int) {
 	s.t.Helper()
 	if s.r.State != state || s.got[Fix] != fixes || s.got[GaveUp] != gaveUp || s.got[Recovered] != recovered {
-		s.t.Errorf("state=%s fixes=%d gaveUp=%d recovered=%d, want %s %d %d %d (%+v)", s.r.State, s.got[Fix], s.got[GaveUp], s.got[Recovered], state, fixes, gaveUp, recovered, s.r)
+		s.t.Errorf(
+			"state=%s fixes=%d gaveUp=%d recovered=%d, want %s %d %d %d (%+v)",
+			s.r.State,
+			s.got[Fix],
+			s.got[GaveUp],
+			s.got[Recovered],
+			state,
+			fixes,
+			gaveUp,
+			recovered,
+			s.r,
+		)
 	}
 }
 

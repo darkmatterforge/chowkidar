@@ -1,6 +1,6 @@
 // Package tell decides who hears what, and when: one message per problem that changes
 // as things happen, quiet nights, one message when many things fail together, and a
-// daily summary. The Desk only plans; Runner sends and saves.
+// daily summary. The Planner only plans; Runner sends and saves.
 package tell
 
 import (
@@ -60,8 +60,8 @@ type Agent struct {
 	Trouble     string // the last thing that went wrong with sending
 }
 
-// Desk is everything remembered. It is saved as one document.
-type Desk struct {
+// Planner is everything remembered. It is saved as one document.
+type Planner struct {
 	Problems map[string]*Problem
 	Threads  []*Thread
 	Agents   map[string]*Agent
@@ -83,13 +83,15 @@ const (
 	keepFor = 24 * time.Hour
 )
 
-// NewDesk returns an empty desk.
-func NewDesk() *Desk { return &Desk{Problems: map[string]*Problem{}, Agents: map[string]*Agent{}} }
+// NewPlanner returns an empty planner.
+func NewPlanner() *Planner {
+	return &Planner{Problems: map[string]*Problem{}, Agents: map[string]*Agent{}}
+}
 
 func key(a rules.App) string { return a.Host + "/" + a.Name }
 
 // Hear takes in one decision.
-func (d *Desk) Hear(e store.Entry, checkID string, s settings.Settings) {
+func (d *Planner) Hear(e store.Entry, checkID string, s settings.Settings) {
 	k := key(e.App)
 	p := d.Problems[k]
 	if p != nil && p.over() && (e.Kind == rules.SawFailing || e.Kind == rules.GaveUp || e.Kind == rules.LostSight) {
@@ -126,7 +128,7 @@ func (d *Desk) Hear(e store.Entry, checkID string, s settings.Settings) {
 
 // leave parks a finished problem under a name of its own, so its message can still
 // be brought up to date while a new problem of the same app begins.
-func (d *Desk) leave(k string) {
+func (d *Planner) leave(k string) {
 	p := d.Problems[k]
 	old := k + "@" + p.Since.Format(time.RFC3339Nano)
 	d.Problems[old] = p

@@ -15,7 +15,12 @@ type ntfy struct {
 }
 
 func (n ntfy) Post(ctx context.Context, m Message) (string, error) {
-	b := map[string]any{"topic": n.get("topic"), "title": m.Title, "message": m.Text, "tags": []string{map[Tone]string{Info: "information_source", Good: "white_check_mark", Bad: "rotating_light"}[m.Tone]}}
+	b := map[string]any{
+		"topic":   n.get("topic"),
+		"title":   m.Title,
+		"message": m.Text,
+		"tags":    []string{map[Tone]string{Info: "information_source", Good: "white_check_mark", Bad: "rotating_light"}[m.Tone]},
+	}
 	if p, err := strconv.Atoi(n.get("priority")); err == nil {
 		b["priority"] = p
 	}
@@ -54,7 +59,15 @@ func (g gotify) Post(ctx context.Context, m Message) (string, error) {
 	if m.Link != "" {
 		b["extras"] = map[string]any{"client::notification": map[string]any{"click": map[string]string{"url": m.Link}}}
 	}
-	return "", call(ctx, g.web, http.MethodPost, webURL(g.get("host"))+"/message", b, map[string]string{"X-Gotify-Key": g.get("token")}, nil)
+	return "", call(
+		ctx,
+		g.web,
+		http.MethodPost,
+		webURL(g.get("host"))+"/message",
+		b,
+		map[string]string{"X-Gotify-Key": g.get("token")},
+		nil,
+	)
 }
 
 // pushover sends to phones through Pushover.
@@ -109,6 +122,12 @@ type webhook struct {
 }
 
 func (w webhook) Post(ctx context.Context, m Message) (string, error) {
-	b := map[string]string{"title": m.Title, "message": m.Text, "type": map[Tone]string{Info: "info", Good: "success", Bad: "failure"}[m.Tone], "link": m.Link, "restart": m.Restart}
+	b := map[string]string{
+		"title":   m.Title,
+		"message": m.Text,
+		"type":    map[Tone]string{Info: "info", Good: "success", Bad: "failure"}[m.Tone],
+		"link":    m.Link,
+		"restart": m.Restart,
+	}
 	return "", call(ctx, w.web, http.MethodPost, w.get("url"), b, nil, nil)
 }

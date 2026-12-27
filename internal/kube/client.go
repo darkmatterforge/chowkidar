@@ -54,7 +54,11 @@ func connect(c Config) (*conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &conn{base: strings.TrimRight(c.Address, "/"), token: token, http: &http.Client{Transport: &http.Transport{TLSClientConfig: secure, ForceAttemptHTTP2: true}}}, nil
+	return &conn{
+		base:  strings.TrimRight(c.Address, "/"),
+		token: token,
+		http:  &http.Client{Transport: &http.Transport{TLSClientConfig: secure, ForceAttemptHTTP2: true}},
+	}, nil
 }
 
 func (c *conn) get(ctx context.Context, path string, out any) error {

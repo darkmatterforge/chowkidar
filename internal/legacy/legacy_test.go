@@ -142,9 +142,19 @@ func TestImportBringsEverythingAcross(t *testing.T) {
 	spans, _ := file.Spans(t.Context(), time.Time{})
 	var got []string
 	for _, sp := range spans {
-		got = append(got, sp.App.Name+" "+sp.Since.Format("15:04")+"-"+sp.Until.Format("15:04")+" "+map[rules.Mood]string{rules.Up: "up", rules.Down: "down"}[sp.Mood])
+		got = append(
+			got,
+			sp.App.Name+" "+sp.Since.Format(
+				"15:04",
+			)+"-"+sp.Until.Format(
+				"15:04",
+			)+" "+map[rules.Mood]string{rules.Up: "up", rules.Down: "down"}[sp.Mood],
+		)
 	}
-	if want := "plex 00:00-00:01 up,plex 00:01-00:04 down,plex 00:04-00:06 up,plex 09:00-09:00 up,sonarr 09:01-09:01 down"; strings.Join(got, ",") != want {
+	if want := "plex 00:00-00:01 up,plex 00:01-00:04 down,plex 00:04-00:06 up,plex 09:00-09:00 up,sonarr 09:01-09:01 down"; strings.Join(
+		got,
+		",",
+	) != want {
 		t.Errorf("uptime:\n%s\nwant\n%s", strings.Join(got, ","), want)
 	}
 
@@ -155,7 +165,8 @@ func TestImportBringsEverythingAcross(t *testing.T) {
 
 func TestWrongKeyKeepsTheRest(t *testing.T) {
 	s, notes, err := Setup("testdata/setup", noEnv, box(t, "another"))
-	if err != nil || len(s.Checks) != 3 || s.Agents[0].Details["bottoken"] != "" || !strings.Contains(strings.Join(notes, " "), "Telegram ops's bottoken couldn't be decrypted") {
+	if err != nil || len(s.Checks) != 3 || s.Agents[0].Details["bottoken"] != "" ||
+		!strings.Contains(strings.Join(notes, " "), "Telegram ops's bottoken couldn't be decrypted") {
 		t.Errorf("%v %v", err, notes)
 	}
 	if p := s.Problems(); len(p) > 0 {
@@ -164,12 +175,19 @@ func TestWrongKeyKeepsTheRest(t *testing.T) {
 }
 
 func TestVariablesAndOldFilters(t *testing.T) {
-	env := map[string]string{"CONTAINER_NAME": "web,api", "ACTION": "start", "WORKER_COUNT": "6", "LOG_TO_FILE": "false", "EXTERNAL_HOSTNAME": "2024"}
+	env := map[string]string{
+		"CONTAINER_NAME":    "web,api",
+		"ACTION":            "start",
+		"WORKER_COUNT":      "6",
+		"LOG_TO_FILE":       "false",
+		"EXTERNAL_HOSTNAME": "2024",
+	}
 	s, _, err := Setup(t.TempDir(), func(k string) string { return env[k] }, box(t, passphrase))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Server.SideBySide != 6 || s.Data.LogToFile || s.Server.Name != "2024" || len(s.Checks) != 1 || s.Checks[0].Action != "start" || len(s.Checks[0].Match.Names) != 2 {
+	if s.Server.SideBySide != 6 || s.Data.LogToFile || s.Server.Name != "2024" || len(s.Checks) != 1 || s.Checks[0].Action != "start" ||
+		len(s.Checks[0].Match.Names) != 2 {
 		t.Errorf("%+v", s)
 	}
 	if p := s.Problems(); len(p) > 0 {
@@ -185,10 +203,18 @@ func TestBrokenSetups(t *testing.T) {
 		}
 		return dir
 	}
-	if _, _, err := Setup(write("jobs.yaml", "jobs: [oops"), noEnv, box(t, passphrase)); err == nil || !strings.Contains(err.Error(), "jobs.yaml") {
+	if _, _, err := Setup(write("jobs.yaml", "jobs: [oops"), noEnv, box(t, passphrase)); err == nil ||
+		!strings.Contains(err.Error(), "jobs.yaml") {
 		t.Errorf("a damaged file must be named: %v", err)
 	}
-	s, notes, err := Setup(write("rules.yaml", "rules:\n- {id: r1, name: Lost, enabled: true, action: run-script, containerNameFilter: web, dockerHostID: gone}"), noEnv, box(t, passphrase))
+	s, notes, err := Setup(
+		write(
+			"rules.yaml",
+			"rules:\n- {id: r1, name: Lost, enabled: true, action: run-script, containerNameFilter: web, dockerHostID: gone}",
+		),
+		noEnv,
+		box(t, passphrase),
+	)
 	if err != nil || len(s.Checks) != 1 || !s.Checks[0].Off || len(notes) == 0 || len(s.Problems()) > 0 {
 		t.Errorf("%+v %v %v", s.Checks, notes, err)
 	}

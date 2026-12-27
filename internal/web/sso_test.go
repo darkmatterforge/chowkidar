@@ -36,10 +36,33 @@ func signInServer(t *testing.T, person map[string]any) *httptest.Server {
 		_ = json.NewEncoder(w).Encode(v)
 	}
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		say(w, map[string]any{"issuer": srv.URL, "authorization_endpoint": srv.URL + "/ask", "token_endpoint": srv.URL + "/token", "jwks_uri": srv.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"}})
+		say(
+			w,
+			map[string]any{
+				"issuer":                                srv.URL,
+				"authorization_endpoint":                srv.URL + "/ask",
+				"token_endpoint":                        srv.URL + "/token",
+				"jwks_uri":                              srv.URL + "/keys",
+				"id_token_signing_alg_values_supported": []string{"RS256"},
+			},
+		)
 	})
 	mux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
-		say(w, map[string]any{"keys": []any{map[string]string{"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "k", "n": b64(key.N.Bytes()), "e": b64(big.NewInt(int64(key.E)).Bytes())}}})
+		say(
+			w,
+			map[string]any{
+				"keys": []any{
+					map[string]string{
+						"kty": "RSA",
+						"alg": "RS256",
+						"use": "sig",
+						"kid": "k",
+						"n":   b64(key.N.Bytes()),
+						"e":   b64(big.NewInt(int64(key.E)).Bytes()),
+					},
+				},
+			},
+		)
 	})
 	mux.HandleFunc("/ask", func(w http.ResponseWriter, r *http.Request) {
 		asked = r.URL.Query()
@@ -52,7 +75,14 @@ func signInServer(t *testing.T, person map[string]any) *httptest.Server {
 			http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
 			return
 		}
-		claims := map[string]any{"iss": srv.URL, "sub": "1", "aud": "chowkidar", "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix(), "nonce": asked.Get("nonce")}
+		claims := map[string]any{
+			"iss":   srv.URL,
+			"sub":   "1",
+			"aud":   "chowkidar",
+			"exp":   time.Now().Add(time.Hour).Unix(),
+			"iat":   time.Now().Unix(),
+			"nonce": asked.Get("nonce"),
+		}
 		for k, v := range person {
 			claims[k] = v
 		}
@@ -106,7 +136,8 @@ func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
 	<-r.did
 	r.want(200, "asked for by Ashish", "GET", "/api/history", "")
-	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Ashish" || in.People[1].Group != settings.Admins || !in.People[1].Linked {
+	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Ashish" || in.People[1].Group != settings.Admins ||
+		!in.People[1].Linked {
 		t.Errorf("the same person, with a new name and group: %+v", in.People)
 	}
 
@@ -142,7 +173,10 @@ func TestAKeyDoesOnlyWhatItMay(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	key := func(may string) string {
 		var out struct{ Key string }
-		_ = json.Unmarshal([]byte(r.want(200, "chowkidar_", "POST", "/api/keys", `{"name":"Home Assistant `+may+`","may":"`+may+`"}`)), &out)
+		_ = json.Unmarshal(
+			[]byte(r.want(200, "chowkidar_", "POST", "/api/keys", `{"name":"Home Assistant `+may+`","may":"`+may+`"}`)),
+			&out,
+		)
 		return "Bearer " + out.Key
 	}
 	look, act := key("look"), key("act")
@@ -165,7 +199,9 @@ func TestAKeyDoesOnlyWhatItMay(t *testing.T) {
 	r.want(401, "Sign in", "GET", "/api/apps", "", "Authorization", "Bearer wrong")
 
 	// A form can drop a key, but never add one.
-	n := settings.Settings{SignIn: settings.SignIn{Keys: []settings.Key{r.keep.Get().SignIn.Keys[1], {ID: "mine", Name: "forged", May: "act"}}}}
+	n := settings.Settings{
+		SignIn: settings.SignIn{Keys: []settings.Key{r.keep.Get().SignIn.Keys[1], {ID: "mine", Name: "forged", May: "act"}}},
+	}
 	n.KeepSecrets(r.keep.Get())
 	if len(n.SignIn.Keys) != 1 || n.SignIn.Keys[0].Hash == "" {
 		t.Errorf("%+v", n.SignIn.Keys)

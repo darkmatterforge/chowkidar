@@ -72,7 +72,14 @@ func (c *Cluster) start(ctx context.Context, a *app) error {
 }
 
 func (c *Cluster) scale(ctx context.Context, a *app, copies int, mark any) error {
-	return c.api.patch(ctx, a.path(), map[string]any{"metadata": map[string]any{"annotations": map[string]any{copiesMark: mark}}, "spec": map[string]any{"replicas": copies}})
+	return c.api.patch(
+		ctx,
+		a.path(),
+		map[string]any{
+			"metadata": map[string]any{"annotations": map[string]any{copiesMark: mark}},
+			"spec":     map[string]any{"replicas": copies},
+		},
+	)
 }
 
 // unstick removes the broken copies of a StatefulSet that are from before a change.

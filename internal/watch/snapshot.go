@@ -51,7 +51,7 @@ func (w *Watcher) Snapshot() (apps []Shown, hosts map[string]Reach) {
 	for a, st := range w.apps {
 		apps = append(apps, Shown{App: a, Record: st.record, Facts: st.facts, Reading: st.last, Check: st.check, Held: st.held})
 	}
-	for host, list := range w.spare {
+	for host, list := range w.unchecked {
 		for name, in := range list {
 			if a := (rules.App{Host: host, Name: name}); w.apps[a] == nil {
 				apps = append(apps, Shown{App: a, Facts: in.Facts, Reading: in.Reading})

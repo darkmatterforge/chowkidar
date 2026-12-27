@@ -50,10 +50,24 @@ func (c *Cluster) review(ctx context.Context) (map[string]bool, bool) {
 		for _, k := range kinds {
 			all.Go(func() {
 				var got struct{ Status struct{ Allowed bool } }
-				err := c.api.ask(ctx, http.MethodPost, "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews", "application/json", map[string]any{
-					"apiVersion": "authorization.k8s.io/v1", "kind": "SelfSubjectAccessReview",
-					"spec": map[string]any{"resourceAttributes": map[string]string{"namespace": place, "verb": "patch", "group": "apps", "resource": string(k) + "s"}},
-				}, &got)
+				err := c.api.ask(
+					ctx,
+					http.MethodPost,
+					"/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
+					"application/json",
+					map[string]any{
+						"apiVersion": "authorization.k8s.io/v1", "kind": "SelfSubjectAccessReview",
+						"spec": map[string]any{
+							"resourceAttributes": map[string]string{
+								"namespace": place,
+								"verb":      "patch",
+								"group":     "apps",
+								"resource":  string(k) + "s",
+							},
+						},
+					},
+					&got,
+				)
 				mu.Lock()
 				defer mu.Unlock()
 				if err != nil {

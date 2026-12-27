@@ -1,0 +1,278 @@
+/* The list of checks, and the form for one. */
+
+/* What you'll get */
+
+.story {
+  padding: 16px 18px 18px;
+}
+
+.story > h3 {
+  margin-bottom: 12px;
+}
+
+.story > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.story .none {
+  opacity: 0.6;
+}
+
+.story .bubble {
+  margin-top: 6px;
+}
+
+/* Checks */
+
+.check-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 18px;
+}
+
+.check-tools input {
+  flex: 1 1 220px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 150px 62px;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 10px 18px 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.check > div {
+  overflow-wrap: anywhere;
+}
+
+.check > button.button {
+  justify-self: end;
+}
+
+/* Edit keeps its place on a check that has nothing to pause */
+
+.check > a {
+  grid-column: -2;
+}
+
+.check-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.kinds {
+  flex: 1 1 210px;
+  padding: 14px 10px;
+}
+
+.kinds-pick {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.kinds div + div {
+  margin-top: 12px;
+}
+
+.kinds h3 {
+  padding: 0 10px 3px;
+  color: var(--mute);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.kinds button,
+.kinds a {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--round-m);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+
+.kinds button:hover,
+.kinds a:hover,
+.kinds button[aria-pressed='true'] {
+  background: var(--panel-2);
+}
+
+.kinds span {
+  display: block;
+  color: var(--mute);
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+
+.panel.body {
+  display: flex;
+  flex: 4 1 420px;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 20px 22px 22px;
+}
+
+.panel.body > .title {
+  padding: 0;
+  font-size: var(--text-xl);
+}
+
+.check-form aside {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex: 1.6 1 240px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.check-form aside .panel {
+  margin: 0;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+}
+
+.labelled {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.labelled.wide {
+  flex-basis: 100%;
+}
+
+.fields.small .labelled {
+  flex-basis: 170px;
+}
+
+.labelled label,
+.script label {
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+
+.labelled .field {
+  width: 100%;
+}
+
+.choice + .labelled {
+  max-width: 360px;
+  margin-top: 12px;
+}
+
+.rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rule .tick {
+  flex: 1 1 210px;
+}
+
+.rule .field {
+  flex: 0 1 180px;
+  height: 40px;
+}
+
+.rule + .labelled {
+  padding: 0 0 12px 30px;
+}
+
+.script {
+  margin-top: 12px;
+}
+
+.script .row {
+  margin-bottom: 6px;
+}
+
+.script > .mute {
+  margin: 4px 0 8px;
+}
+
+.new-key code,
+.beat code {
+  display: block;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border-radius: var(--round-m);
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fact span {
+  color: var(--mute);
+}
+
+.fact b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.panel.pad .button {
+  margin-top: 14px;
+}
+
+@media (max-width: 979px) {
+  .check-form aside {
+    position: static;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 699px) {
+  .check {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .check > div:nth-of-type(n + 2),
+  .check > button.button {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .check > a {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .check-head {
+    display: none;
+  }
+
+  .panel.body {
+    padding: 16px;
+  }
+}

@@ -9,7 +9,17 @@ export default defineConfig({
   use: { baseURL: process.env.BASE_URL ?? 'http://localhost:8080', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects: [
     { name: 'setup', testMatch: 'setup.ts' },
-    { name: 'desktop', testMatch: 'journey.spec.ts', dependencies: ['setup'], use: { viewport: { width: 1440, height: 1000 }, storageState: 'e2e/.state.json' } },
-    { name: 'phone', testMatch: 'phone.spec.ts', dependencies: ['desktop'], use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', storageState: 'e2e/.state.json' } },
+    {
+      name: 'desktop',
+      testMatch: 'journey.spec.ts',
+      dependencies: ['setup'],
+      use: { viewport: { width: 1440, height: 1000 }, storageState: 'e2e/.state.json' },
+    },
+    {
+      name: 'phone',
+      testMatch: 'phone.spec.ts',
+      dependencies: ['desktop'],
+      use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', storageState: 'e2e/.state.json' },
+    },
   ],
 });

@@ -4,7 +4,7 @@ import { computed, signal } from '@preact/signals';
 import { api } from '../api/client';
 import type { Alert, App, Entry, Hello, Look, OpenWindow } from '../api/types';
 import { happenings } from './activity';
-import { Clock, DAY, fromSpan, HOUR } from './time';
+import { Clock, fromSpan } from './time';
 import { merge, type Uptime } from './uptime';
 
 const LONGEST = 90; // days of uptime and history to show
@@ -32,7 +32,16 @@ export const entries = signal<Entry[]>([]);
 export const alerts = signal<Alert[]>([]);
 export const hostNames = signal<Record<string, string>>({});
 export const checkNames = signal<Record<string, string>>({});
-export const look = signal<Look>({ graph: 'cards', theme: 'auto', period: '7d', groupBy: 'app', openHealthy: false, refreshEvery: '30s', zone: '', plain: false });
+export const look = signal<Look>({
+  graph: 'cards',
+  theme: 'auto',
+  period: '7d',
+  groupBy: 'app',
+  openHealthy: false,
+  refreshEvery: '30s',
+  zone: '',
+  plain: false,
+});
 export const loaded = signal(false);
 export const updated = signal(0); // when the last answer came
 export const problem = signal(''); // why there is no answer
@@ -42,16 +51,23 @@ export const now = signal(Date.now());
 export const clock = computed(() => new Clock(look.value.zone));
 export const activity = computed(() => happenings(entries.value, (from, to) => clock.value.between(from, to)));
 
-let timer = 0, running = false, quickUntil = 0;
+let timer = 0,
+  running = false,
+  quickUntil = 0;
 
 /** Reads everything once more, right away. */
-export async function refresh(): Promise<void> {
+async function refresh(): Promise<void> {
   if (running) return;
   running = true;
   clearTimeout(timer);
   try {
     const first = !loaded.value;
-    const [a, spans, made, bell] = await Promise.all([api.apps(), api.uptime(first ? LONGEST * 24 : 1), api.history(0, first ? 5000 : 200), api.alerts()]);
+    const [a, spans, made, bell] = await Promise.all([
+      api.apps(),
+      api.uptime(first ? LONGEST * 24 : 1),
+      api.history(0, first ? 5000 : 200),
+      api.alerts(),
+    ]);
     apps.value = a.apps;
     lost.value = a.lost;
     looked.value = a.looked;
@@ -104,5 +120,3 @@ export function forget(): void {
 }
 
 export const hostName = (id: string) => (id === 'outside' ? 'Outside Docker' : (hostNames.value[id] ?? id));
-export const oldest = () => now.value - LONGEST * DAY;
-export const hours = (n: number) => n * HOUR;

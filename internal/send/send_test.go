@@ -151,7 +151,17 @@ func TestTroubleIsClearAndKeepsSecrets(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	all := map[string]secret.Text{"bottoken": "x", "chatid": "x", "webhookurl": "x", "host": "x", "topic": "x", "token": "x", "user": "x", "url": "x", "to": "x"}
+	all := map[string]secret.Text{
+		"bottoken":   "x",
+		"chatid":     "x",
+		"webhookurl": "x",
+		"host":       "x",
+		"topic":      "x",
+		"token":      "x",
+		"user":       "x",
+		"url":        "x",
+		"to":         "x",
+	}
 	for _, s := range []string{"telegram", "discord", "slack", "ntfy", "gotify", "pover", "webhook", "mailto"} {
 		if _, err := New(s, all, nil); err != nil {
 			t.Errorf("%s: %v", s, err)
@@ -229,7 +239,10 @@ func TestEmail(t *testing.T) {
 
 func TestEmailNeverSendsAPasswordInTheOpen(t *testing.T) {
 	port, _ := mailbox(t)
-	e := email{noEdit{}, details{"host": "localhost.example", "port": secret.Text(port), "to": "me@example.com", "username": "u", "password": "hunter2"}}
+	e := email{
+		noEdit{},
+		details{"host": "localhost.example", "port": secret.Text(port), "to": "me@example.com", "username": "u", "password": "hunter2"},
+	}
 	e.details["host"] = "127.0.0.1"
 	e.details["tls"] = "starttls"
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

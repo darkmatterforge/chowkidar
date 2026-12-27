@@ -37,8 +37,12 @@ func TestRoundsBecomeAChart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = file.Close() }()
-	m := Meter{Hosts: []Host{&host{id: "local"}, &host{id: "gone", err: errors.New("offline")}}, Memory: file, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Outside: outside{"shop": {Healthy: true, Took: 1500 * time.Microsecond}, "down": {Took: time.Second}}}
+	m := Meter{
+		Hosts:   []Host{&host{id: "local"}, &host{id: "gone", err: errors.New("offline")}},
+		Memory:  file,
+		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Outside: outside{"shop": {Healthy: true, Took: 1500 * time.Microsecond}, "down": {Took: time.Second}},
+	}
 	now := time.Now()
 	for i := range 4 {
 		m.Round(t.Context(), now.Add(time.Duration(i-4)*time.Hour))

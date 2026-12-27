@@ -114,7 +114,13 @@ func decision(e oldEntry) (rules.Event, bool) {
 	case "success":
 		return rules.Event{Kind: rules.Fix, Action: e.Action, Try: e.Attempt, Why: e.Reason, Said: e.Output}, true
 	case "failed":
-		return rules.Event{Kind: rules.Waiting, Action: e.Action, Try: e.Attempt, Why: "the action failed: " + e.Error, Said: e.Output}, true
+		return rules.Event{
+			Kind:   rules.Waiting,
+			Action: e.Action,
+			Try:    e.Attempt,
+			Why:    "the action failed: " + e.Error,
+			Said:   e.Output,
+		}, true
 	case "exhausted":
 		return rules.Event{Kind: rules.GaveUp, Try: e.Attempt, Why: e.Reason + ", and every try was used"}, true
 	case "recovered":

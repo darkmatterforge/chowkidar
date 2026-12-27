@@ -200,7 +200,10 @@ func (s SignIn) problems(f *findings) {
 		names[name] = true
 		admin = admin || s.May(p, nil) == MayAll
 	}
-	f.say(!s.Off && len(s.People) > 0 && !admin, "Someone with a password must be able to do everything, or nobody could change the settings if your sign-in server is away.")
+	f.say(
+		!s.Off && len(s.People) > 0 && !admin,
+		"Someone with a password must be able to do everything, or nobody could change the settings if your sign-in server is away.",
+	)
 	s.SSO.problems(f, groups)
 	for _, k := range s.Keys {
 		f.say(k.Name == "", "Give every key a name.")

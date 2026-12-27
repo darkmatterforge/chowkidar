@@ -104,7 +104,11 @@ func (h Host) problems(f *findings) {
 	if h.Kind == Kubernetes {
 		f.say(h.Address != "" && !strings.HasPrefix(h.Address, "https://"), "The address of %s must start with https://.", h.Name)
 		f.say(h.Address != "" && h.Token == "" && h.Cert == "", "%s needs a token.", h.Name)
-		f.say(slices.ContainsFunc(h.Namespaces, func(n string) bool { return !namespace.MatchString(n) }), "One of the namespaces of %s isn't a valid name.", h.Name)
+		f.say(
+			slices.ContainsFunc(h.Namespaces, func(n string) bool { return !namespace.MatchString(n) }),
+			"One of the namespaces of %s isn't a valid name.",
+			h.Name,
+		)
 	} else {
 		f.say(h.Address == "", "%s needs an address.", h.Name)
 	}
@@ -115,7 +119,14 @@ func (h Host) problems(f *findings) {
 func (a Agent) problems(f *findings) {
 	f.say(a.Name == "", "Give every agent a name.")
 	if a.Level != "" {
-		f.oneOf("What "+a.Name+" gets", string(a.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything), string(SummaryOnly))
+		f.oneOf(
+			"What "+a.Name+" gets",
+			string(a.Level),
+			string(OnlyWhenNeeded),
+			string(EveryProblem),
+			string(Everything),
+			string(SummaryOnly),
+		)
 	}
 }
 

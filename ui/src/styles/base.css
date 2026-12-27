@@ -1,4 +1,20 @@
-/* Colours, type, and the controls every page shares. */
+/* Colours, sizes, type, and the controls every page shares. */
+
+/* Every size of text and every rounding there is. A page picks one of these. */
+:root {
+  --text-xs: 12px;
+  --text-s: 13px;
+  --text-m: 14px;
+  --text-l: 15px;
+  --text-field: 16px; /* typing: an iPhone zooms the page in on anything smaller */
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --round-s: 4px;
+  --round-m: 8px;
+  --round-l: 12px;
+  --round-xl: 20px;
+}
 
 :root {
   color-scheme: dark;
@@ -90,7 +106,10 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.45 'Manrope Variable', system-ui, sans-serif;
+  font:
+    14px / 1.45 'Manrope Variable',
+    system-ui,
+    sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -121,20 +140,20 @@ pre {
   margin-top: 8px;
   padding: 10px 12px;
   overflow: auto;
-  border-radius: 6px;
+  border-radius: var(--round-m);
   background: var(--well);
-  font-size: 12.5px;
+  font-size: var(--text-s);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 h3 {
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 h4 {
   margin-bottom: 8px;
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 a {
@@ -178,7 +197,7 @@ b {
 }
 
 .small {
-  font-size: 13px;
+  font-size: var(--text-s);
 }
 
 .cut {
@@ -216,7 +235,7 @@ b {
 /* What a state looks like in words */
 .note {
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--text-s);
   font-weight: 600;
 }
 
@@ -247,7 +266,7 @@ b {
   display: inline-block;
   width: 9px;
   height: 9px;
-  border-radius: 5px;
+  border-radius: var(--round-s);
   background: var(--none);
 }
 
@@ -309,7 +328,7 @@ b {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--round-m);
   background: var(--tone);
   color: #ffffff;
 }
@@ -327,10 +346,10 @@ b {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--line-2);
-  border-radius: 6px;
+  border-radius: var(--round-m);
   background: transparent;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-m);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -406,7 +425,7 @@ a.button.main:hover {
   height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-2);
-  border-radius: 6px;
+  border-radius: var(--round-m);
   background: var(--panel);
 }
 
@@ -431,7 +450,11 @@ textarea.field {
 }
 
 .code {
-  font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  font:
+    13px / 1.5 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
 }
 
 .stack {
@@ -482,7 +505,7 @@ textarea.field {
   position: relative;
   width: 44px;
   height: 26px;
-  border-radius: 13px;
+  border-radius: var(--round-l);
   background: var(--line-2);
 }
 
@@ -493,7 +516,7 @@ textarea.field {
   left: 3px;
   width: 20px;
   height: 20px;
-  border-radius: 10px;
+  border-radius: var(--round-m);
   background: #fff;
   transition: left 0.12s;
 }
@@ -513,7 +536,7 @@ textarea.field {
   max-width: 100%;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--round-m);
   background: var(--panel);
 }
 
@@ -521,7 +544,7 @@ textarea.field {
   min-height: 38px;
   padding: 0 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--round-s);
   background: transparent;
   color: var(--mute);
   font-weight: 700;
@@ -542,9 +565,9 @@ textarea.field {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--round-xl);
   background: transparent;
-  font-size: 13px;
+  font-size: var(--text-s);
   font-weight: 700;
 }
 
@@ -583,7 +606,7 @@ textarea.field {
   max-height: calc(100dvh - 24px);
   padding: 0;
   border: 1px solid var(--line-2);
-  border-radius: 8px;
+  border-radius: var(--round-m);
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--drop);
@@ -603,7 +626,7 @@ textarea.field {
 
 .dialog h2 {
   margin-bottom: 10px;
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 
 .dialog .pills {
@@ -613,7 +636,7 @@ textarea.field {
 .bubble {
   margin-top: 14px;
   padding: 12px 14px;
-  border-radius: 4px 14px 14px 14px;
+  border-radius: var(--round-s) var(--round-l) var(--round-l) var(--round-l);
   background: var(--panel-2);
 }
 
@@ -625,7 +648,7 @@ textarea.field {
 
 .bubble p {
   margin-top: 3px;
-  font-size: 13px;
+  font-size: var(--text-s);
 }
 
 .toast-place {
@@ -642,7 +665,7 @@ textarea.field {
 .toast {
   max-width: min(560px, calc(100vw - 28px));
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--round-m);
   background: var(--strong);
   color: var(--on-strong);
   font-weight: 600;
@@ -686,6 +709,6 @@ textarea.field {
 
   /* smaller text makes a phone zoom in when a box is tapped */
   .field {
-    font-size: 16px;
+    font-size: var(--text-field);
   }
 }

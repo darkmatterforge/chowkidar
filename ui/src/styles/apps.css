@@ -1,0 +1,272 @@
+/* The list of apps: cards, table or tiles, in groups. */
+
+/* The apps. As tiles, closed groups are tiles too; an open one is a frame over the whole width, and the tiles after
+   it fill the places it leaves empty */
+
+.groups.as-grid {
+  grid-auto-flow: row dense;
+  padding-bottom: 0;
+}
+
+.as-grid > .group {
+  grid-column: 1 / -1;
+  padding: 0 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
+  background: var(--bg);
+}
+
+.as-grid > .group .grid {
+  padding-bottom: 0;
+}
+
+.as-grid > .group .rest {
+  margin: 6px 0 0;
+}
+
+.tile strong svg {
+  margin-right: 6px;
+}
+
+/* As cards, a closed group gets a full bar like an app does */
+
+.as-cards > .group:not(.open) .group-head {
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+}
+
+.as-cards > .group:not(.open) .name {
+  flex: 1;
+}
+
+.as-cards > .group:not(.open) .strip {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+.group {
+  padding-bottom: 2px;
+  border-top: 1px solid var(--line);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--round-m);
+  background: transparent;
+  text-align: left;
+}
+
+.rest:hover,
+.table button:hover,
+.card > button:first-child:hover {
+  background: var(--panel-2);
+}
+
+/* A finger leaves the colour behind on what it last touched */
+
+@media (hover: hover) {
+  .group-head:hover {
+    background: var(--panel-2);
+  }
+}
+
+.group-head > svg:first-child {
+  flex: none;
+}
+
+.group-head[aria-expanded='true'] > svg:first-child {
+  transform: rotate(90deg);
+}
+
+.group-head .name {
+  flex: 0 0 128px;
+  font-size: var(--text-l);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.group.open .name {
+  flex: 1;
+}
+
+.cards:not([role]) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 8px;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--round-m);
+}
+
+.card.on {
+  border-color: var(--line-2);
+  background: var(--panel-2);
+}
+
+.card > button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px 9px;
+  border: 0;
+  border-radius: var(--round-m);
+  background: transparent;
+  text-align: left;
+}
+
+.card > .button {
+  margin: 0 8px 0 2px;
+}
+
+.card .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 9px;
+  margin-bottom: 6px;
+}
+
+.card .line .grow {
+  flex-basis: auto;
+}
+
+.card .line strong:first-child {
+  font-size: var(--text-l);
+}
+
+.card .line .mute {
+  font-size: var(--text-s);
+}
+
+.busy {
+  padding: 0 14px 0 6px;
+  color: var(--up);
+  font-size: var(--text-s);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.over {
+  position: relative;
+  display: block;
+}
+
+.over.tall {
+  height: 62px;
+}
+
+.table {
+  padding-bottom: 6px;
+}
+
+.table button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 3px 8px 3px 28px;
+  border: 0;
+  border-radius: var(--round-s);
+  background: transparent;
+  font-size: var(--text-s);
+  text-align: left;
+}
+
+.table button.on {
+  background: var(--panel-2);
+}
+
+.table button > * {
+  flex: 1.1 1 0;
+  min-width: 0;
+}
+
+.table strong:first-child {
+  flex-grow: 1.5;
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.table svg {
+  flex-grow: 1.7;
+}
+
+.table .end {
+  flex: 0 0 50px;
+  text-align: right;
+}
+
+.grid,
+.groups.as-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  padding-bottom: 14px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px 8px;
+  border: 2px solid transparent;
+  border-radius: var(--round-m);
+  background: var(--panel-2);
+  text-align: left;
+}
+
+.tile.bad {
+  background: var(--down-back);
+}
+
+.tile.on {
+  border-color: var(--text);
+}
+
+.tile strong {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tile .foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.tile .big {
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+.text-button.all {
+  display: block;
+  margin: 0 0 4px auto;
+}
+
+.rest {
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--round-m);
+  background: transparent;
+  color: var(--mute);
+  font-size: var(--text-s);
+  font-weight: 600;
+  text-align: left;
+}

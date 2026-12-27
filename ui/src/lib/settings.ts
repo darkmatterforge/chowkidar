@@ -31,7 +31,8 @@ export async function loadSettings(): Promise<void> {
   const keep = dirty.value;
   take(await api.settings(), keep);
   // schedules follow the clock of the first person who looks, until a zone is chosen
-  if (canChange.value && !saved.value!.settings.server.scheduleZone) await change((s) => (s.server.scheduleZone = HERE)).catch(() => undefined);
+  if (canChange.value && !saved.value!.settings.server.scheduleZone)
+    await change((s) => (s.server.scheduleZone = HERE)).catch(() => undefined);
 }
 
 /** Changes the draft. The change gets its own copy, so nothing else sees half of it. */
@@ -69,7 +70,8 @@ export async function save(): Promise<boolean> {
  */
 export async function change(f: (s: Settings) => void): Promise<void> {
   if (!saved.value) return;
-  const next = structuredClone(saved.value.settings), waiting = dirty.value;
+  const next = structuredClone(saved.value.settings),
+    waiting = dirty.value;
   f(next);
   const answer = await api.save(next, saved.value.version);
   if (waiting) edit(f);

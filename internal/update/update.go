@@ -69,8 +69,26 @@ type Updater struct {
 }
 
 // New reads back what was known.
-func New(ctx context.Context, file File, get func() settings.Settings, say func(send.Message), web http.RoundTripper, log *slog.Logger, hosts ...Host) (*Updater, error) {
-	u := &Updater{hosts: map[string]Host{}, file: file, settings: get, say: say, log: log, pace: 5 * time.Second, patience: 5 * time.Minute, state: State{Apps: map[string]*App{}}, wake: make(chan struct{}, 1)}
+func New(
+	ctx context.Context,
+	file File,
+	get func() settings.Settings,
+	say func(send.Message),
+	web http.RoundTripper,
+	log *slog.Logger,
+	hosts ...Host,
+) (*Updater, error) {
+	u := &Updater{
+		hosts:    map[string]Host{},
+		file:     file,
+		settings: get,
+		say:      say,
+		log:      log,
+		pace:     5 * time.Second,
+		patience: 5 * time.Minute,
+		state:    State{Apps: map[string]*App{}},
+		wake:     make(chan struct{}, 1),
+	}
 	u.find = func(ctx context.Context, image string, sameTag bool, l registry.Login) (registry.Newest, error) {
 		return registry.Find(ctx, image, sameTag, l, web)
 	}
@@ -496,14 +514,26 @@ func (u *Updater) finish(ctx context.Context, d Doing, broke error) {
 	}
 	if err := h.Undo(ctx, d.App.Name); err != nil {
 		broke = fmt.Errorf("%w. Going back failed too: %w", broke, err)
-		u.say(send.Message{Title: d.App.Name + " needs you", Text: "Its update to " + d.To + " failed: " + broke.Error() + ".", Tone: send.Bad})
+		u.say(
+			send.Message{
+				Title: d.App.Name + " needs you",
+				Text:  "Its update to " + d.To + " failed: " + broke.Error() + ".",
+				Tone:  send.Bad,
+			},
+		)
 	}
 	u.failed(ctx, d, broke, false)
 }
 
 // failed records an update that didn't happen. again says it may be tried next time.
 func (u *Updater) failed(ctx context.Context, d Doing, why error, again bool) {
-	u.say(send.Message{Title: d.App.Name + " stayed on its old version", Text: "The update to " + d.To + " didn't work: " + why.Error() + ".", Tone: send.Info})
+	u.say(
+		send.Message{
+			Title: d.App.Name + " stayed on its old version",
+			Text:  "The update to " + d.To + " didn't work: " + why.Error() + ".",
+			Tone:  send.Info,
+		},
+	)
 	u.done(ctx, d, Change{From: d.From, To: d.To, At: time.Now(), Back: true, Again: again, Why: why.Error()})
 }
 

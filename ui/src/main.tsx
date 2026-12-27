@@ -6,11 +6,19 @@ import './styles/base.css';
 import './styles/backdrop.css';
 import './styles/shell.css';
 import './styles/dashboard.css';
+import './styles/timeline.css';
+import './styles/filters.css';
+import './styles/apps.css';
+import './styles/detail.css';
 import './styles/settings.css';
+import './styles/forms.css';
+import './styles/lists.css';
+import './styles/groups.css';
+import './styles/checks.css';
 
-import { render, type JSX } from 'preact';
-import { useEffect } from 'preact/hooks';
 import { computed, signal } from '@preact/signals';
+import { type JSX, render } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { api, session } from './api/client';
 import { Dashboard } from './dashboard/dashboard';
 import { apps, forget, hello, look, watch } from './lib/live';
@@ -48,16 +56,20 @@ session.lost = () => {
 document.addEventListener('visibilitychange', () => watch(!!hello.value?.me));
 
 /** What the containers behind the pages are called: the apps, and which of them are down. */
-const labels = computed(() => apps.value.filter((a) => !isHost(a)).map((a) => ({ name: a.name.slice(a.name.indexOf('/') + 1), light: isBad(a) ? 'bad' : a.state === 'healthy' ? 'good' : '' } as const)));
+const labels = computed(() =>
+  apps.value
+    .filter((a) => !isHost(a))
+    .map((a) => ({ name: a.name.slice(a.name.indexOf('/') + 1), light: isBad(a) ? 'bad' : a.state === 'healthy' ? 'good' : '' }) as const),
+);
 
-function App(): JSX.Element {
+function App(): JSX.Element | null {
   const inside = !!hello.value?.me;
   useEffect(() => {
     watch(inside);
     if (inside) loadSettings().catch((e: Error) => say(e.message));
   }, [inside]);
   if (silent.value) return <p class="silent">{silent.value} Trying again…</p>;
-  if (!hello.value) return <></>;
+  if (!hello.value) return null;
   if (!inside)
     return (
       <>

@@ -4,7 +4,7 @@
 import type { SpanRow } from '../api/types';
 import { DAY, HOUR } from './time';
 
-export const UP = 1;
+const UP = 1;
 export const DOWN = 2;
 
 export interface Stretch {
@@ -29,7 +29,10 @@ export function merge(known: Uptime, rows: SpanRow[]): Uptime {
   }
   for (const [k, list] of fresh) {
     const starts = new Set(list.map((s) => s.since));
-    out.set(k, [...(known.get(k) ?? []).filter((s) => !starts.has(s.since)), ...list].sort((a, b) => a.since - b.since));
+    out.set(
+      k,
+      [...(known.get(k) ?? []).filter((s) => !starts.has(s.since)), ...list].sort((a, b) => a.since - b.since),
+    );
   }
   return out;
 }
@@ -43,14 +46,16 @@ export function spent(list: readonly Stretch[], mood: number, from: number, to: 
 
 /** Percent of the measured time that it was up, or null when nothing was measured. */
 export function percentUp(list: readonly Stretch[], from: number, to: number): number | null {
-  const up = spent(list, UP, from, to), down = spent(list, DOWN, from, to);
+  const up = spent(list, UP, from, to),
+    down = spent(list, DOWN, from, to);
   return up + down ? (100 * up) / (up + down) : null;
 }
 
 export const sayPercent = (p: number | null) => (p === null ? 'n/a' : p >= 99.995 ? '100%' : `${p.toFixed(p > 99.9 ? 2 : 1)}%`);
 
 /** Separate times it went down between two moments. */
-export const outages = (list: readonly Stretch[], from: number, to: number) => list.filter((s) => s.mood === DOWN && s.until > from && s.since < to).length;
+export const outages = (list: readonly Stretch[], from: number, to: number) =>
+  list.filter((s) => s.mood === DOWN && s.until > from && s.since < to).length;
 
 export interface Period {
   key: string;
@@ -90,7 +95,7 @@ export class Slots {
 }
 
 /** One bar as an SVG path, in a box one unit wide per slot and 100 high. */
-export const bar = (i: number, y: number, h: number) => `M${(i + 0.13).toFixed(2)} ${y.toFixed(1)}h.74v${h.toFixed(1)}h-.74z`;
+const bar = (i: number, y: number, h: number) => `M${(i + 0.13).toFixed(2)} ${y.toFixed(1)}h.74v${h.toFixed(1)}h-.74z`;
 
 export interface Bars {
   ok: string;
@@ -102,13 +107,17 @@ export interface Bars {
 export function strip(list: readonly Stretch[], slots: Slots): Bars {
   const out: Bars = { ok: '', down: '', none: '' };
   slots.each((i) => {
-    const from = slots.from(i), to = slots.to(i), up = spent(list, UP, from, to), down = spent(list, DOWN, from, to);
+    const from = slots.from(i),
+      to = slots.to(i),
+      up = spent(list, UP, from, to),
+      down = spent(list, DOWN, from, to);
     if (!up && !down) {
       out.none += bar(i, 0, 100);
     } else if (!down) {
       out.ok += bar(i, 0, 100);
     } else {
-      const share = down / (up + down), h = share > 0.97 ? 100 : Math.max(52, share * 100); // a short outage must still be seen
+      const share = down / (up + down),
+        h = share > 0.97 ? 100 : Math.max(52, share * 100); // a short outage must still be seen
       out.down += bar(i, 100 - h, h);
       if (h < 100) out.ok += bar(i, 0, 100 - h);
     }
@@ -120,7 +129,8 @@ export function strip(list: readonly Stretch[], slots: Slots): Bars {
 export function lane(lists: readonly (readonly Stretch[])[], slots: Slots): Bars & { trouble: boolean[] } {
   const out = { ok: '', down: '', none: '', trouble: [] as boolean[] };
   slots.each((i) => {
-    const from = slots.from(i), to = slots.to(i);
+    const from = slots.from(i),
+      to = slots.to(i);
     const down = lists.filter((l) => spent(l, DOWN, from, to) > 0).length;
     out.trouble.push(down > 0);
     if (down) {

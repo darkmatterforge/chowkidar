@@ -82,13 +82,27 @@ func newRig(t *testing.T, path string, hosts ...*host) *rig {
 	}
 	t.Cleanup(func() { _ = file.Close() })
 	r := &rig{t: t, now: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), file: file, hosts: hosts}
-	r.setup.Checks = []Check{{Check: rules.Check{ID: "all", Name: "Everything", Match: func(rules.App, rules.Facts) rules.Fit { return rules.Covers }}, Policy: rules.Defaults(), Every: time.Minute, Timeout: time.Second}}
+	r.setup.Checks = []Check{
+		{
+			Check:   rules.Check{ID: "all", Name: "Everything", Match: func(rules.App, rules.Facts) rules.Fit { return rules.Covers }},
+			Policy:  rules.Defaults(),
+			Every:   time.Minute,
+			Timeout: time.Second,
+		},
+	}
 	r.setup.HostNames = map[string]string{"edge": "Edge box"}
 	list := make([]Host, len(hosts))
 	for i, h := range hosts {
 		list[i] = h
 	}
-	r.Watcher = New(file, doer(hosts), func() Setup { return r.setup }, slog.New(slog.NewTextHandler(&r.log, nil)), func(store.Entry, string) {}, 2, list...)
+	r.Watcher = New(
+		file,
+		doer(hosts),
+		func() Setup { return r.setup },
+		slog.New(slog.NewTextHandler(&r.log, nil)),
+		func(store.Entry, string) {},
+		2,
+		list...)
 	r.Now = func() time.Time { return r.now }
 	if err := r.Load(t.Context()); err != nil {
 		t.Fatal(err)
@@ -127,7 +141,8 @@ func TestAnOfflineHostIsNotJudged(t *testing.T) {
 	r.minutes(3)
 	h.down = errors.New("no route")
 	r.minutes(60)
-	if spans, _ := r.file.Spans(t.Context(), time.Time{}); len(spans) != 5 || spans[3].Mood != rules.Down || spans[4].Mood != rules.Unmeasured {
+	if spans, _ := r.file.Spans(t.Context(), time.Time{}); len(spans) != 5 || spans[3].Mood != rules.Down ||
+		spans[4].Mood != rules.Unmeasured {
 		t.Errorf("time out of sight must not be measured: %+v", spans)
 	} else if spans[0].App.Name != "" || spans[0].Mood != rules.Up || spans[1].Mood != rules.Down {
 		t.Errorf("the host itself was up, then down: %+v", spans[:2])

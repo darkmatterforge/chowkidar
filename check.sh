@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 echo "Formatting"
 files=$(gofmt -l cmd internal ui/embed.go)
 [[ -z $files ]] || { echo "Run gofmt -w on: $files"; exit 1; }
+long=$(git ls-files '*.go' | grep -v _test.go | xargs awk 'length > 160 { print FILENAME ":" FNR }')
+[[ -z $long ]] || { echo "Break these long lines: $long"; exit 1; }
 
 echo "Vet"
 go vet ./...

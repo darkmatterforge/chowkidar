@@ -27,7 +27,9 @@ func TestSwapKeepsEverythingAndCanGoBack(t *testing.T) {
 	t.Cleanup(clean)
 	build := func(tag, version string) {
 		cmd := exec.Command("docker", "build", "-q", "-t", tag, "-")
-		cmd.Stdin = strings.NewReader("FROM busybox\nENV VERSION=" + version + "\nLABEL v=" + version + "\nVOLUME /data\nCMD [\"sleep\",\"" + version + "000\"]\n")
+		cmd.Stdin = strings.NewReader(
+			"FROM busybox\nENV VERSION=" + version + "\nLABEL v=" + version + "\nVOLUME /data\nCMD [\"sleep\",\"" + version + "000\"]\n",
+		)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
@@ -35,7 +37,25 @@ func TestSwapKeepsEverythingAndCanGoBack(t *testing.T) {
 	build("ck-img:1", "1")
 	build("ck-img:2", "2")
 	run("network", "create", "ck-net")
-	run("run", "-d", "--name", "ck-swap", "--restart=unless-stopped", "--network=ck-net", "--network-alias=shop", "-e", "MINE=yes", "-l", "team=media", "-v", "ck-named:/conf", "--memory=64m", "-p", "127.0.0.1::80", "ck-img:1")
+	run(
+		"run",
+		"-d",
+		"--name",
+		"ck-swap",
+		"--restart=unless-stopped",
+		"--network=ck-net",
+		"--network-alias=shop",
+		"-e",
+		"MINE=yes",
+		"-l",
+		"team=media",
+		"-v",
+		"ck-named:/conf",
+		"--memory=64m",
+		"-p",
+		"127.0.0.1::80",
+		"ck-img:1",
+	)
 	run("exec", "ck-swap", "sh", "-c", "echo old > /data/f; echo old > /conf/f")
 	h, err := New(Config{ID: "here", Address: "/var/run/docker.sock"})
 	if err != nil {
@@ -43,8 +63,27 @@ func TestSwapKeepsEverythingAndCanGoBack(t *testing.T) {
 	}
 	ctx := t.Context()
 	facts := func() string {
-		return run("inspect", "-f", "{{.Config.Image}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.Memory}} {{index .Config.Labels \"team\"}} v{{index .Config.Labels \"v\"}} {{.Config.Cmd}}", "ck-swap") +
-			" " + run("exec", "ck-swap", "sh", "-c", "echo $MINE $VERSION $(cat /data/f /conf/f)") + " " + run("run", "--rm", "--network=ck-net", "busybox", "sh", "-c", "ping -c1 -W2 shop >/dev/null 2>&1 && echo found")
+		return run(
+			"inspect",
+			"-f",
+			"{{.Config.Image}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.Memory}} {{index .Config.Labels \"team\"}} v{{index .Config.Labels \"v\"}} {{.Config.Cmd}}",
+			"ck-swap",
+		) +
+			" " + run(
+			"exec",
+			"ck-swap",
+			"sh",
+			"-c",
+			"echo $MINE $VERSION $(cat /data/f /conf/f)",
+		) + " " + run(
+			"run",
+			"--rm",
+			"--network=ck-net",
+			"busybox",
+			"sh",
+			"-c",
+			"ping -c1 -W2 shop >/dev/null 2>&1 && echo found",
+		)
 	}
 	before := facts()
 	if want := "ck-img:1 unless-stopped 67108864 media v1 [sleep 1000] yes 1 old old found"; before != want {
@@ -80,7 +119,8 @@ func TestSwapKeepsEverythingAndCanGoBack(t *testing.T) {
 	if err := h.Keep(ctx, "ck-swap"); err != nil {
 		t.Fatal(err)
 	}
-	if out := run("ps", "-a", "--format", "{{.Names}}"); strings.Contains(out, asideSuffix) || run("exec", "ck-swap", "cat", "/data/f") != "old" {
+	if out := run("ps", "-a", "--format", "{{.Names}}"); strings.Contains(out, asideSuffix) ||
+		run("exec", "ck-swap", "cat", "/data/f") != "old" {
 		t.Errorf("left behind: %s", out)
 	}
 	if err := h.Replace(ctx, "ck-swap", "ck-img:missing", false); err == nil {

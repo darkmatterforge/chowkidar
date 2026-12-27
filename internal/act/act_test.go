@@ -39,7 +39,8 @@ func TestDo(t *testing.T) {
 	if err := do(web, watch.Check{Script: `[ "$1 $2 $DOCKER_HOST" = "abc web tcp://edge:2375" ]`}, "script"); err != nil {
 		t.Error(err)
 	}
-	if err := do(web, watch.Check{Script: "echo no space; exit 4"}, "script"); err == nil || !strings.Contains(err.Error(), "code 4: no space") {
+	if err := do(web, watch.Check{Script: "echo no space; exit 4"}, "script"); err == nil ||
+		!strings.Contains(err.Error(), "code 4: no space") {
 		t.Error(err)
 	}
 }

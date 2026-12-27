@@ -55,7 +55,8 @@ func TestOwnerAndPause(t *testing.T) {
 func TestOnlySomeWindowsStopAFix(t *testing.T) {
 	a := App{Host: "tower", Name: "plex"}
 	soft, hard := Window{All: true}, Window{Hosts: []string{"tower"}, Stops: true}
-	if StoppedBy(a, Check{}, []Window{soft}) || !StoppedBy(a, Check{}, []Window{soft, hard}) || StoppedBy(App{Host: "edge"}, Check{}, []Window{hard}) {
+	if StoppedBy(a, Check{}, []Window{soft}) || !StoppedBy(a, Check{}, []Window{soft, hard}) ||
+		StoppedBy(App{Host: "edge"}, Check{}, []Window{hard}) {
 		t.Error("only a window that asks for it, and covers the app")
 	}
 }

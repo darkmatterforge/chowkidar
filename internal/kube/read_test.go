@@ -24,12 +24,22 @@ func parse[T any](t *testing.T, text string) *T {
 }
 
 func TestReading(t *testing.T) {
-	ready := `{"metadata":{"creationTimestamp":"` + ago(time.Hour) + `"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True"}],"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + ago(time.Hour) + `"}}}]}}`
+	ready := `{"metadata":{"creationTimestamp":"` + ago(
+		time.Hour,
+	) + `"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True"}],"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + ago(
+		time.Hour,
+	) + `"}}}]}}`
 	waiting := func(reason, last string) string {
-		return `{"metadata":{"creationTimestamp":"` + ago(time.Hour) + `"},"status":{"phase":"Pending","containerStatuses":[{"restartCount":7,"state":{"waiting":{"reason":"` + reason + `"}},"lastState":{` + last + `}}]}}`
+		return `{"metadata":{"creationTimestamp":"` + ago(
+			time.Hour,
+		) + `"},"status":{"phase":"Pending","containerStatuses":[{"restartCount":7,"state":{"waiting":{"reason":"` + reason + `"}},"lastState":{` + last + `}}]}}`
 	}
 	running := func(age time.Duration, restarts, conditions, last string) string {
-		return `{"metadata":{"creationTimestamp":"` + ago(time.Hour) + `"},"status":{"phase":"Running","conditions":[` + conditions + `],"containerStatuses":[{"restartCount":` + restarts + `,"state":{"running":{"startedAt":"` + ago(age) + `"}},"lastState":{` + last + `}}]}}`
+		return `{"metadata":{"creationTimestamp":"` + ago(
+			time.Hour,
+		) + `"},"status":{"phase":"Running","conditions":[` + conditions + `],"containerStatuses":[{"restartCount":` + restarts + `,"state":{"running":{"startedAt":"` + ago(
+			age,
+		) + `"}},"lastState":{` + last + `}}]}}`
 	}
 	const (
 		crash = `"terminated":{"exitCode":1,"reason":"Error"}`
@@ -82,7 +92,8 @@ func TestReading(t *testing.T) {
 }
 
 func TestPlumbingIsLeftOut(t *testing.T) {
-	if !parse[workload](t, `{"metadata":{"labels":{"svccontroller.k3s.cattle.io/svcname":"traefik"}}}`).plumbing() || parse[workload](t, `{"metadata":{"labels":{"app":"web"}}}`).plumbing() {
+	if !parse[workload](t, `{"metadata":{"labels":{"svccontroller.k3s.cattle.io/svcname":"traefik"}}}`).plumbing() ||
+		parse[workload](t, `{"metadata":{"labels":{"app":"web"}}}`).plumbing() {
 		t.Error("only what k3s made for a load balancer is left out")
 	}
 }
@@ -112,7 +123,10 @@ func TestKeeperAndMain(t *testing.T) {
 }
 
 func TestSelector(t *testing.T) {
-	s := parse[selector](t, `{"matchLabels":{"app":"web"},"matchExpressions":[{"key":"tier","operator":"In","values":["a","b"]},{"key":"old","operator":"DoesNotExist"}]}`)
+	s := parse[selector](
+		t,
+		`{"matchLabels":{"app":"web"},"matchExpressions":[{"key":"tier","operator":"In","values":["a","b"]},{"key":"old","operator":"DoesNotExist"}]}`,
+	)
 	for _, tc := range []struct {
 		labels map[string]string
 		want   bool

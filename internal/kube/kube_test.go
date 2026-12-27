@@ -33,7 +33,12 @@ func object(kind, name, image string, extra string) map[string]any {
 		"spec":{"replicas":2,"selector":{"matchLabels":{"app":"` + name + `"}},"template":{"metadata":{"labels":{"app":"` + name + `"},"annotations":{}},"spec":{"containers":[{"name":"` + name + `","image":"` + image + `","env":[{"name":"MODE","value":"fast"}]}]}}},
 		"status":{"observedGeneration":1,"replicas":2,"readyReplicas":2,"updatedReplicas":2,"desiredNumberScheduled":0,"updateRevision":"new"}` + extra + `}`
 	if kind == "daemonsets" {
-		text = strings.Replace(strings.Replace(text, `"replicas":2,"selector"`, `"selector"`, 1), `"replicas":2,"readyReplicas":2,"updatedReplicas":2,"desiredNumberScheduled":0`, `"desiredNumberScheduled":3,"numberReady":3,"updatedNumberScheduled":3`, 1)
+		text = strings.Replace(
+			strings.Replace(text, `"replicas":2,"selector"`, `"selector"`, 1),
+			`"replicas":2,"readyReplicas":2,"updatedReplicas":2,"desiredNumberScheduled":0`,
+			`"desiredNumberScheduled":3,"numberReady":3,"updatedNumberScheduled":3`,
+			1,
+		)
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		panic(err)
@@ -42,9 +47,17 @@ func object(kind, name, image string, extra string) map[string]any {
 }
 
 func podOf(app, n, image string, up bool) string {
-	return fmt.Sprintf(`{"metadata":{"name":"%s-%s","namespace":"media","labels":{"app":"%s"},"creationTimestamp":"2020-01-01T00:00:00Z"},"spec":{"nodeName":"n1","containers":[{"name":"%s","resources":{"limits":{"memory":"100Mi"}}}]},
+	return fmt.Sprintf(
+		`{"metadata":{"name":"%s-%s","namespace":"media","labels":{"app":"%s"},"creationTimestamp":"2020-01-01T00:00:00Z"},"spec":{"nodeName":"n1","containers":[{"name":"%s","resources":{"limits":{"memory":"100Mi"}}}]},
 		"status":{"phase":"Running","conditions":[{"type":"Ready","status":"%s"}],"containerStatuses":[{"name":"%s","imageID":"docker.io/library/%s@sha256:old","state":{"running":{"startedAt":"2020-01-01T00:00:00Z"}}}]}}`,
-		app, n, app, app, map[bool]string{true: "True", false: "False"}[up], app, image)
+		app,
+		n,
+		app,
+		app,
+		map[bool]string{true: "True", false: "False"}[up],
+		app,
+		image,
+	)
 }
 
 // merge does what a strategic merge patch does, for the fields used here.
@@ -90,7 +103,10 @@ func (c *cluster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = fmt.Fprint(w, `{"items":[{"metadata":{"name":"plex-1","namespace":"media"},"containers":[{"usage":{"cpu":"250m","memory":"80Mi"}}]},{"metadata":{"name":"plex-2","namespace":"media"},"containers":[{"usage":{"cpu":"50m","memory":"20Mi"}}]}]}`)
+		_, _ = fmt.Fprint(
+			w,
+			`{"items":[{"metadata":{"name":"plex-1","namespace":"media"},"containers":[{"usage":{"cpu":"250m","memory":"80Mi"}}]},{"metadata":{"name":"plex-2","namespace":"media"},"containers":[{"usage":{"cpu":"50m","memory":"20Mi"}}]}]}`,
+		)
 	case r.Method == http.MethodDelete:
 		c.asked = append(c.asked, "delete "+path)
 	case strings.HasSuffix(path, "/pods"):
@@ -161,7 +177,10 @@ func TestLook(t *testing.T) {
 		t.Fatal(err)
 	}
 	plex := got["media/plex"]
-	if len(got) != 3 || plex.Result != rules.Good || plex.Image != "plex:1" || plex.Labels["app"] != "plex" || !slices.Equal(plex.Env, []string{"MODE=fast"}) || plex.ID != "media/deployment/plex" || len(plex.Cannot) != 0 {
+	if len(got) != 3 || plex.Result != rules.Good || plex.Image != "plex:1" || plex.Labels["app"] != "plex" ||
+		!slices.Equal(plex.Env, []string{"MODE=fast"}) ||
+		plex.ID != "media/deployment/plex" ||
+		len(plex.Cannot) != 0 {
 		t.Errorf("%+v", got)
 	}
 	if agent := got["media/plex (daemonset)"]; agent.Image != "agent:1" || !slices.Equal(agent.Cannot, []string{"stop", "start"}) {
@@ -222,7 +241,11 @@ func TestActions(t *testing.T) {
 
 func TestAStuckStatefulSetIsFreed(t *testing.T) {
 	c, k := newCluster(t, nil)
-	c.pods = append(c.pods, podOf("db", "1", "postgres", false), strings.Replace(podOf("db", "2", "postgres", false), `"app":"db"`, `"app":"db","controller-revision-hash":"new"`, 1))
+	c.pods = append(
+		c.pods,
+		podOf("db", "1", "postgres", false),
+		strings.Replace(podOf("db", "2", "postgres", false), `"app":"db"`, `"app":"db","controller-revision-hash":"new"`, 1),
+	)
 	if err := k.Act(t.Context(), "media/db", "restart"); err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +315,15 @@ func TestHalfRolledOutIsNotGood(t *testing.T) {
 	if in, err := k.One(t.Context(), "media/plex"); err != nil || in.Result != rules.Starting {
 		t.Errorf("%+v %v", in, err)
 	}
-	c.pods = append(c.pods, strings.Replace(podOf("plex", "3", "plex", false), `"state":{"running":{"startedAt":"2020-01-01T00:00:00Z"}}`, `"state":{"waiting":{"reason":"ErrImagePull"}}`, 1))
+	c.pods = append(
+		c.pods,
+		strings.Replace(
+			podOf("plex", "3", "plex", false),
+			`"state":{"running":{"startedAt":"2020-01-01T00:00:00Z"}}`,
+			`"state":{"waiting":{"reason":"ErrImagePull"}}`,
+			1,
+		),
+	)
 	if in, _ := k.One(t.Context(), "media/plex"); in.Result != rules.Bad {
 		t.Errorf("a new copy that can't start is bad, though the old ones run: %+v", in)
 	}

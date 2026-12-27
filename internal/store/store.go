@@ -115,6 +115,8 @@ func (s *Store) Records(ctx context.Context) (map[rules.App]rules.Record, error)
 	return out, rows.Err()
 }
 
+const putRecord = `INSERT INTO app VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET record = excluded.record`
+
 // Save writes an app's record and the decisions that led to it, together or not at all.
 func (s *Store) Save(ctx context.Context, a rules.App, r rules.Record, made []Entry) error {
 	raw, err := json.Marshal(r)
@@ -122,7 +124,7 @@ func (s *Store) Save(ctx context.Context, a rules.App, r rules.Record, made []En
 		return err
 	}
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO app VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET record = excluded.record`, a.Host, a.Name, string(raw)); err != nil {
+		if _, err := tx.ExecContext(ctx, putRecord, a.Host, a.Name, string(raw)); err != nil {
 			return err
 		}
 		for _, e := range made {
@@ -136,8 +138,19 @@ func (s *Store) Save(ctx context.Context, a rules.App, r rules.Record, made []En
 }
 
 func addDecision(ctx context.Context, tx *sql.Tx, e Entry) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO decision (at, host, app, chk, kind, action, try, why, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.At.UnixMilli(), e.App.Host, e.App.Name, e.Check, string(e.Kind), e.Action, e.Try, e.Why, e.Said)
+	_, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO decision (at, host, app, chk, kind, action, try, why, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.At.UnixMilli(),
+		e.App.Host,
+		e.App.Name,
+		e.Check,
+		string(e.Kind),
+		e.Action,
+		e.Try,
+		e.Why,
+		e.Said,
+	)
 	return err
 }
 

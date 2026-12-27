@@ -3,6 +3,7 @@
 package sso
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -39,8 +40,8 @@ type Person struct {
 	Groups  []string
 }
 
-// Desk remembers who is on their way through the sign-in server.
-type Desk struct {
+// Client remembers who is on their way through the sign-in server.
+type Client struct {
 	Web *http.Client
 
 	mu   sync.Mutex
@@ -56,17 +57,23 @@ type trip struct {
 // ErrLost means nobody with this ticket was sent out, or it took too long.
 var ErrLost = errors.New("that sign-in took too long, so please try again")
 
-func (d *Desk) config(ctx context.Context, s Server) (*oidc.Provider, *oauth2.Config, error) {
+func (d *Client) config(ctx context.Context, s Server) (*oidc.Provider, *oauth2.Config, error) {
 	p, err := oidc.NewProvider(ctx, s.Issuer)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the sign-in server can't be used: %w", err)
 	}
-	return p, &oauth2.Config{ClientID: s.ID, ClientSecret: s.Secret, Endpoint: p.Endpoint(), RedirectURL: s.Back, Scopes: append([]string{oidc.ScopeOpenID, "profile", "email"}, strings.Fields(strings.Join(s.Scopes, " "))...)}, nil
+	return p, &oauth2.Config{
+		ClientID:     s.ID,
+		ClientSecret: s.Secret,
+		Endpoint:     p.Endpoint(),
+		RedirectURL:  s.Back,
+		Scopes:       append([]string{oidc.ScopeOpenID, "profile", "email"}, strings.Fields(strings.Join(s.Scopes, " "))...),
+	}, nil
 }
 
 // Send starts a sign-in. ticket goes into a cookie of the browser, and address is where
 // to send it. to is where the person wants to be afterwards.
-func (d *Desk) Send(ctx context.Context, s Server, to string) (ticket, address string, err error) {
+func (d *Client) Send(ctx context.Context, s Server, to string) (ticket, address string, err error) {
 	ctx = oidc.ClientContext(ctx, d.Web)
 	_, c, err := d.config(ctx, s)
 	if err != nil {
@@ -89,7 +96,7 @@ func (d *Desk) Send(ctx context.Context, s Server, to string) (ticket, address s
 }
 
 // Welcome finishes a sign-in with the code the server gave the browser.
-func (d *Desk) Welcome(ctx context.Context, ticket, code string) (who Person, to string, err error) {
+func (d *Client) Welcome(ctx context.Context, ticket, code string) (who Person, to string, err error) {
 	d.mu.Lock()
 	t, ok := d.away[ticket]
 	delete(d.away, ticket) // it is good for once
@@ -106,7 +113,7 @@ func (d *Desk) Welcome(ctx context.Context, ticket, code string) (who Person, to
 	if err != nil {
 		var no *oauth2.RetrieveError
 		if errors.As(err, &no) {
-			return Person{}, "", fmt.Errorf("the sign-in server refused: %s", or(no.ErrorCode, "are the client ID and secret right?"))
+			return Person{}, "", fmt.Errorf("the sign-in server refused: %s", cmp.Or(no.ErrorCode, "are the client ID and secret right?"))
 		}
 		return Person{}, "", errors.New("the sign-in server didn't answer")
 	}
@@ -137,7 +144,12 @@ func person(id *oidc.IDToken, s Server) (who Person, found bool, err error) {
 		return Person{}, false, errors.New("the sign-in server's answer can't be read")
 	}
 	groups, found := groupsIn(all, s.Claim)
-	return Person{Issuer: s.Issuer, Subject: id.Subject, Name: or(c.User, or(c.Name, or(c.Email, id.Subject))), Groups: groups}, found, nil
+	return Person{
+		Issuer:  s.Issuer,
+		Subject: id.Subject,
+		Name:    cmp.Or(c.User, cmp.Or(c.Name, cmp.Or(c.Email, id.Subject))),
+		Groups:  groups,
+	}, found, nil
 }
 
 // askGroups looks for the groups in the second place a server can keep them. Without them
@@ -174,11 +186,4 @@ func groupsIn(claims map[string]any, claim string) (groups []string, found bool)
 		}
 	}
 	return groups, true
-}
-
-func or(a, b string) string {
-	if a == "" {
-		return b
-	}
-	return a
 }

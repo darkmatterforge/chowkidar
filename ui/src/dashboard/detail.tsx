@@ -13,12 +13,12 @@ import { DOWN, outages, percentUp, sayPercent, spent, strip } from '../lib/uptim
 import { isBad, isHost, kindOf, nameOf, stateWord, toneOf } from '../lib/words';
 import { attempt, confirm, Strip } from '../parts/controls';
 import { Again, Cross, Halt, Pause, PausedAll, PausedOne, Play } from '../parts/icons';
+import { Picture } from '../parts/picture';
 import { Charts } from './charts';
 import { inSlot } from './feed';
-import { Picture } from '../parts/picture';
-import { UpdateCard } from './update';
 import { back, downThen, leave, period, pickedApp, slots, stretches, tab } from './state';
 import { Cursor, Scrubber } from './timeline';
+import { UpdateCard } from './update';
 import { Versions } from './versions';
 
 export function Detail(): JSX.Element {
@@ -33,20 +33,23 @@ export function Detail(): JSX.Element {
         </button>
       </div>
     );
-  const tabs = isHost(app) ? ['Overview'] : app.kind ? ['Overview', 'Setup'] : ['Overview', 'Versions', 'Setup'], at = tabs.includes(tab.value) ? tab.value : 'Overview';
+  const tabs = isHost(app) ? ['Overview'] : app.kind ? ['Overview', 'Setup'] : ['Overview', 'Versions', 'Setup'],
+    at = tabs.includes(tab.value) ? tab.value : 'Overview';
   return (
     <>
       <Head app={app} />
       <HeldBar app={app} />
       <AloneBar app={app} />
       {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <UpdateCard app={app} />}
-      {tabs.length > 1 && <div role="group" aria-label="Section" class="tabs">
-        {tabs.map((t) => (
-          <button key={t} type="button" aria-pressed={t === at} onClick={() => (tab.value = t)}>
-            {t}
-          </button>
-        ))}
-      </div>}
+      {tabs.length > 1 && (
+        <div role="group" aria-label="Section" class="tabs">
+          {tabs.map((t) => (
+            <button key={t} type="button" aria-pressed={t === at} onClick={() => (tab.value = t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
       {at === 'Overview' && <Overview app={app} />}
       {at === 'Versions' && <Versions app={app} />}
       {at === 'Setup' && <Setup app={app} />}
@@ -58,14 +61,20 @@ const checkOf = (a: App): Check | undefined => (saved.value?.settings.checks ?? 
 
 /** How it is, in a sentence. */
 function sentence(a: App): string {
-  const at = (iso: string | null) => (iso ? Date.parse(iso) : 0), tries = checkOf(a)?.maxTries;
+  const at = (iso: string | null) => (iso ? Date.parse(iso) : 0),
+    tries = checkOf(a)?.maxTries;
   if (back.value) return downThen(a) ? `Down for ${brief(downThen(a))} at this point` : 'Fine at this point';
   const long = a.since ? ` for ${brief(now.value - at(a.since))}` : '';
-  if (isHost(a) && a.state !== 'paused') return a.state === 'failing' ? `Can’t be reached${long}: ${a.why.replace(/[.?!]$/, '')}. Nothing on it is judged or restarted until it answers.` : `Reachable, with ${plural(apps.value.filter((x) => x.host === a.host && !isHost(x)).length, 'app')} on it`;
+  if (isHost(a) && a.state !== 'paused')
+    return a.state === 'failing'
+      ? `Can’t be reached${long}: ${a.why.replace(/[.?!]$/, '')}. Nothing on it is judged or restarted until it answers.`
+      : `Reachable, with ${plural(apps.value.filter((x) => x.host === a.host && !isHost(x)).length, 'app')} on it`;
   const next = a.next && at(a.next) > now.value ? ` Next look at ${clock.value.time(at(a.next))}.` : '';
   switch (a.state) {
     case 'failing':
-      return a.why === 'unhealthy' ? `Unhealthy${long}. It is fixed after enough bad checks in a row.` : `${stateWord(a)}${long}: ${a.why}.`;
+      return a.why === 'unhealthy'
+        ? `Unhealthy${long}. It is fixed after enough bad checks in a row.`
+        : `${stateWord(a)}${long}: ${a.why}.`;
     case 'fixing':
       return `Being fixed now${a.tries ? `, try ${a.tries}${tries ? ` of ${tries}` : ''}` : ''}.`;
     case 'settling':
@@ -81,7 +90,11 @@ function sentence(a: App): string {
     case '':
       return `No check covers it. Its host says: ${a.why || 'nothing'}.`;
   }
-  return a.result === 'starting' ? 'Starting, waiting for its first health check.' : onCluster(a) && a.why ? `Healthy, ${a.why}` : 'Healthy';
+  return a.result === 'starting'
+    ? 'Starting, waiting for its first health check.'
+    : onCluster(a) && a.why
+      ? `Healthy, ${a.why}`
+      : 'Healthy';
 }
 
 function Head({ app }: { app: App }): JSX.Element {
@@ -92,37 +105,63 @@ function Head({ app }: { app: App }): JSX.Element {
   useEffect(() => {
     if (new URLSearchParams(location.search).get('do') !== 'restart' || !may('restart')) return;
     history.replaceState(null, '', location.pathname);
-    void confirm({ title: `Restart ${app.name}?`, text: sentence(app), yes: 'Restart it', red: false }).then((yes) => { if (yes) void press('restart', `Restart sent to ${app.name}. It counts as fixed only once it’s healthy.`); });
+    void confirm({ title: `Restart ${app.name}?`, text: sentence(app), yes: 'Restart it', red: false }).then((yes) => {
+      if (yes) void press('restart', `Restart sent to ${app.name}. It counts as fixed only once it’s healthy.`);
+    });
   }, []);
-  const pause = () => attempt(async () => {
-    await api.pauseApp(app.host, app.name, true);
-    await loadSettings();
-  }, `Only ${app.name} is paused.`).then(lookSoon);
+  const pause = () =>
+    attempt(async () => {
+      await api.pauseApp(app.host, app.name, true);
+      await loadSettings();
+    }, `Only ${app.name} is paused.`).then(lookSoon);
   return (
     <div class="detail-head">
       <div class="grow">
         <h2>{nameOf(app)}</h2>
         <p class={`long note ${back.value ? (downThen(app) ? 'bad' : 'good') : toneOf(app)}`}>{sentence(app)}</p>
-        <p class="mute">{app.kind ? `${kindOf(app).one}, ${app.address || 'the one Chowkidar runs in'}` : `${app.group} on ${hostName(app.host)}${app.keeper ? `, version set by ${app.keeper}` : ''}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}</p>
+        <p class="mute">
+          {app.kind
+            ? `${kindOf(app).one}, ${app.address || 'the one Chowkidar runs in'}`
+            : `${app.group} on ${hostName(app.host)}${app.keeper ? `, version set by ${app.keeper}` : ''}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}
+        </p>
       </div>
       <div class="actions">
-        {isHost(app) ? canChange.value && (
-          <a class="button" {...link(`/settings/hosts/${app.host}`)}>
-            Change this host
-          </a>
-        ) : app.kind ? canAct.value && (
-          <button type="button" class="button main" onClick={() => press('check', `Checking ${app.name} now.`)}>
-            <Again size={16} />
-            Check now
-          </button>
-        ) : may(down ? 'start' : 'restart') && (
-          <button type="button" class="button main" disabled={app.state === 'fixing' || !!app.doing} onClick={() => press(down ? 'start' : 'restart', `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`)}>
-            {down ? <Play /> : <Again size={16} />}
-            {down ? 'Start' : 'Restart'}
-          </button>
-        )}
+        {isHost(app)
+          ? canChange.value && (
+              <a class="button" {...link(`/settings/hosts/${app.host}`)}>
+                Change this host
+              </a>
+            )
+          : app.kind
+            ? canAct.value && (
+                <button type="button" class="button main" onClick={() => press('check', `Checking ${app.name} now.`)}>
+                  <Again size={16} />
+                  Check now
+                </button>
+              )
+            : may(down ? 'start' : 'restart') && (
+                <button
+                  type="button"
+                  class="button main"
+                  disabled={app.state === 'fixing' || !!app.doing}
+                  onClick={() =>
+                    press(
+                      down ? 'start' : 'restart',
+                      `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`,
+                    )
+                  }
+                >
+                  {down ? <Play /> : <Again size={16} />}
+                  {down ? 'Start' : 'Restart'}
+                </button>
+              )}
         {may('stop') && !down && (
-          <button type="button" class="button" disabled={app.state === 'fixing' || !!app.doing} onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}>
+          <button
+            type="button"
+            class="button"
+            disabled={app.state === 'fixing' || !!app.doing}
+            onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}
+          >
             <Halt />
             Stop
           </button>
@@ -141,7 +180,13 @@ function Head({ app }: { app: App }): JSX.Element {
         )}
       </div>
       {!narrow.value && (
-        <button type="button" class="tool close" aria-label="Close, and show everything’s activity" title="Show everything’s activity" onClick={leave}>
+        <button
+          type="button"
+          class="tool close"
+          aria-label="Close, and show everything’s activity"
+          title="Show everything’s activity"
+          onClick={leave}
+        >
           <Cross size={16} />
         </button>
       )}
@@ -152,14 +197,27 @@ function Head({ app }: { app: App }): JSX.Element {
 /** Says that it is paused, and whether that is this app alone or its whole check. */
 function HeldBar({ app }: { app: App }): JSX.Element | null {
   if (!app.held || back.value || app.doing) return null;
-  const check = checkOf(app), name = check?.name ?? 'Its check';
-  if (!app.alone && !check?.paused) return <div class="held" role="status"><div class="grow"><strong>Nothing is done to it for now</strong><p>{app.held}.</p></div></div>;
+  const check = checkOf(app),
+    name = check?.name ?? 'Its check';
+  if (!app.alone && !check?.paused)
+    return (
+      <div class="held" role="status">
+        <div class="grow">
+          <strong>Nothing is done to it for now</strong>
+          <p>{app.held}.</p>
+        </div>
+      </div>
+    );
   const mates = apps.value.filter((a) => a.check === app.check).length;
-  const resume = () => attempt(async () => {
-    if (app.alone) await api.pauseApp(app.host, app.name, false);
-    else await api.pauseCheck(app.check, false);
-    await loadSettings();
-  }, `${app.alone ? app.name : name} carries on from where it was.`).then(lookSoon);
+  const resume = () =>
+    attempt(
+      async () => {
+        if (app.alone) await api.pauseApp(app.host, app.name, false);
+        else await api.pauseCheck(app.check, false);
+        await loadSettings();
+      },
+      `${app.alone ? app.name : name} carries on from where it was.`,
+    ).then(lookSoon);
   return (
     <div class="held" role="status">
       {app.alone ? <PausedOne /> : <PausedAll />}
@@ -189,7 +247,11 @@ function AloneBar({ app }: { app: App }): JSX.Element | null {
     <div class="held" role="status">
       <div class="grow">
         <strong>Chowkidar won’t restart it by itself</strong>
-        <p>{app.state ? 'This copy only watches: it restarts nothing and tells nobody.' : 'No check covers it, so you see how it is, but nothing restarts it and nobody is told.'}</p>
+        <p>
+          {app.state
+            ? 'This copy only watches: it restarts nothing and tells nobody.'
+            : 'No check covers it, so you see how it is, but nothing restarts it and nobody is told.'}
+        </p>
       </div>
       {!app.state && canChange.value && (
         <a class="button" {...link(newCheckFor(app))}>
@@ -216,12 +278,24 @@ function AnswerBar({ app }: { app: App }): JSX.Element {
   );
 }
 
-const SPANS: [string, number][] = [['24 hours', DAY], ['7 days', 7 * DAY], ['30 days', 30 * DAY], ['90 days', 90 * DAY]];
+const SPANS: [string, number][] = [
+  ['24 hours', DAY],
+  ['7 days', 7 * DAY],
+  ['30 days', 30 * DAY],
+  ['90 days', 90 * DAY],
+];
 
 function Overview({ app }: { app: App }): JSX.Element {
-  const list = stretches(app), end = slots.value.now, start = slots.value.from(0), up = percentUp(list, start, end), c = clock.value;
+  const list = stretches(app),
+    end = slots.value.now,
+    start = slots.value.from(0),
+    up = percentUp(list, start, end),
+    c = clock.value;
   const mine = activity.value.filter((h) => h.host === app.host && h.app === app.name);
-  const updates = mine.filter((h) => h.sort === 'update').map((h) => Math.floor((h.at - start) / slots.value.width)).filter((i) => i >= 0);
+  const updates = mine
+    .filter((h) => h.sort === 'update')
+    .map((h) => Math.floor((h.at - start) / slots.value.width))
+    .filter((i) => i >= 0);
   return (
     <div class="overview">
       <p class="uptime">
@@ -229,7 +303,12 @@ function Overview({ app }: { app: App }): JSX.Element {
         <span class="mute">over {period.value.words}</span>
       </p>
       <div class="over tall">
-        <Strip bars={strip(list, slots.value)} slots={slots.value.count} height={62} label={`${sayPercent(up)} uptime over ${period.value.words}`} />
+        <Strip
+          bars={strip(list, slots.value)}
+          slots={slots.value.count}
+          height={62}
+          label={`${sayPercent(up)} uptime over ${period.value.words}`}
+        />
         <Cursor frame />
         <Scrubber label={`Look back in time for ${nameOf(app)}`} />
       </div>
@@ -254,7 +333,7 @@ function Overview({ app }: { app: App }): JSX.Element {
                 </div>
                 <div class={h.bad ? 'say bad' : 'say'}>{h.text}</div>
                 {h.said && (
-                  <pre class="said" aria-label="What the script printed">
+                  <pre class="said" role="note" aria-label="What the script printed">
                     {h.said}
                   </pre>
                 )}
@@ -274,7 +353,8 @@ function Overview({ app }: { app: App }): JSX.Element {
             </thead>
             <tbody>
               {SPANS.map(([name, length]) => {
-                const down = spent(list, DOWN, end - length, end), pct = percentUp(list, end - length, end);
+                const down = spent(list, DOWN, end - length, end),
+                  pct = percentUp(list, end - length, end);
                 return (
                   <tr key={name}>
                     <th scope="row">{name}</th>
@@ -295,16 +375,48 @@ function Overview({ app }: { app: App }): JSX.Element {
   );
 }
 
-const ACTION: Record<string, string> = { '': 'Only tell me', restart: 'Restart it', start: 'Start it', stop: 'Stop it', script: 'Run a script' };
+const ACTION: Record<string, string> = {
+  '': 'Only tell me',
+  restart: 'Restart it',
+  start: 'Start it',
+  stop: 'Stop it',
+  script: 'Run a script',
+};
 
 function Setup({ app }: { app: App }): JSX.Element {
-  const c = checkOf(app), agents = saved.value?.settings.agents ?? [];
+  const c = checkOf(app),
+    agents = saved.value?.settings.agents ?? [];
   const told = agents.filter((a) => !a.off && (a.everyCheck || c?.tell?.includes(a.id)));
-  const rows: [string, string][] = [['Group', app.group], ['Check', c?.name ?? 'None'], ...(app.kind ? [] : ([['Host', hostName(app.host)], ['Image', app.image]] as [string, string][]))];
+  const rows: [string, string][] = [
+    ['Group', app.group],
+    ['Check', c?.name ?? 'None'],
+    ...(app.kind
+      ? []
+      : ([
+          ['Host', hostName(app.host)],
+          ['Image', app.image],
+        ] as [string, string][])),
+  ];
   if (c)
     rows.push(
-      ['When it fails', c.action && (hostOf(app.host)?.handsOff || app.cannot?.includes(c.action)) ? 'Only tell me, because its host allows no fixes' : c.fixApp.name && c.action === 'restart' ? `Restart ${c.fixApp.name}` : (ACTION[c.action] ?? c.action)],
-      ['How it’s checked', app.kind ? `${kindOf(app).one}, ${app.address}` : c.healthScript ? 'Your own health script' : onCluster(app) ? 'How many of its copies are ready' : 'Docker’s own health status'],
+      [
+        'When it fails',
+        c.action && (hostOf(app.host)?.handsOff || app.cannot?.includes(c.action))
+          ? 'Only tell me, because its host allows no fixes'
+          : c.fixApp.name && c.action === 'restart'
+            ? `Restart ${c.fixApp.name}`
+            : (ACTION[c.action] ?? c.action),
+      ],
+      [
+        'How it’s checked',
+        app.kind
+          ? `${kindOf(app).one}, ${app.address}`
+          : c.healthScript
+            ? 'Your own health script'
+            : onCluster(app)
+              ? 'How many of its copies are ready'
+              : 'Docker’s own health status',
+      ],
       ['Checked every', sayEvery(fromSpan(c.every))],
       ['Gives up after', c.maxTries ? `${c.maxTries} tries` : 'Never'],
       ['Counts as fixed after', `${c.goodChecks} good checks`],
@@ -328,4 +440,3 @@ function Setup({ app }: { app: App }): JSX.Element {
     </div>
   );
 }
-

@@ -74,12 +74,20 @@ func TestEveryoneDoesOnlyWhatTheirGroupMay(t *testing.T) {
 
 func TestAFormCantForgeAPerson(t *testing.T) {
 	old := settings.Defaults()
-	old.SignIn.People = []settings.Person{settings.Owner("me", "hash"), {ID: "x", Name: "Ann", Group: settings.Readers, Issuer: "https://id", Subject: "7", Linked: true}}
+	old.SignIn.People = []settings.Person{
+		settings.Owner("me", "hash"),
+		{ID: "x", Name: "Ann", Group: settings.Readers, Issuer: "https://id", Subject: "7", Linked: true},
+	}
 	n := old
-	n.SignIn.People = []settings.Person{{ID: old.SignIn.People[0].ID, Name: "me", Issuer: "https://evil"}, {ID: "x", Name: "Ann", Group: settings.Admins, Linked: true}, {ID: "new", Issuer: "https://id", Linked: true}}
+	n.SignIn.People = []settings.Person{
+		{ID: old.SignIn.People[0].ID, Name: "me", Issuer: "https://evil"},
+		{ID: "x", Name: "Ann", Group: settings.Admins, Linked: true},
+		{ID: "new", Issuer: "https://id", Linked: true},
+	}
 	n.KeepSecrets(old)
 	me, ann, fresh := n.SignIn.People[0], n.SignIn.People[1], n.SignIn.People[2]
-	if me.Issuer != "" || me.Hash != "hash" || ann.Subject != "7" || ann.Linked || fresh.Issuer != "" || fresh.Linked || fresh.Made.IsZero() {
+	if me.Issuer != "" || me.Hash != "hash" || ann.Subject != "7" || ann.Linked || fresh.Issuer != "" || fresh.Linked ||
+		fresh.Made.IsZero() {
 		t.Errorf("%+v", n.SignIn.People)
 	}
 }

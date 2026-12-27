@@ -1,0 +1,163 @@
+/* Lists of things that can be added. */
+
+/* Lists */
+
+.check strong {
+  font-size: var(--text-l);
+}
+
+.check p {
+  color: var(--mute);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.check p.note.bad {
+  color: var(--down-text);
+}
+
+.check p.note.warn {
+  color: var(--warn);
+}
+
+.check p.note.good {
+  color: var(--ok-text);
+}
+
+/* Every list of things that can be added */
+
+.list-table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+
+.list-table th,
+.list-table td {
+  padding: 13px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.list-table th:first-child {
+  padding-left: 18px;
+}
+
+.list-table tbody th {
+  font-size: var(--text-l);
+}
+
+.list-table thead th,
+.check-head {
+  border-top: 0;
+  background: var(--bg);
+  color: var(--mute);
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+.list-table .acts {
+  padding-right: 18px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.acts > * + * {
+  margin-left: 8px;
+}
+
+.marked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag {
+  margin-left: 9px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--round-m);
+  color: var(--mute);
+  font-size: var(--text-xs);
+}
+
+.status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--round-l);
+  background: var(--panel-2);
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+.status.good {
+  color: var(--ok-text);
+}
+
+.status.warn {
+  color: var(--warn);
+}
+
+.status.bad {
+  background: var(--down-back);
+  color: var(--down-text);
+}
+
+.small-button {
+  min-height: 34px;
+  margin-left: 8px;
+  padding: 0 12px;
+}
+
+.tried:not(:empty) {
+  display: block;
+  margin-top: 5px;
+}
+
+/* A table gives way to a card for each thing before it gets too narrow */
+@media (max-width: 1050px) {
+  .list-table thead {
+    display: none;
+  }
+
+  .list-table tr,
+  .list-table tbody th,
+  .list-table td {
+    display: block;
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .list-table tr {
+    padding: 13px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .list-table tr:first-child {
+    border-top: 0;
+  }
+
+  .list-table,
+  .list-table tbody {
+    display: block;
+  }
+
+  .list-table tbody th:first-child {
+    padding-left: 0;
+  }
+
+  .list-table td[data-head]::before {
+    content: attr(data-head);
+    display: inline-block;
+    width: 120px;
+    color: var(--mute);
+    font-size: var(--text-s);
+  }
+
+  .list-table .acts {
+    padding: 8px 0 0;
+    text-align: left;
+  }
+}

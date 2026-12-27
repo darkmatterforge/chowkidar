@@ -4,14 +4,14 @@ import { computed, signal } from '@preact/signals';
 import type { App } from '../api/types';
 import { apps, checkNames, clock, hostName, look, now, uptime } from '../lib/live';
 import { appPath, go, parts, path } from '../lib/router';
-import { narrow, phone, holdPage, remember } from '../lib/screen';
+import { holdPage, narrow, phone, remember } from '../lib/screen';
 import { draft, saved } from '../lib/settings';
 import { DAY } from '../lib/time';
-import { DOWN, keyOf, PERIODS, Slots, spent, type Stretch } from '../lib/uptime';
+import { DOWN, keyOf, PERIODS, Slots, type Stretch, spent } from '../lib/uptime';
 import { isBad, isFlagged, OUTSIDE } from '../lib/words';
 import { byTokens, byWords, facetsOf, STATES, type Token } from './pick';
 
-export const periodKey = signal<string | undefined>(remember<string>('period'));
+const periodKey = signal<string | undefined>(remember<string>('period'));
 /** The bar that is looked at, or null for now. */
 export const slot = signal<number | null>(null);
 export const state = signal('All');
@@ -36,7 +36,13 @@ export function downThen(a: App): number {
 export const hurt = (a: App) => (back.value ? downThen(a) > 0 : isBad(a));
 export const flagged = (a: App) => (back.value ? downThen(a) > 0 : isFlagged(a));
 
-const ACTION: Record<string, string> = { restart: 'Restart it', start: 'Start it', stop: 'Stop it', script: 'Run a script', '': 'Only tell me' };
+const ACTION: Record<string, string> = {
+  restart: 'Restart it',
+  start: 'Start it',
+  stop: 'Stop it',
+  script: 'Run a script',
+  '': 'Only tell me',
+};
 export const facets = computed(() =>
   facetsOf({
     host: hostName,
@@ -45,8 +51,18 @@ export const facets = computed(() =>
   }),
 );
 
-export const states = computed(() => (back.value ? { All: STATES.All!, 'Went down': hurt, Healthy: (a: App) => !hurt(a), Updates: STATES.Updates! } : STATES));
-export const activeState = computed(() => (state.value in states.value ? state.value : ['Went down', 'Failing'].includes(state.value) ? (back.value ? 'Went down' : 'Failing') : 'All'));
+export const states = computed(() =>
+  back.value ? { All: STATES.All!, 'Went down': hurt, Healthy: (a: App) => !hurt(a), Updates: STATES.Updates! } : STATES,
+);
+export const activeState = computed(() =>
+  state.value in states.value
+    ? state.value
+    : ['Went down', 'Failing'].includes(state.value)
+      ? back.value
+        ? 'Went down'
+        : 'Failing'
+      : 'All',
+);
 
 export const scoped = computed(() => byTokens(apps.value, tokens.value, facets.value));
 export const found = computed(() => byWords(scoped.value, words.value, facets.value));
@@ -71,7 +87,8 @@ export const pickedHosts = computed(() => tokens.value.filter((t) => t.facet ===
 
 /** The hosts with something on them, in the order of the settings, with everything else last. */
 export const hosts = computed(() => {
-  const used = new Set(apps.value.map((a) => a.host)), listed = (draft.value?.hosts ?? []).filter((h) => !h.off).map((h) => h.id);
+  const used = new Set(apps.value.map((a) => a.host)),
+    listed = (draft.value?.hosts ?? []).filter((h) => !h.off).map((h) => h.id);
   return [...new Set([...listed, ...used].filter((h) => h !== OUTSIDE)), ...(used.has(OUTSIDE) ? [OUTSIDE] : [])];
 });
 
@@ -80,7 +97,9 @@ export const picked = computed(() => {
   const [page, host, name] = (void path.value, parts());
   return page === 'apps' && host ? { host, name: name ?? '' } : null;
 });
-export const pickedApp = computed(() => picked.value && apps.value.find((a) => a.host === picked.value!.host && a.name === picked.value!.name));
+export const pickedApp = computed(
+  () => picked.value && apps.value.find((a) => a.host === picked.value!.host && a.name === picked.value!.name),
+);
 
 export const tab = signal('Overview');
 /** On a narrow screen an app, or all activity, slides over the list. */
@@ -106,7 +125,9 @@ export function openFilters(on: boolean): void {
 export const slotWords = computed(() => {
   const i = slot.value;
   if (i === null) return 'Live';
-  const start = slots.value.from(i), end = slots.value.to(i), c = clock.value;
+  const start = slots.value.from(i),
+    end = slots.value.to(i),
+    c = clock.value;
   return slots.value.width >= DAY ? c.day(start, now.value) : `${c.when(start, now.value)} to ${c.time(end)}`;
 });
 

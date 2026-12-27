@@ -8,7 +8,7 @@ export type Tone = 'good' | 'bad' | 'warn' | 'quiet';
 export const OUTSIDE = 'outside';
 
 /** Kinds of check: the group on the dashboard, and one of them. */
-export const KINDS: Record<string, { many: string; one: string }> = {
+const KINDS: Record<string, { many: string; one: string }> = {
   '': { many: 'Containers', one: 'Container' },
   docker: { many: 'Hosts', one: 'Docker host' },
   kubernetes: { many: 'Hosts', one: 'Kubernetes cluster' },
@@ -40,7 +40,11 @@ export const shortIn = (name: string, group: string) => (group && name.startsWit
 /** Down, or on its way back up. */
 export const isBad = (a: App) => ['failing', 'fixing', 'settling', 'needs-you'].includes(a.state);
 /** Worth a look, but not down. */
-export const isWarning = (a: App) => a.state === 'unknown' || (a.state === 'healthy' && a.result === 'starting') || (a.state === 'healthy' && a.result === 'bad') || (!a.state && ['bad', 'restarting'].includes(a.result));
+export const isWarning = (a: App) =>
+  a.state === 'unknown' ||
+  (a.state === 'healthy' && a.result === 'starting') ||
+  (a.state === 'healthy' && a.result === 'bad') ||
+  (!a.state && ['bad', 'restarting'].includes(a.result));
 export const isFlagged = (a: App) => isBad(a) || isWarning(a);
 /** Nobody is judging it now. */
 export const isUnwatched = (a: App) => ['', 'paused', 'stopped'].includes(a.state);
@@ -51,7 +55,7 @@ export function stateWord(a: App): string {
   if (isHost(a) && a.state !== 'paused') return a.state === 'failing' ? 'Can’t be reached' : 'Reachable';
   switch (a.state) {
     case 'healthy':
-      return a.result === 'starting' ? 'Starting' : a.result === 'bad' ? 'Shaky' : 'Healthy';
+      return a.result === 'starting' ? 'Starting' : a.result === 'bad' ? 'Warning' : 'Healthy';
     case 'failing':
       return a.why.startsWith('crashed') ? 'Crashed' : a.kind ? 'Down' : 'Unhealthy';
     case 'fixing':
@@ -78,6 +82,7 @@ export function toneOf(a: App): Tone {
 
 /** The tag of an image, or the last part of its name when it has none. */
 export function shortImage(image: string): string {
-  const name = image.slice(image.lastIndexOf('/') + 1), [base = '', tag] = name.split('@')[0]!.split(':');
+  const name = image.slice(image.lastIndexOf('/') + 1),
+    [base = '', tag] = name.split('@')[0]!.split(':');
   return tag ?? base;
 }
