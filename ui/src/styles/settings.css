@@ -10,6 +10,10 @@ main.settings {
   padding: 20px 24px 96px;
 }
 
+main.settings.alone {
+  max-width: 760px;
+}
+
 .nav {
   position: sticky;
   top: 20px;
@@ -71,7 +75,7 @@ main.settings {
   margin-bottom: 14px;
 }
 
-.section-head h2 {
+.section-head :is(h1, h2) {
   font-size: 24px;
 }
 

@@ -39,19 +39,19 @@ async function greet(): Promise<void> {
 }
 
 session.lost = () => {
-  if (!hello.value?.signedIn) return;
+  if (!hello.value?.me) return;
   forget();
   saved.value = null;
   void greet();
 };
 
-document.addEventListener('visibilitychange', () => watch(!!hello.value?.signedIn));
+document.addEventListener('visibilitychange', () => watch(!!hello.value?.me));
 
 /** What the containers behind the pages are called: the apps, and which of them are down. */
 const labels = computed(() => apps.value.filter((a) => !isHost(a)).map((a) => ({ name: a.name.slice(a.name.indexOf('/') + 1), light: isBad(a) ? 'bad' : a.state === 'healthy' ? 'good' : '' } as const)));
 
 function App(): JSX.Element {
-  const inside = !!hello.value?.signedIn;
+  const inside = !!hello.value?.me;
   useEffect(() => {
     watch(inside);
     if (inside) loadSettings().catch((e: Error) => say(e.message));

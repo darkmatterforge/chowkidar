@@ -3,8 +3,6 @@
 package settings
 
 import (
-	"slices"
-	"strings"
 	"time"
 
 	"chowkidar/internal/maintenance"
@@ -74,48 +72,6 @@ type Look struct {
 	Zone         string `json:"zone"`  // empty: the viewer's own
 	Plain        bool   `json:"plain"` // no picture behind the pages
 }
-
-// SignIn guards the web page.
-type SignIn struct {
-	Off  bool        `json:"off"`
-	User string      `json:"user"`
-	Hash secret.Text `json:"-"` // bcrypt
-	SSO  SSO         `json:"sso"`
-	Keys []Key       `json:"keys"`
-}
-
-// SSO is signing in through a person's own sign-in server, over OpenID Connect.
-type SSO struct {
-	On       bool        `json:"on"`
-	Name     string      `json:"name"` // on the button
-	Issuer   string      `json:"issuer"`
-	ClientID string      `json:"clientID"`
-	Secret   secret.Text `json:"secret"`
-	Everyone bool        `json:"everyone"` // whoever the server lets through
-	People   []string    `json:"people"`   // else these names, addresses or groups
-}
-
-// Allows says whether someone known by any of these names may enter.
-func (s SSO) Allows(is []string) bool {
-	return s.On && (s.Everyone || slices.ContainsFunc(s.People, func(p string) bool {
-		return slices.ContainsFunc(is, func(i string) bool { return i != "" && strings.EqualFold(strings.TrimSpace(p), i) })
-	}))
-}
-
-// Key lets a script or another app in, without a sign-in.
-type Key struct {
-	ID   string    `json:"id"`
-	Name string    `json:"name"`
-	May  string    `json:"may"` // look, or act as well
-	Made time.Time `json:"made"`
-	Hash string    `json:"-"`
-}
-
-// What a key may do.
-const (
-	MayLook = "look"
-	MayAct  = "act"
-)
 
 // The kinds of host. Docker's has no name, because it came first.
 const (
@@ -336,6 +292,7 @@ func Defaults() Settings {
 		NewChecks: Starts{Every: c.Every, BadChecks: c.BadChecks, GoodChecks: c.GoodChecks, MaxTries: c.MaxTries, Wait: c.Wait, Timeout: c.Timeout, ForgetAfter: c.ForgetAfter},
 		Server:    Server{SideBySide: 2, WebTimeout: Span(15 * time.Second), IdleConns: 20, IdlePerHost: 10, IdleFor: Span(90 * time.Second)},
 		Look:      Look{Graph: "cards", Theme: "auto", Period: "7d", GroupBy: "app", RefreshEvery: Span(30 * time.Second)},
+		SignIn:    defaultSignIn(),
 		Hosts:     []Host{NewHost(Local, LocalName, "/var/run/docker.sock")},
 		Groups:    Groups{By: "label"},
 		Messages:  Messages{Level: OnlyWhenNeeded, Quiet: true, QuietFrom: "22:00", QuietTo: "07:00", Summary: true, SummaryAt: "08:00", WaitFirst: Span(30 * time.Second), RemindEvery: Span(4 * time.Hour)},

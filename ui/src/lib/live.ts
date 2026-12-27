@@ -11,6 +11,10 @@ const LONGEST = 90; // days of uptime and history to show
 const SOON = 2000; // between looks while something is being done
 
 export const hello = signal<Hello | null>(null);
+/** Whether the person at the page may restart, pause and update. The server checks it too. */
+export const canAct = computed(() => ['act', 'everything'].includes(hello.value?.me?.may ?? ''));
+/** Whether they may change the settings as well. */
+export const canChange = computed(() => hello.value?.me?.may === 'everything');
 export const apps = signal<App[]>([]);
 export const lost = signal<Record<string, boolean>>({});
 export const looked = signal<string | null>(null);

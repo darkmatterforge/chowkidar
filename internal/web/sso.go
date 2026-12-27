@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,13 +28,13 @@ func (s *Server) base(r *http.Request) string {
 
 func (s *Server) ssoServer(r *http.Request) sso.Server {
 	set := s.settings.Get().SignIn.SSO
-	return sso.Server{Issuer: set.Issuer, ID: set.ClientID, Secret: set.Secret.Reveal(), Back: s.base(r) + ssoBack}
+	return sso.Server{Issuer: set.Issuer, ID: set.ClientID, Secret: set.Secret.Reveal(), Back: s.base(r) + ssoBack, Scopes: set.Scopes, Claim: set.GroupsClaim()}
 }
 
 // ssoSend sends the browser to the sign-in server.
 func (s *Server) ssoSend(w http.ResponseWriter, r *http.Request) error {
 	set := s.settings.Get().SignIn
-	if !set.SSO.On || set.User == "" {
+	if !set.SSO.On || len(set.People) == 0 {
 		return refuse(http.StatusNotFound, "Single sign-on isn't set up.")
 	}
 	// The answer comes to the web address, so the cookie must be made there too.
@@ -72,14 +73,47 @@ func (s *Server) ssoWelcome(w http.ResponseWriter, r *http.Request) error {
 		}
 		return s.ssoSorry(w, "That didn't work. The log says why.")
 	}
-	if !s.settings.Get().SignIn.SSO.Allows(who.Is) {
-		s.parts.Log.Warn("SINGLE SIGN-ON refused", "name", who.Name)
-		return s.ssoSorry(w, "You're signed in as "+who.Name+", who isn't on Chowkidar's list.")
-	}
-	if err := s.admit(w, r, true, session{Name: who.Name, Is: append([]string{}, who.Is...)}); err != nil {
+	p, err := s.newcomer(r, who)
+	if err != nil {
 		return err
 	}
+	if p.ID == "" {
+		s.parts.Log.Warn("SINGLE SIGN-ON refused", "name", who.Name, "groups", strings.Join(who.Groups, ", "))
+		return s.ssoSorry(w, "You're signed in as "+who.Name+", but nobody has let you in to Chowkidar yet. Ask whoever looks after it.")
+	}
+	if err := s.admit(w, r, true, theirStay, session{Person: p.ID, Theirs: append([]string{}, who.Groups...)}); err != nil {
+		return err
+	}
+	s.parts.Log.Info("SIGNED IN", "name", p.Name, "with", "single sign-on")
 	return s.ssoPage(w, http.StatusOK, "Signed in", "", to)
+}
+
+// newcomer finds who came in, and makes their account when it is the first time. It gives
+// nobody when they may not come in.
+func (s *Server) newcomer(r *http.Request, who sso.Person) (settings.Person, error) {
+	in := s.settings.Get().SignIn
+	was, known := in.BySubject(who.Issuer, who.Subject)
+	p := settings.Person{Name: who.Name, Issuer: who.Issuer, Subject: who.Subject}
+	// tried on a copy first, because most of the time nothing has changed
+	in.People = slices.Clone(in.People)
+	is, may := in.Admit(p, who.Groups)
+	switch {
+	case may == "":
+		return settings.Person{}, nil
+	case known && is == was:
+		return is, nil
+	}
+	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
+		is, may = n.SignIn.Admit(p, who.Groups)
+		if may == "" {
+			return refuse(http.StatusForbidden, "You may not come in any more.")
+		}
+		return nil
+	})
+	if err == nil && !known {
+		s.parts.Log.Info("NEW PERSON", "name", is.Name, "may", may)
+	}
+	return is, err
 }
 
 // local keeps an address on this site.
@@ -116,7 +150,7 @@ func (s *Server) makeKey(w http.ResponseWriter, r *http.Request) error {
 	}
 	key := "chowkidar_" + secret.New().Reveal()
 	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
-		n.SignIn.Keys = append(n.SignIn.Keys, settings.Key{ID: strings.ToLower(secret.New().Reveal()[:12]), Name: strings.TrimSpace(in.Name), May: in.May, Made: time.Now().UTC(), Hash: hashed(key)})
+		n.SignIn.Keys = append(n.SignIn.Keys, settings.Key{ID: settings.NewID(), Name: strings.TrimSpace(in.Name), May: in.May, Made: time.Now().UTC(), Hash: hashed(key)})
 		return nil
 	})
 	if err != nil {

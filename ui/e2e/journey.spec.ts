@@ -161,3 +161,29 @@ test('signing out closes everything', async ({ page, browser }) => {
   await page.goto('/');
   await expect(page.locator('.states')).toBeVisible(); // this browser is still in
 });
+
+test('someone who may only look finds nothing to press', async ({ page, browser }) => {
+  await page.goto('/settings/people/new');
+  await page.getByLabel('Username').fill('guest');
+  await page.getByLabel('Password').fill('another long one');
+  await page.getByRole('button', { name: 'Add someone' }).click();
+  await expect(page.getByRole('row', { name: /guest/ })).toContainText('Read only');
+
+  const guest = await browser.newPage({ storageState: undefined });
+  await guest.goto('/apps/local/e2e-good');
+  await guest.getByLabel('Username').fill('guest');
+  await guest.getByLabel('Password').fill('another long one');
+  await guest.getByRole('button', { name: 'Sign in' }).click();
+  await expect(guest.getByRole('heading', { name: 'e2e-good' })).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+  expect((await guest.request.post('/api/act', { data: { host: 'local', app: 'e2e-good', action: 'stop' } })).status()).toBe(403);
+  await guest.getByRole('link', { name: 'Your account' }).click();
+  await expect(guest.getByText('Signed in as guest')).toBeVisible();
+  await expect(guest.getByRole('navigation')).toHaveCount(0);
+
+  // turned off, out at once
+  await page.getByRole('row', { name: /guest/ }).getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('row', { name: /guest/ })).toContainText('Turned off');
+  expect((await guest.request.get('/api/apps')).status()).toBe(401);
+  await guest.close();
+});

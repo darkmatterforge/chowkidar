@@ -4,7 +4,7 @@ import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { Settings, Trial } from '../api/types';
-import { clock, hello, now, problem } from '../lib/live';
+import { canChange, clock, hello, now, problem } from '../lib/live';
 import { go, link, parts, path } from '../lib/router';
 import { useLatest } from '../lib/latest';
 import { narrow } from '../lib/screen';
@@ -15,7 +15,7 @@ import { CheckForm } from '../checks/form';
 import { CheckList } from '../checks/list';
 import { Groups } from './groups';
 import { LISTS, type List } from './lists';
-import { countOf, PAGES, type Page } from './pages';
+import { countOf, pages, type Page } from './pages';
 import { Password } from './password';
 import { Blocks, RowView, Tabs, useTab, type Row } from './rows';
 import { Story } from './story';
@@ -28,7 +28,7 @@ const WHEN = 'When to message';
 
 export function SettingsPage(): JSX.Element {
   const [, slug, item] = (void path.value, parts());
-  const page = PAGES.find((p) => p.slug === slug) ?? (narrow.value ? undefined : PAGES[0]);
+  const page = pages().find((p) => p.slug === slug) ?? (narrow.value && canChange.value ? undefined : pages()[0]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [slug, item]);
@@ -39,9 +39,9 @@ export function SettingsPage(): JSX.Element {
   }, []);
   if (!draft.value || !saved.value) return <main class="silent">{problem.value || 'Opening the settings…'}</main>;
   const words = query.value.trim().toLowerCase();
-  const side = !narrow.value || !page;
+  const side = canChange.value && (!narrow.value || !page);
   return (
-    <main class="settings">
+    <main class={side || narrow.value ? 'settings' : 'settings alone'}>
       {side && <Nav at={words ? undefined : page} />}
       {words ? <Results words={words} /> : page && <Section key={page.slug + (item ?? '')} page={page} item={item} />}
       <SaveBar />
@@ -56,7 +56,7 @@ function Nav({ at }: { at?: Page }): JSX.Element {
       <h1>Settings</h1>
       <input class="field" type="search" aria-label="Search settings" placeholder="Search settings" value={query.value} onInput={(e) => (query.value = e.currentTarget.value)} />
       <nav aria-label="Settings sections">
-        {PAGES.filter((p) => !p.parent).map((p) => {
+        {pages().filter((p) => !p.parent).map((p) => {
           const to = link(`/settings/${p.slug}`), here = at && (at.parent ?? at.slug) === p.slug;
           return (
             <a
@@ -103,10 +103,11 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
   const s = draft.value!, list = LISTS[page.slug], base = `/settings/${page.slug}`, up = item ? base : `/settings${page.parent ? `/${page.parent}` : ''}`;
   const upName = item ? page.title : page.parent ? 'Advanced' : 'Settings';
   const tabs = page.slug === 'notifications' ? [AGENTS, WHEN] : [], [tab, openTab] = useTab(tabs);
+  const Title = narrow.value || !canChange.value ? 'h1' : 'h2'; // the list at the side has the h1
   const add = page.slug === 'checks' ? 'Add a check' : list?.add;
   return (
     <section class="section" aria-label={page.title}>
-      {(narrow.value || page.parent) && (
+      {canChange.value && (narrow.value || page.parent) && (
         <button type="button" class="go-back" onClick={() => go(up)}>
           <Back />
           {upName}
@@ -114,8 +115,8 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
       )}
       <div class="section-head">
         <div>
-          <h2>{item === NEW ? add : page.title}</h2>
-          {!item && <p class="mute">{page.intro}</p>}
+          <Title>{item === NEW ? add : page.title}</Title>
+          {!item && page.intro && <p class="mute">{page.intro}</p>}
         </div>
         {add && !item && (
           <a class="button main" {...link(`${base}/${NEW}`)}>
@@ -310,7 +311,7 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
 
 /** Every setting whose name or explanation has the words, from every page. */
 function Results({ words }: { words: string }): JSX.Element {
-  const s = draft.value!, hits = PAGES.flatMap((p) => {
+  const s = draft.value!, hits = pages().flatMap((p) => {
     const rows = (p.blocks?.(s) ?? []).flatMap((b) => b.rows).filter((r) => `${r.label} ${r.hint ?? ''} ${p.title}`.toLowerCase().includes(words)), named = `${p.title} ${p.intro}`.toLowerCase().includes(words);
     return rows.length || named ? [{ page: p, rows: rows as Row[] }] : [];
   });

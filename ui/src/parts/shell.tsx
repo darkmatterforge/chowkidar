@@ -4,13 +4,13 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { api } from '../api/client';
 import type { Alert } from '../api/types';
-import { alerts, clock, forget, hello, lookSoon, now, outdated } from '../lib/live';
+import { alerts, canChange, clock, forget, hello, lookSoon, now, outdated } from '../lib/live';
 import { appPath, go, link } from '../lib/router';
 import { flipTheme } from '../lib/screen';
 import { loadSettings } from '../lib/settings';
 import { DAY } from '../lib/time';
 import { attempt } from './controls';
-import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Theme } from './icons';
+import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Someone, Theme } from './icons';
 import { Picture } from './picture';
 
 export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentChildren }): JSX.Element {
@@ -43,8 +43,8 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
           <Theme />
         </button>
         {p.page !== 'settings' && (
-          <a class="tool" aria-label="Settings" title="Settings" {...link('/settings')}>
-            <Cog />
+          <a class="tool" aria-label={canChange.value ? 'Settings' : 'Your account'} title={canChange.value ? 'Settings' : 'Your account'} {...link('/settings')}>
+            {canChange.value ? <Cog /> : <Someone />}
           </a>
         )}
         {!hello.value?.open && (
@@ -108,7 +108,8 @@ function Alerts(p: { close: () => void }): JSX.Element {
   const open = (a: Alert) => {
     p.close();
     void did({ read: [a.id] });
-    go(a.page || appPath(a.host, a.app));
+    if (!a.page) go(appPath(a.host, a.app));
+    else if (canChange.value) go(a.page);
   };
   const parts = [
     { title: 'System', list: list.filter((a) => !a.agent) },

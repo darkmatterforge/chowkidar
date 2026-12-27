@@ -32,6 +32,7 @@ export const Pause = solid('M3.5 2h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1
 
 export const Grip = solid('M5 2h2v2H5zM9 2h2v2H9zM5 7h2v2H5zM9 7h2v2H9zM5 12h2v2H5zM9 12h2v2H9z');
 export const Bell = line(19, 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0');
+export const Someone = line(19, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 20.5c.8-4 4-6 8-6s7.2 2 8 6');
 export const Leave = line(19, 'M14 4H5v16h9M10 12h11M18 9l3 3-3 3');
 export const Again = line(17, 'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5', 2.2);
 export const Cross = line(13, 'M2 2l10 10M12 2L2 12', 2, 14);

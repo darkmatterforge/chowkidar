@@ -4,7 +4,7 @@ import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { api } from '../api/client';
 import type { App, Check } from '../api/types';
-import { activity, apps, checkNames, clock, hostName, lookSoon, now, trouble, watchOnly } from '../lib/live';
+import { activity, apps, canAct, canChange, checkNames, clock, hostName, lookSoon, now, trouble, watchOnly } from '../lib/live';
 import { link } from '../lib/router';
 import { narrow } from '../lib/screen';
 import { hostOf, loadSettings, onCluster, saved } from '../lib/settings';
@@ -86,7 +86,7 @@ function sentence(a: App): string {
 
 function Head({ app }: { app: App }): JSX.Element {
   const down = app.result === 'stopped' || app.why.startsWith('crashed');
-  const may = (action: string) => !app.kind && !app.cannot?.includes(action);
+  const may = (action: string) => canAct.value && !app.kind && !app.cannot?.includes(action);
   const press = (action: string, words: string) => attempt(() => api.act(app.host, app.name, action), words).then(lookSoon);
   // The Restart button in a message leads here. It asks, because a link can be opened by accident.
   useEffect(() => {
@@ -106,11 +106,11 @@ function Head({ app }: { app: App }): JSX.Element {
         <p class="mute">{app.kind ? `${kindOf(app).one}, ${app.address || 'the one Chowkidar runs in'}` : `${app.group} on ${hostName(app.host)}${app.keeper ? `, version set by ${app.keeper}` : ''}${app.check ? `, looked after by ${checkNames.value[app.check]}` : ''}`}</p>
       </div>
       <div class="actions">
-        {isHost(app) ? (
+        {isHost(app) ? canChange.value && (
           <a class="button" {...link(`/settings/hosts/${app.host}`)}>
             Change this host
           </a>
-        ) : app.kind ? (
+        ) : app.kind ? canAct.value && (
           <button type="button" class="button main" onClick={() => press('check', `Checking ${app.name} now.`)}>
             <Again size={16} />
             Check now
@@ -127,7 +127,7 @@ function Head({ app }: { app: App }): JSX.Element {
             Stop
           </button>
         )}
-        {!back.value && app.check && !app.alone && (
+        {canAct.value && !back.value && app.check && !app.alone && (
           <button type="button" class="button" onClick={pause}>
             <Pause />
             Pause this app
@@ -171,10 +171,12 @@ function HeldBar({ app }: { app: App }): JSX.Element | null {
             : `You paused the whole check, so ${mates > 1 ? `all ${mates} of its apps wait` : 'it waits'}. Apps with a check of their own carry on.`}
         </p>
       </div>
-      <button type="button" class="button" onClick={resume}>
-        <Play />
-        {app.alone || mates < 2 ? `Resume ${app.alone ? app.name : name}` : `Resume all ${mates}`}
-      </button>
+      {canAct.value && (
+        <button type="button" class="button" onClick={resume}>
+          <Play />
+          {app.alone || mates < 2 ? `Resume ${app.alone ? app.name : name}` : `Resume all ${mates}`}
+        </button>
+      )}
     </div>
   );
 }
@@ -189,7 +191,7 @@ function AloneBar({ app }: { app: App }): JSX.Element | null {
         <strong>Chowkidar won’t restart it by itself</strong>
         <p>{app.state ? 'This copy only watches: it restarts nothing and tells nobody.' : 'No check covers it, so you see how it is, but nothing restarts it and nobody is told.'}</p>
       </div>
-      {!app.state && (
+      {!app.state && canChange.value && (
         <a class="button" {...link(newCheckFor(app))}>
           Add a check for it
         </a>
@@ -318,9 +320,11 @@ function Setup({ app }: { app: App }): JSX.Element {
           </div>
         ))}
       </dl>
-      <a class="button" {...link(c ? `/settings/checks/${c.id}` : newCheckFor(app))}>
-        {c ? 'Change this check' : 'Add a check for it'}
-      </a>
+      {canChange.value && (
+        <a class="button" {...link(c ? `/settings/checks/${c.id}` : newCheckFor(app))}>
+          {c ? 'Change this check' : 'Add a check for it'}
+        </a>
+      )}
     </div>
   );
 }

@@ -5,7 +5,9 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,13 +18,12 @@ import (
 	"chowkidar/internal/settings"
 )
 
-const everything = "everything" // what a person who is signed in may do
-
 const (
 	cookie     = "chowkidar"
 	shortStay  = 12 * time.Hour
 	longStay   = 30 * 24 * time.Hour
-	fewest     = 8 // characters in a password
+	theirStay  = 7 * 24 * time.Hour // through single sign-on, so that server is asked again now and then
+	fewest     = 8                  // characters in a password
 	sessionKey = "signed-in"
 )
 
@@ -35,9 +36,15 @@ type sessions struct {
 
 // session is one browser that is signed in.
 type session struct {
-	Until time.Time
-	Name  string
-	Is    []string // through single sign-on: what the person can be listed by
+	Until  time.Time
+	Person string
+	Theirs []string // the groups the person had at the sign-in server
+}
+
+// visitor is who is asking, and what they may do; nothing when nobody signed in.
+type visitor struct {
+	ID, Name, May string
+	Key           bool // a script or another app, not a person
 }
 
 // same compares without telling how much of it was right.
@@ -48,36 +55,35 @@ func hashed(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// visitor says who is asking, and what they may do. A person who is signed in may do
-// everything; a key only looks, or acts as well.
-func (s *Server) visitor(r *http.Request) (name, may string) {
+// visitor finds out who is asking. What a person may do is looked up every time, so a
+// change of their group works at once.
+func (s *Server) visitor(r *http.Request) visitor {
 	set := s.settings.Get().SignIn
 	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 		for _, k := range set.Keys {
 			if same(k.Hash, hashed(token)) {
-				return "the key " + k.Name, k.May
+				return visitor{Name: "the key " + k.Name, May: k.May, Key: true}
 			}
 		}
 	}
 	if set.Off {
-		return or(set.User, "someone"), everything
+		return visitor{Name: "someone", May: settings.MayAll}
 	}
 	c, err := r.Cookie(cookie)
-	if err != nil || set.User == "" {
-		return "", ""
+	if err != nil {
+		return visitor{}
 	}
 	s.who.mu.Lock()
-	defer s.who.mu.Unlock()
 	in, ok := s.who.In[hashed(c.Value)]
-	if !ok || !time.Now().Before(in.Until) || in.Is != nil && !set.SSO.Allows(in.Is) {
-		return "", ""
+	s.who.mu.Unlock()
+	if !ok || !time.Now().Before(in.Until) {
+		return visitor{}
 	}
-	return in.Name, everything
-}
-
-func (s *Server) signedIn(r *http.Request) bool {
-	_, may := s.visitor(r)
-	return may == everything
+	p, ok := set.Person(in.Person)
+	if !ok {
+		return visitor{}
+	}
+	return visitor{ID: p.ID, Name: p.Name, May: set.May(p, in.Theirs)}
 }
 
 type login struct {
@@ -98,23 +104,57 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 		return refuse(http.StatusTooManyRequests, "Too many wrong passwords. Try again in a minute.")
 	}
 	set := s.settings.Get().SignIn
-	if set.User == "" {
-		if err := s.setPassword(r, in.User, in.Password); err != nil {
-			return err
-		}
-		if err := s.setZone(r, in.Zone); err != nil {
-			return err
-		}
-		return s.enter(w, r, in.Stay)
+	if len(set.People) == 0 {
+		return s.firstPerson(w, r, in)
 	}
-	// The password is checked even for a wrong name, so both take as long.
-	wrong := bcrypt.CompareHashAndPassword([]byte(set.Hash.Reveal()), []byte(in.Password))
-	if wrong != nil || in.User != set.User {
+	// A password is checked even for a wrong name, so both take as long.
+	p, known := set.ByName(in.User)
+	hash := p.Hash
+	if !known {
+		hash = nobody()
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !known {
 		s.guesses.wrong(from, time.Now())
 		return refuse(http.StatusUnauthorized, "That name and password don't go together.")
 	}
 	s.guesses.right(from)
-	return s.enter(w, r, in.Stay)
+	if set.May(p, nil) == "" {
+		return refuse(http.StatusForbidden, "Your account is turned off.")
+	}
+	return s.enter(w, r, in.Stay, p)
+}
+
+// nobody is the hash of a password nobody has.
+var nobody = sync.OnceValue(func() string {
+	hash, _ := bcrypt.GenerateFromPassword([]byte(secret.New().Reveal()), bcrypt.DefaultCost)
+	return string(hash)
+})
+
+// firstPerson makes the first account, which may do everything.
+func (s *Server) firstPerson(w http.ResponseWriter, r *http.Request, in login) error {
+	name := strings.TrimSpace(in.User)
+	if name == "" {
+		return refuse(http.StatusBadRequest, "Choose a name.")
+	}
+	hash, err := hashOf(in.Password)
+	if err != nil {
+		return err
+	}
+	p := settings.Owner(name, hash)
+	err = s.settings.Change(r.Context(), func(n *settings.Settings) error {
+		if len(n.SignIn.People) > 0 {
+			return refuse(http.StatusConflict, "Someone else made the first account just now.")
+		}
+		n.SignIn.Off, n.SignIn.People = false, []settings.Person{p}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if err := s.setZone(r, in.Zone); err != nil {
+		return err
+	}
+	return s.enter(w, r, in.Stay, p)
 }
 
 // setZone makes schedules follow the person's own clock, unless a zone was set already.
@@ -128,37 +168,36 @@ func (s *Server) setZone(r *http.Request, zone string) error {
 	})
 }
 
-func (s *Server) setPassword(r *http.Request, user, password string) error {
-	if user == "" || len(password) < fewest {
-		return refuse(http.StatusBadRequest, "Choose a name, and a password of at least 8 characters.")
+// hashOf turns a new password into what is kept of it.
+func hashOf(password string) (string, error) {
+	if len(password) < fewest {
+		return "", refuse(http.StatusBadRequest, "Choose a password of at least 8 characters.")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
-		return refuse(http.StatusBadRequest, "That password is too long. Use at most 72 characters.")
+		return "", refuse(http.StatusBadRequest, "That password is too long. Use at most 72 characters.")
 	}
-	if err != nil {
-		return err
-	}
-	return s.settings.Change(r.Context(), func(n *settings.Settings) error {
-		n.SignIn.Off, n.SignIn.User, n.SignIn.Hash = false, user, secret.Text(hash)
-		return nil
-	})
+	return string(hash), err
 }
 
-func (s *Server) enter(w http.ResponseWriter, r *http.Request, stay bool) error {
-	if err := s.admit(w, r, stay, session{Name: s.settings.Get().SignIn.User}); err != nil {
+func (s *Server) enter(w http.ResponseWriter, r *http.Request, stay bool, p settings.Person) error {
+	length := shortStay
+	if stay {
+		length = longStay
+	}
+	if err := s.admit(w, r, stay, length, session{Person: p.ID}); err != nil {
 		return err
 	}
+	s.parts.Log.Info("SIGNED IN", "name", p.Name)
 	return answer(w, map[string]bool{"ok": true})
 }
 
 // admit remembers a browser that signed in, and gives it its cookie.
-func (s *Server) admit(w http.ResponseWriter, r *http.Request, stay bool, in session) error {
-	token, length := secret.New().Reveal(), shortStay
+func (s *Server) admit(w http.ResponseWriter, r *http.Request, stay bool, length time.Duration, in session) error {
+	token := secret.New().Reveal()
 	c := &http.Cookie{Name: cookie, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: secure(r)}
 	if stay {
-		length = longStay
-		c.MaxAge = int(longStay.Seconds())
+		c.MaxAge = int(length.Seconds())
 	}
 	s.who.mu.Lock()
 	defer s.who.mu.Unlock()
@@ -196,23 +235,69 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) error {
 	return answer(w, map[string]bool{"ok": true})
 }
 
-// password changes it, which signs everyone else out.
+// password changes the password of whoever asks, which signs them out everywhere else.
 func (s *Server) password(w http.ResponseWriter, r *http.Request) error {
 	var in struct{ Now, Next string }
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	set := s.settings.Get().SignIn
-	if set.User != "" && bcrypt.CompareHashAndPassword([]byte(set.Hash.Reveal()), []byte(in.Now)) != nil {
+	me, ok := s.settings.Get().SignIn.Person(s.visitor(r).ID)
+	if !ok || me.Issuer != "" {
+		return refuse(http.StatusBadRequest, "You sign in without a password here.")
+	}
+	from := caller(r)
+	if s.guesses.tooMany(from, time.Now()) {
+		return refuse(http.StatusTooManyRequests, "Too many wrong passwords. Try again in a minute.")
+	}
+	if bcrypt.CompareHashAndPassword([]byte(me.Hash), []byte(in.Now)) != nil {
+		s.guesses.wrong(from, time.Now())
 		return refuse(http.StatusForbidden, "That isn't your current password.")
 	}
-	if err := s.setPassword(r, or(set.User, "admin"), in.Next); err != nil {
+	hash, err := hashOf(in.Next)
+	if err != nil {
 		return err
 	}
+	err = s.settings.Change(r.Context(), func(n *settings.Settings) error {
+		for i := range n.SignIn.People {
+			if n.SignIn.People[i].ID == me.ID {
+				n.SignIn.People[i].Hash = hash
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if err := s.signOutAll(r, me.ID); err != nil {
+		return err
+	}
+	return s.enter(w, r, false, me)
+}
+
+// signOutAll ends every session of some people.
+func (s *Server) signOutAll(r *http.Request, ids ...string) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	s.who.mu.Lock()
-	s.who.In = map[string]session{}
-	s.who.mu.Unlock()
-	return s.enter(w, r, false)
+	defer s.who.mu.Unlock()
+	maps.DeleteFunc(s.who.In, func(_ string, in session) bool { return slices.Contains(ids, in.Person) })
+	return s.file.SaveState(r.Context(), sessionKey, s.who.In)
+}
+
+// newPasswords hashes the passwords an admin typed for others, and says whose they are.
+func newPasswords(in *settings.SignIn) (whose []string, err error) {
+	for i := range in.People {
+		p := &in.People[i]
+		if p.Password == "" || p.Password == secret.Mask {
+			continue
+		}
+		if p.Hash, err = hashOf(p.Password.Reveal()); err != nil {
+			return nil, err
+		}
+		whose = append(whose, p.ID)
+	}
+	return whose, nil
 }
 
 func or(a, b string) string {

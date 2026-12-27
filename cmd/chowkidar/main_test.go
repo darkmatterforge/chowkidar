@@ -8,9 +8,11 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
+	"chowkidar/internal/settings"
 	"chowkidar/internal/web"
 	"time"
 )
@@ -106,5 +108,21 @@ func TestTheWholeProgram(t *testing.T) {
 	stop()
 	if err := <-done; err != nil {
 		t.Error(err)
+	}
+}
+
+func TestTheEnvironmentLinksGroups(t *testing.T) {
+	in := settings.Defaults().SignIn
+	in.SSO.Claim = "roles"
+	env := map[string]string{"SSO_ADMINS": "authentik Admins, ops", "SSO_NEWCOMERS": "nobody", "SSO_SCOPES": "groups"}
+	if err := obeySSO(&in, "https://id", func(k string) string { return env[k] }); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(in.Groups[0].From, []string{"authentik Admins", "ops"}) || in.SSO.Newcomer != "" || in.SSO.Claim != "roles" || !slices.Equal(in.SSO.Scopes, []string{"groups"}) {
+		t.Errorf("%+v", in)
+	}
+	env["SSO_NEWCOMERS"] = "Nobody I know"
+	if obeySSO(&in, "https://id", func(k string) string { return env[k] }) == nil {
+		t.Error("a group that isn't there must be said")
 	}
 }

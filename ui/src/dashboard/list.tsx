@@ -4,7 +4,7 @@ import type { JSX } from 'preact';
 import { signal } from '@preact/signals';
 import { api } from '../api/client';
 import type { App } from '../api/types';
-import { activity, checkNames, hostName, look, lookSoon, watchOnly } from '../lib/live';
+import { activity, canAct, canChange, checkNames, hostName, look, lookSoon, watchOnly } from '../lib/live';
 import { brief, plural } from '../lib/time';
 import { type Bars, percentUp, sayPercent, strip, together } from '../lib/uptime';
 import { isBad, isHost, isUnwatched, kindOf, nameIn, OUTSIDE, shortImage, shortIn, stateWord, toneOf } from '../lib/words';
@@ -227,7 +227,7 @@ export async function install(a: App, image: string, sure = false): Promise<void
 function UpdateButton({ app }: { app: App }): JSX.Element | null {
   const u = app.update;
   if (app.doing || u?.approved) return <span class="busy">{app.doing ? 'Updating…' : 'Waiting its turn'}</span>;
-  if (u?.keeper || u?.fixed) return null; // its page says who updates it
+  if (u?.keeper || u?.fixed || !canAct.value) return null; // its page says who updates it
   if (u?.new && !isBad(app))
     return (
       <button type="button" class="button blue" onClick={() => install(app, u.new)}>
@@ -247,7 +247,7 @@ function UpdateButton({ app }: { app: App }): JSX.Element | null {
 function CheckAll(): JSX.Element | null {
   const count = new Map<string, number>();
   for (const a of scoped.value) if (!a.state && !a.kind) count.set(a.host, (count.get(a.host) ?? 0) + 1);
-  if (!count.size) return null;
+  if (!count.size || !canChange.value) return null;
   return (
     <div class="bar blue">
       <div class="grow">
@@ -265,7 +265,7 @@ function CheckAll(): JSX.Element | null {
 
 /** Over the list of updates: install every small one, one after another. Databases are left for a person to do one by one. */
 function UpdateAll(): JSX.Element | null {
-  if (watchOnly.value) return null;
+  if (watchOnly.value || !canAct.value) return null;
   const mine = scoped.value.filter((a) => !a.update?.keeper && !a.update?.fixed);
   const small = mine.filter((a) => a.update?.new && !a.update.database && !a.update.approved && !a.doing), big = mine.filter((a) => a.update?.bigger);
   if (!small.length && !big.length && !mine.some((a) => a.update?.new && a.update.database)) return null;

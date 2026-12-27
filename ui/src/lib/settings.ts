@@ -3,7 +3,7 @@
 import { computed, signal } from '@preact/signals';
 import { api } from '../api/client';
 import type { Saved, Settings } from '../api/types';
-import { checkNames, hostNames, look } from './live';
+import { canChange, checkNames, hostNames, look } from './live';
 import { wantedTheme } from './screen';
 
 /** The time zone of this browser. */
@@ -31,7 +31,7 @@ export async function loadSettings(): Promise<void> {
   const keep = dirty.value;
   take(await api.settings(), keep);
   // schedules follow the clock of the first person who looks, until a zone is chosen
-  if (!saved.value!.settings.server.scheduleZone) await change((s) => (s.server.scheduleZone = HERE)).catch(() => undefined);
+  if (canChange.value && !saved.value!.settings.server.scheduleZone) await change((s) => (s.server.scheduleZone = HERE)).catch(() => undefined);
 }
 
 /** Changes the draft. The change gets its own copy, so nothing else sees half of it. */

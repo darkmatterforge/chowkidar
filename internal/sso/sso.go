@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -25,13 +26,17 @@ type Server struct {
 	Issuer string
 	ID     string
 	Secret string
-	Back   string // the address it sends people back to
+	Back   string   // the address it sends people back to
+	Scopes []string // to ask for beside the usual ones
+	Claim  string   // where it lists someone's groups
 }
 
 // Person is who the server says someone is.
 type Person struct {
-	Name string   // to show
-	Is   []string // every name, address and group they can be listed by
+	Issuer  string
+	Subject string // never changes, unlike a name, and is nobody else's
+	Name    string // to show
+	Groups  []string
 }
 
 // Desk remembers who is on their way through the sign-in server.
@@ -56,7 +61,7 @@ func (d *Desk) config(ctx context.Context, s Server) (*oidc.Provider, *oauth2.Co
 	if err != nil {
 		return nil, nil, fmt.Errorf("the sign-in server can't be used: %w", err)
 	}
-	return p, &oauth2.Config{ClientID: s.ID, ClientSecret: s.Secret, Endpoint: p.Endpoint(), RedirectURL: s.Back, Scopes: []string{oidc.ScopeOpenID, "profile", "email"}}, nil
+	return p, &oauth2.Config{ClientID: s.ID, ClientSecret: s.Secret, Endpoint: p.Endpoint(), RedirectURL: s.Back, Scopes: append([]string{oidc.ScopeOpenID, "profile", "email"}, strings.Fields(strings.Join(s.Scopes, " "))...)}, nil
 }
 
 // Send starts a sign-in. ticket goes into a cookie of the browser, and address is where
@@ -110,31 +115,65 @@ func (d *Desk) Welcome(ctx context.Context, ticket, code string) (who Person, to
 	if err != nil || id.Nonce != t.nonce {
 		return Person{}, "", errors.New("the sign-in server's answer can't be trusted")
 	}
-	who, err = person(id)
-	return who, t.to, err
+	who, found, err := person(id, t.server)
+	if err != nil {
+		return Person{}, "", err
+	}
+	if !found {
+		who.Groups = askGroups(ctx, p, token, id.Subject, t.server.Claim)
+	}
+	return who, t.to, nil
 }
 
-// person reads who it is. An address counts only when the server has checked it, because
-// anyone can type one.
-func person(id *oidc.IDToken) (Person, error) {
+// person reads who it is. found says whether there was a list of groups at all.
+func person(id *oidc.IDToken, s Server) (who Person, found bool, err error) {
 	var c struct {
-		User     string   `json:"preferred_username"`
-		Name     string   `json:"name"`
-		Email    string   `json:"email"`
-		Verified bool     `json:"email_verified"`
-		Groups   []string `json:"groups"`
+		User  string `json:"preferred_username"`
+		Name  string `json:"name"`
+		Email string `json:"email"`
 	}
-	if err := id.Claims(&c); err != nil {
-		return Person{}, errors.New("the sign-in server's answer can't be read")
+	all := map[string]any{}
+	if err := errors.Join(id.Claims(&c), id.Claims(&all)); err != nil {
+		return Person{}, false, errors.New("the sign-in server's answer can't be read")
 	}
-	p := Person{Name: or(c.User, or(c.Name, or(c.Email, id.Subject))), Is: c.Groups}
-	if c.User != "" {
-		p.Is = append(p.Is, c.User)
+	groups, found := groupsIn(all, s.Claim)
+	return Person{Issuer: s.Issuer, Subject: id.Subject, Name: or(c.User, or(c.Name, or(c.Email, id.Subject))), Groups: groups}, found, nil
+}
+
+// askGroups looks for the groups in the second place a server can keep them. Without them
+// a person can still come in, as someone new.
+func askGroups(ctx context.Context, p *oidc.Provider, token *oauth2.Token, subject, claim string) []string {
+	info, err := p.UserInfo(ctx, oauth2.StaticTokenSource(token))
+	all := map[string]any{}
+	if err != nil || info.Subject != subject || info.Claims(&all) != nil {
+		return nil
 	}
-	if c.Email != "" && c.Verified {
-		p.Is = append(p.Is, c.Email)
+	groups, _ := groupsIn(all, claim)
+	return groups
+}
+
+// groupsIn finds the groups under a name, or along a path such as realm_access.roles.
+func groupsIn(claims map[string]any, claim string) (groups []string, found bool) {
+	v, ok := claims[claim]
+	if !ok {
+		head, rest, nested := strings.Cut(claim, ".")
+		inner, isMap := claims[head].(map[string]any)
+		if !nested || !isMap {
+			return nil, false
+		}
+		return groupsIn(inner, rest)
 	}
-	return p, nil
+	switch v := v.(type) {
+	case string:
+		return []string{v}, true
+	case []any:
+		for _, one := range v {
+			if name, ok := one.(string); ok {
+				groups = append(groups, name)
+			}
+		}
+	}
+	return groups, true
 }
 
 func or(a, b string) string {

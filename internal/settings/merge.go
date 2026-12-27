@@ -1,24 +1,11 @@
 package settings
 
-import (
-	"slices"
-
-	"chowkidar/internal/secret"
-)
+import "chowkidar/internal/secret"
 
 // KeepSecrets puts back what a form never saw: masked values that came back unchanged,
 // and the values that are never sent at all. Things are matched by their ID.
 func (s *Settings) KeepSecrets(old Settings) {
-	s.SignIn.Hash = old.SignIn.Hash
-	s.SignIn.SSO.Secret = s.SignIn.SSO.Secret.Or(old.SignIn.SSO.Secret)
-	// Only Chowkidar makes keys, so a form can rename or drop one but never add one.
-	s.SignIn.Keys = slices.DeleteFunc(s.SignIn.Keys, func(k Key) bool {
-		return find(old.SignIn.Keys, func(o Key) bool { return o.ID == k.ID }).Hash == ""
-	})
-	for i := range s.SignIn.Keys {
-		k, was := &s.SignIn.Keys[i], find(old.SignIn.Keys, func(o Key) bool { return o.ID == s.SignIn.Keys[i].ID })
-		k.Hash, k.Made = was.Hash, was.Made
-	}
+	s.SignIn.keepSecrets(old.SignIn)
 	for i := range s.Hosts {
 		h, was := &s.Hosts[i], find(old.Hosts, func(o Host) bool { return o.ID == s.Hosts[i].ID })
 		h.CA, h.Cert, h.Key, h.Token = h.CA.Or(was.CA), h.Cert.Or(was.Cert), h.Key.Or(was.Key), h.Token.Or(was.Token)
@@ -44,11 +31,7 @@ func (s *Settings) KeepSecrets(old Settings) {
 	}
 }
 
-func find[T any](list []T, is func(T) bool) (none T) {
-	for _, v := range list {
-		if is(v) {
-			return v
-		}
-	}
-	return none
+func find[T any](list []T, is func(T) bool) T {
+	v, _ := first(list, is)
+	return v
 }

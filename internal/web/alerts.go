@@ -46,12 +46,15 @@ func (s *Server) alerts(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if s.visitor(r).May != settings.MayAll { // agents are part of the settings
+		list = slices.DeleteFunc(list, func(a alert) bool { return a.Agent != "" })
+	}
 	return answer(w, list)
 }
 
 func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 	set, did := s.settings.Get(), bell{}
-	if _, err := s.file.State(r.Context(), alertsKey, &did); err != nil {
+	if _, err := s.file.State(r.Context(), s.bellOf(r), &did); err != nil {
 		return nil, err
 	}
 	var all []alert
@@ -176,6 +179,14 @@ func needing(made []store.Entry, set settings.Settings) (out []alert) {
 	return out
 }
 
+// bellOf is where it is kept what someone has read, apart from what others have.
+func (s *Server) bellOf(r *http.Request) string {
+	if id := s.visitor(r).ID; id != "" {
+		return alertsKey + " " + id
+	}
+	return alertsKey
+}
+
 // bell marks alerts read, or takes one away.
 func (s *Server) bell(w http.ResponseWriter, r *http.Request) error {
 	var in struct{ Gone, Read []string }
@@ -183,7 +194,7 @@ func (s *Server) bell(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	did, now := bell{}, time.Now()
-	if _, err := s.file.State(r.Context(), alertsKey, &did); err != nil {
+	if _, err := s.file.State(r.Context(), s.bellOf(r), &did); err != nil {
 		return err
 	}
 	put := func(m map[string]time.Time, ids []string) map[string]time.Time {
@@ -201,7 +212,7 @@ func (s *Server) bell(w http.ResponseWriter, r *http.Request) error {
 		return m
 	}
 	did.Gone, did.Read = put(did.Gone, in.Gone), put(did.Read, in.Read)
-	if err := s.file.SaveState(r.Context(), alertsKey, did); err != nil {
+	if err := s.file.SaveState(r.Context(), s.bellOf(r), did); err != nil {
 		return err
 	}
 	return s.alerts(w, r)

@@ -3,7 +3,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { api } from '../api/client';
 import type { App, Change } from '../api/types';
-import { clock, looked, lookSoon, now } from '../lib/live';
+import { canAct, canChange, clock, looked, lookSoon, now } from '../lib/live';
 import { link } from '../lib/router';
 import { ago, DAY } from '../lib/time';
 import { releaseNotes, situation, type Situation } from '../lib/update';
@@ -73,7 +73,7 @@ export function UpdateCard({ app }: { app: App }): JSX.Element {
           </div>
         )}
       </div>
-      {c.buttons && <div class="update-buttons">{c.buttons}</div>}
+      {canAct.value && c.buttons && <div class="update-buttons">{c.buttons}</div>}
     </section>
   );
 }
@@ -106,7 +106,7 @@ function card(app: App, s: Situation): Card {
     case 'unknown':
       return {
         colour: 'grey', icon: Warn, tag: 'Can’t tell if it’s the latest', note: `${s.why}.`,
-        buttons: s.login ? <a class="button main" {...link('/settings/registries/new')}>Add a login</a> : <Look />,
+        buttons: !s.login ? <Look /> : canChange.value && <a class="button main" {...link('/settings/registries/new')}>Add a login</a>,
       };
     case 'latest':
       return { colour: 'green', icon: Tick, tag: 'Up to date', note: `Checked ${ago(now.value - Date.parse(looked.value!))}. ${lastly(u?.past?.[0])}`, buttons: <Look /> };

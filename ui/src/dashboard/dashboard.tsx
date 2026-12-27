@@ -3,7 +3,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api/client';
-import { activity, apps, checkNames, clock, hostName, loaded, lookSoon, now, openWindows, problem, updated, waiting, watchOnly } from '../lib/live';
+import { activity, apps, canAct, canChange, checkNames, clock, hostName, loaded, lookSoon, now, openWindows, problem, updated, waiting, watchOnly } from '../lib/live';
 import { narrow, phone } from '../lib/screen';
 import { saved } from '../lib/settings';
 import { ago, plural } from '../lib/time';
@@ -48,7 +48,7 @@ export function Dashboard(): JSX.Element {
       <div class="dash-top">
         <States />
         <div class="dash-tools">
-          <CheckNow />
+          {canAct.value && <CheckNow />}
           <Choice label="Period" value={period.value.key} options={PERIODS.map((p) => ({ value: p.key, label: phone.value ? p.key : p.label }))} pick={pickPeriod} />
         </div>
       </div>
@@ -70,7 +70,7 @@ export function Dashboard(): JSX.Element {
           <span class="mute">{clock.value.when(latest.at, now.value).replace('Today ', '')}</span>
         </button>
       )}
-      {saved.value && !saved.value.settings.checks?.length && (
+      {canChange.value && saved.value && !saved.value.settings.checks?.length && (
         <div class="first-check bar blue">
           <div class="grow">
             <strong>Nothing is being checked yet</strong>
@@ -188,9 +188,11 @@ function Maintenance(): JSX.Element {
             <p class="grow">
               <strong>{w.name} is on.</strong> {what ?? 'Nothing'} is left alone until it ends.
             </p>
-            <a class="button" {...link('/settings/maintenance')}>
-              Open maintenance
-            </a>
+            {canChange.value && (
+              <a class="button" {...link('/settings/maintenance')}>
+                Open maintenance
+              </a>
+            )}
           </div>
         );
       })}
@@ -203,7 +205,12 @@ function Waiting(): JSX.Element {
     <main class="empty">
       <h1>Monitoring starts in {plural(waiting.value, 'second')}</h1>
       <p class="mute">
-        Chowkidar gives everything time to boot first. You can change this wait in <a {...link('/settings/advanced')}>Settings, Advanced</a>.
+        Chowkidar gives everything time to boot first.{' '}
+        {canChange.value && (
+          <>
+            You can change this wait in <a {...link('/settings/advanced')}>Settings, Advanced</a>.
+          </>
+        )}
       </p>
     </main>
   );
@@ -213,15 +220,15 @@ function Empty(): JSX.Element {
   return (
     <main class="empty">
       <h1>Nothing to watch yet</h1>
-      <p class="mute">Chowkidar found no apps. Check that it can reach your hosts, or add something else to watch.</p>
-      <div class="ends">
+      <p class="mute">Chowkidar found no apps. {canChange.value ? 'Check that it can reach your hosts, or add something else to watch.' : 'Ask whoever looks after it.'}</p>
+      {canChange.value && <div class="ends">
         <a class="button" {...link('/settings/hosts')}>
           Hosts
         </a>
         <a class="button main" {...link('/settings/checks/new')}>
           Add a check
         </a>
-      </div>
+      </div>}
     </main>
   );
 }

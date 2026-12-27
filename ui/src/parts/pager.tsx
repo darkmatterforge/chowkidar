@@ -34,7 +34,7 @@ export function usePages<T>(all: T[], what: string): Pages<T> {
     pager:
       all.length <= SIZES[0]! ? null : (
         <nav class="pager" aria-label={`Pages of ${what}`}>
-          <Select value={`${size}`} options={sizes} pick={(v) => { setSize(+v); setPage(0); }} />
+          <Select label="How many on a page" value={`${size}`} options={sizes} pick={(v) => { setSize(+v); setPage(0); }} />
           <span class="grow" />
           <span aria-live="polite">
             {from + 1} to {from + list.length} of {all.length}

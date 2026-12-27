@@ -72,15 +72,33 @@ Everything is set on the page. These few are read when it starts:
 | `CLUSTER_ADDRESS`, `CLUSTER_TOKEN`, `CLUSTER_CA` | | A Kubernetes cluster to add, for the first start only. The certificate is base64, as in a kubeconfig |
 | `WEB_ADDRESS` | | The address people open, for links and single sign-on. Set again on every start |
 | `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` | | Your OpenID Connect server, instead of filling it in on the page. Set again on every start |
-| `SSO_NAME`, `SSO_PEOPLE` | | What the button says, and who may enter: names, addresses or groups, separated by commas. Without any, everyone your server lets through |
+| `SSO_NAME` | | What the button on the sign-in page says |
+| `SSO_ADMINS`, `SSO_READERS` | | Groups on that server, separated by commas, whose people get the Admin or the Read only group |
+| `SSO_NEWCOMERS` | `Read only` | The access group of anyone else that server lets through, or `nobody` to keep them out |
+| `SSO_GROUPS_CLAIM`, `SSO_SCOPES` | `groups` | Where that server lists someone's groups, and scopes to ask for beside `openid profile email` |
 | `WATCH_ONLY` | `false` | `true` for a second copy beside the one in charge: it restarts, updates and sends nothing by itself. An update you press is still made, after asking |
 | `CONTAINER_NAME`, `CONTAINER_LABEL`, `CONTAINER_ENV_VAR` | | Make a first check for these containers, for the first start only |
 
-## Keys and single sign-on
+## People, single sign-on and keys
 
-Under Settings, Account you can make a key for a script or another app. Send it as `Authorization: Bearer <key>`. One that may only look can read, for example, `/api/apps`; one that may act can also restart, pause and update. No key can read or change the settings.
+The first account may do everything. Under Settings, People you add others, each in an access group that says what they may do. There are two to begin with, and you can add your own:
 
-The same page connects your own sign-in server, such as authentik or Keycloak, over OpenID Connect. Give that server the address shown there to send people back to.
+| Group | May |
+|---|---|
+| Admin | Everything |
+| Read only | See the dashboard, every app and its history |
+
+A group of your own can also be allowed to look and act: restart, stop, pause and update apps, but not change the settings.
+
+**Single sign-on** works with any OpenID Connect server, such as authentik, Keycloak, Authelia, Entra ID or Google. Fill it in under Settings, Account, and give that server the address shown there to send people back to. The first time someone comes in, their account is made by itself:
+
+- Each access group can name groups on your server. Whoever is in one of them there gets that access group, and it follows along when it changes there. With several, the one that may do the most counts.
+- Anyone in none of them gets the group for new people, Read only unless you change it. Choose to keep them out when strangers can make an account on that server.
+- A server that keeps groups elsewhere, such as Keycloak's `realm_access.roles`, needs that name filled in.
+
+Someone with a password must always be able to do everything, so that you aren't locked out when that server is away.
+
+**Keys** let a script or another app in. Make one under Settings, Account, and send it as `Authorization: Bearer <key>`. One that may only look can read, for example, `/api/apps`; one that may act can also restart, pause and update. No key can read or change the settings.
 
 A Telegram agent can put a Restart button in its messages that works right in the chat. That needs a bot nothing else listens to, because Telegram gives each press to one listener only.
 

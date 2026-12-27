@@ -29,7 +29,7 @@ const SOUNDS = list([['', 'Pushover’s own'], ['pushover', 'Pushover'], ['bike'
 
 export const SERVICES: Record<string, Service> = {
   telegram: {
-    name: 'Telegram', badge: 'TG', colour: '#26A5E4',
+    name: 'Telegram', badge: 'TG', colour: '#1B7DB0',
     about: 'A bot that writes to a chat',
     edits: true,
     fields: [
@@ -113,5 +113,5 @@ export const SERVICES: Record<string, Service> = {
       { name: 'token', label: 'App token', secret: true, hint: 'Make an application in Gotify and copy its token' },
     ],
   },
-  webhook: { name: 'Webhook', badge: 'WH', colour: '#6B7F95', about: 'JSON to any address', edits: false, fields: [{ name: 'url', label: 'Address', secret: true, placeholder: 'https://hooks.example.com/chowkidar' }] },
+  webhook: { name: 'Webhook', badge: 'WH', colour: '#5A6C80', about: 'JSON to any address', edits: false, fields: [{ name: 'url', label: 'Address', secret: true, placeholder: 'https://hooks.example.com/chowkidar' }] },
 };

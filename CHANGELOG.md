@@ -14,7 +14,11 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - One message per problem that changes as things happen, quiet nights and a daily summary
 - Pausing one app apart from pausing a whole check
 - A Restart button in the messages, and in Telegram one that works right in the chat
-- Single sign-on with your own OpenID Connect server, and keys for scripts and other apps
+- More than one person, in access groups that say what they may do: Admin and Read only to begin with, and your own
+- Single sign-on with any OpenID Connect server. Accounts are made the first time someone comes in, in the group their groups there are linked to
+- Keys for scripts and other apps
+- One card for every update: which version runs, which is next, who sets it, and how far it is
+- An icon and a colour for everything that happened, and one line for a whole pause
 - Checks of how much memory an app uses, and of domain names about to run out
 - Kubernetes clusters next to Docker hosts, with every Deployment, StatefulSet and DaemonSet as an app
 - Hosts in the list, with their own uptime and history

@@ -114,11 +114,20 @@ export interface Alert {
 export interface Hello {
   version: string;
   newer: { version: string; at: string } | null; // a later release
-  signedIn: boolean;
+  me: Me | null; // empty: nobody is signed in
   first: boolean;
   open: boolean;
   look: Look;
   sso: string; // what its button says; empty when it is off
+}
+
+export type May = 'look' | 'act' | 'everything';
+
+/** Who looks at the page. */
+export interface Me {
+  name: string;
+  may: May;
+  password: boolean; // has one here, which can be changed
 }
 
 export interface Trial {
@@ -145,8 +154,28 @@ export interface SSO {
   issuer: string;
   clientID: string;
   secret: string;
-  everyone: boolean;
-  people: string[] | null;
+  scopes: string[] | null;
+  claim: string; // where the server lists someone's groups; empty: groups
+  newcomer: string; // the access group of new people; empty: they stay out
+}
+
+/** What the people in it may do. */
+export interface AccessGroup {
+  id: string;
+  name: string;
+  may: May;
+  from: string[] | null; // groups of the sign-in server
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  group: string;
+  off: boolean;
+  made: string;
+  password: string; // a new one, on its way out
+  issuer: string; // empty: signs in with a password
+  linked: boolean; // the group follows the sign-in server
 }
 
 /** What lets a script or another app in. */
@@ -302,7 +331,7 @@ export interface Settings {
     idleFor: Span;
   };
   look: Look;
-  signIn: { off: boolean; user: string; sso: SSO; keys: Key[] | null };
+  signIn: { off: boolean; groups: AccessGroup[] | null; people: Person[] | null; sso: SSO; keys: Key[] | null };
   hosts: Host[];
   checks: Check[] | null;
   newChecks: { every: Span; badChecks: number; goodChecks: number; maxTries: number; wait: Span; timeout: Span; forgetAfter: Span };

@@ -22,7 +22,7 @@ func full() Settings {
 	c.Match.Names = []string{"plex", "sonarr"}
 	s.Checks = []Check{c}
 	s.Agents = []Agent{{ID: "a1", Name: "Telegram", Service: "telegram", Details: map[string]secret.Text{"bottoken": "hunter2"}}}
-	s.SignIn = SignIn{User: "admin", Hash: "hunter2hash"}
+	s.SignIn.People = []Person{Owner("admin", "hunter2hash")}
 	return s
 }
 
@@ -92,7 +92,7 @@ func TestSavedSealedAndReadBack(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	a, _ := json.Marshal(again.Get())
-	if string(a) != string(raw) || again.Get().Agents[0].Details["bottoken"].Reveal() != "hunter2" || again.Get().SignIn.Hash.Reveal() != "hunter2hash" {
+	if string(a) != string(raw) || again.Get().Agents[0].Details["bottoken"].Reveal() != "hunter2" || again.Get().SignIn.People[0].Hash != "hunter2hash" {
 		t.Errorf("came back different:\n%s\n%s", a, raw)
 	}
 	other, _ := secret.NewBox("another key")

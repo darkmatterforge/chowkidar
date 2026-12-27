@@ -26,14 +26,27 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) error {
 	return answer(w, map[string]any{"status": "ok", "version": s.parts.Version, "since": s.began})
 }
 
+// me is the person who looks at the page.
+type me struct {
+	Name     string `json:"name"`
+	May      string `json:"may"`
+	Password bool   `json:"password"` // they have one here, which they can change
+}
+
 // hello tells the page what to show first.
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) error {
-	set, button := s.settings.Get(), ""
+	set, button, v := s.settings.Get(), "", s.visitor(r)
 	if set.SignIn.SSO.On {
 		button = or(set.SignIn.SSO.Name, "single sign-on")
 	}
+	var who *me
+	if v.May != "" && !v.Key {
+		p, ok := set.SignIn.Person(v.ID)
+		who = &me{Name: v.Name, May: v.May, Password: ok && p.Issuer == ""}
+	}
 	return answer(w, map[string]any{
-		"version": s.parts.Version, "newer": s.parts.Newer(), "signedIn": s.signedIn(r), "first": !set.SignIn.Off && set.SignIn.User == "", "open": set.SignIn.Off, "look": set.Look, "sso": button,
+		"version": s.parts.Version, "newer": s.parts.Newer(), "me": who, "first": !set.SignIn.Off && len(set.SignIn.People) == 0,
+		"open": set.SignIn.Off, "look": set.Look, "sso": button,
 	})
 }
 
@@ -212,6 +225,9 @@ func (s *Server) clearHistory(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) error {
 	set := s.settings.Get()
+	if s.visitor(r).May != settings.MayAll {
+		return answer(w, map[string]any{"settings": set.ForViewers(), "version": s.settings.Version(), "beats": map[string]string{}, "kinds": probe.Kinds(), "ssoBack": ""})
+	}
 	beats := map[string]string{}
 	base := s.base(r)
 	for _, c := range set.Checks {
@@ -233,12 +249,20 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) error {
 	if in.Version != s.settings.Version() {
 		return store.ErrStale
 	}
-	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
+	reset, err := newPasswords(&in.Settings.SignIn)
+	if err != nil {
+		return err
+	}
+	err = s.settings.Change(r.Context(), func(n *settings.Settings) error {
 		in.Settings.KeepSecrets(*n)
 		*n = in.Settings
 		return nil
 	})
 	if err != nil {
+		return err
+	}
+	s.parts.Log.Info("SETTINGS changed", "by", s.visitor(r).Name)
+	if err := s.signOutAll(r, reset...); err != nil {
 		return err
 	}
 	s.parts.Watcher.LookNow()
@@ -258,7 +282,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) error {
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	who, _ := s.visitor(r)
+	who := s.visitor(r).Name
 	if in.Action == "resume" {
 		if err := s.parts.Watcher.Resume(r.Context(), rules.App{Host: in.Host, Name: in.App}, who); err != nil {
 			return err
@@ -357,7 +381,7 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) error {
 	case in.Back != nil:
 		err = up.Back(r.Context(), a, *in.Back)
 	default:
-		who, _ := s.visitor(r)
+		who := s.visitor(r).Name
 		err = up.Install(a, in.Image, who)
 	}
 	if err != nil {

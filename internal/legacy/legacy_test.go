@@ -87,8 +87,9 @@ func TestImportBringsEverythingAcross(t *testing.T) {
 	eq("graph", s.Look.Graph, "grid")
 	eq("theme", s.Look.Theme, "dark")
 	eq("logs kept", s.Data.KeepLogs, 14*24*60*minute)
-	eq("user", s.SignIn.User, "admin")
-	eq("password", strings.HasPrefix(s.SignIn.Hash.Reveal(), "$2a$10$"), true)
+	eq("user", s.SignIn.People[0].Name, "admin")
+	eq("may", s.SignIn.May(s.SignIn.People[0], nil), settings.MayAll)
+	eq("password", strings.HasPrefix(s.SignIn.People[0].Hash, "$2a$10$"), true)
 
 	tg, mail := s.Agents[0], s.Agents[1]
 	eq("token", tg.Details["bottoken"].Reveal(), "123:hunter2")

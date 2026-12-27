@@ -66,10 +66,12 @@ func signInServer(t *testing.T, person map[string]any) *httptest.Server {
 	return srv
 }
 
-func (r *rig) useSSO(issuer string, people ...string) {
+// useSSO turns it on. admins are the groups there whose people may do everything here.
+func (r *rig) useSSO(issuer, newcomer string, admins ...string) {
 	r.t.Helper()
 	err := r.keep.Change(r.t.Context(), func(s *settings.Settings) error {
-		s.SignIn.SSO = settings.SSO{On: true, Name: "authentik", Issuer: issuer, ClientID: "chowkidar", Secret: "hush", People: people}
+		s.SignIn.SSO = settings.SSO{On: true, Name: "authentik", Issuer: issuer, ClientID: "chowkidar", Secret: "hush", Newcomer: newcomer}
+		s.SignIn.Groups[0].From = admins
 		return nil
 	})
 	if err != nil {
@@ -77,30 +79,51 @@ func (r *rig) useSSO(issuer string, people ...string) {
 	}
 }
 
-func TestSingleSignOnLetsInOnlyWhoIsListed(t *testing.T) {
+func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	r.want(200, "ok", "POST", "/api/sign-out", "")
-	idp := signInServer(t, map[string]any{"preferred_username": "Ashish", "email": "boss@example.com", "email_verified": false, "groups": []string{"admins"}})
+	person := map[string]any{"preferred_username": "Admins", "groups": []string{"family"}}
+	idp := signInServer(t, person)
 
-	r.useSSO(idp.URL, "someone-else", "boss@example.com") // an address nobody checked doesn't count
+	r.useSSO(idp.URL, "", "admins") // someone who calls themselves Admins isn't in that group
 	r.want(200, `"sso":"authentik"`, "GET", "/api/hello", "")
-	r.want(403, "Ashish, who isn&#39;t on", "GET", "/api/sso/start", "")
+	r.want(403, "nobody has let you in", "GET", "/api/sso/start", "")
 	r.want(401, "Sign in", "GET", "/api/apps", "")
-
-	r.useSSO(idp.URL, "admins")
-	r.want(200, "url=/apps/local/plex", "GET", "/api/sso/start?to=/apps/local/plex", "")
-	r.want(200, "plex", "GET", "/api/apps", "")
-	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
-	<-r.did
-	if text := r.want(200, "", "GET", "/api/history", ""); !strings.Contains(text, "asked for by Ashish") {
-		t.Error("history doesn't say who:", text)
+	if n := len(r.keep.Get().SignIn.People); n != 1 {
+		t.Errorf("%d people, but nobody new came in", n)
 	}
 
-	r.useSSO(idp.URL, "ashish") // still listed, by name
+	r.useSSO(idp.URL, settings.Readers, "admins")
+	r.want(200, "url=/apps/local/plex", "GET", "/api/sso/start?to=/apps/local/plex", "")
+	r.want(200, `"may":"look"`, "GET", "/api/hello", "")
 	r.want(200, "plex", "GET", "/api/apps", "")
-	r.useSSO(idp.URL, "someone-else")
-	r.want(401, "Sign in", "GET", "/api/apps", "") // off the list, out at once
+	r.want(403, "may not", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
+
+	person["preferred_username"], person["groups"] = "Ashish", []string{"family", "admins"}
+	r.want(200, "Signed in", "GET", "/api/sso/start", "")
+	r.want(200, `"may":"everything"`, "GET", "/api/hello", "")
+	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
+	<-r.did
+	r.want(200, "asked for by Ashish", "GET", "/api/history", "")
+	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Ashish" || in.People[1].Group != settings.Admins || !in.People[1].Linked {
+		t.Errorf("the same person, with a new name and group: %+v", in.People)
+	}
+
+	r.useSSO(idp.URL, "", "others") // no longer linked, out at once
+	r.want(401, "Sign in", "GET", "/api/apps", "")
+}
+
+func TestSomeoneTurnedOffStaysOut(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	r.want(200, "ok", "POST", "/api/sign-out", "")
+	r.useSSO(signInServer(t, map[string]any{"name": "Guest"}).URL, settings.Readers)
+	r.want(200, "Signed in", "GET", "/api/sso/start", "")
+	r.want(400, "without a password", "POST", "/api/password", `{"now":"x","next":"long enough"}`)
+	_ = r.keep.Change(t.Context(), func(s *settings.Settings) error { s.SignIn.People[1].Off = true; return nil })
+	r.want(401, "Sign in", "GET", "/api/apps", "")
+	r.want(403, "nobody has let you in", "GET", "/api/sso/start", "")
 }
 
 func TestSingleSignOnCantBeForged(t *testing.T) {

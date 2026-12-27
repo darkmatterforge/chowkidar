@@ -223,7 +223,7 @@ func TestSecretsStayHereAndSurviveASave(t *testing.T) {
 	body, _ := json.Marshal(got)
 	r.want(200, `"name":"Tower"`, "PUT", "/api/settings", string(body))
 	s := r.keep.Get()
-	if s.Logins[0].Password != "hush" || s.Checks[1].Target.Beat != "beat-token" || s.SignIn.Hash == "" {
+	if s.Logins[0].Password != "hush" || s.Checks[1].Target.Beat != "beat-token" || s.SignIn.People[0].Hash == "" {
 		t.Errorf("lost a secret: %#v %#v", s.Logins, s.SignIn)
 	}
 	r.want(409, "", "PUT", "/api/settings", string(body)) // from before the last save

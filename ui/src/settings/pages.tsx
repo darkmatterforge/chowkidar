@@ -3,7 +3,7 @@
 import type { JSX } from 'preact';
 import type { Look, Settings } from '../api/types';
 import { api } from '../api/client';
-import { apps, entries, forget, hello, looked, lookSoon, now, uptime } from '../lib/live';
+import { apps, canChange, entries, forget, hello, looked, lookSoon, now, uptime } from '../lib/live';
 import { go } from '../lib/router';
 import { change, edit, saved } from '../lib/settings';
 import { ago, fromSpan, sayLength } from '../lib/time';
@@ -12,6 +12,7 @@ import { attempt, confirm, copy, options } from '../parts/controls';
 import { agentOptions, LEVELS, PLACE_SECRET, savedSettings, WEEKDAYS, zoneRow, ZONES } from './fields';
 import { Keys } from './keys';
 import { openPassword } from './password';
+import { newcomerRow } from './people';
 import { Cards, type Block, type Row } from './rows';
 
 export interface Page {
@@ -143,40 +144,52 @@ function appearance(s: Settings): Block[] {
   ];
 }
 
+/** What everyone finds here: who they are, their password, and the way out. */
+function mine(): Row[] {
+  const me = hello.value?.me, out = () => attempt(async () => { await api.signOut(); forget(); hello.value = await api.hello(); go('/'); });
+  return [
+    { kind: 'button', label: `Signed in as ${me?.name ?? ''}`, button: 'Sign out', press: out },
+    ...(me?.password ? [{ kind: 'button', label: 'Password', hint: 'Changing it signs you out everywhere else', button: 'Change it', press: openPassword } as Row] : []),
+  ];
+}
+
 function account(s: Settings): Block[] {
+  if (!canChange.value) return [{ rows: mine() }];
   if (s.signIn.off)
     return [{ rows: [{ kind: 'button', label: 'The sign-in is off', hint: 'Anyone who can reach this page can control your containers', button: 'Turn it on', press: () => attempt(async () => { await change((x) => (x.signIn.off = false)); location.reload(); }) }] }];
   const off = async () => {
     if (await confirm({ title: 'Turn the sign-in off?', text: 'Anyone who can reach this page could then control your containers. Only do this when something in front of Chowkidar asks for a sign-in.', yes: 'Turn it off' })) await attempt(async () => { await change((x) => (x.signIn.off = true)); hello.value = await api.hello(); }, 'The sign-in is off.');
   };
-  const out = () => attempt(async () => { await api.signOut(); forget(); hello.value = await api.hello(); go('/'); });
-  const o = s.signIn.sso, set = at('signIn');
   return [
     {
       tab: 'Sign-in',
       rows: [
-        { kind: 'button', label: 'Password', hint: 'Changing it signs you out everywhere else', button: 'Change it', press: openPassword },
-        { kind: 'button', label: 'Sign out', button: 'Sign out', press: out },
+        ...mine(),
         { kind: 'button', label: 'Turn the sign-in off', hint: 'Anyone who can reach this page could then control your containers', button: 'Turn off', red: true, press: off },
       ],
     },
-    {
-      tab: 'Single sign-on',
-      rows: [
-        { kind: 'switch', label: 'Use my own sign-in server', hint: 'Such as authentik or Keycloak, over OpenID Connect. Your password keeps working too', value: o.on, set: (v) => set((x) => (x.sso.on = v)) },
-        { kind: 'text', label: 'Its name', hint: 'What the button on the sign-in page says', value: o.name, placeholder: 'authentik', set: (v) => set((x) => (x.sso.name = v)) },
-        { kind: 'text', type: 'url', label: 'Its address', hint: 'It calls this the issuer', value: o.issuer, placeholder: 'https://auth.example.com/application/o/chowkidar/', set: (v) => set((x) => (x.sso.issuer = v.trim())) },
-        { kind: 'text', label: 'Client ID', value: o.clientID, set: (v) => set((x) => (x.sso.clientID = v.trim())) },
-        { kind: 'text', type: 'password', label: 'Client secret', value: o.secret, placeholder: PLACE_SECRET, set: (v) => set((x) => (x.sso.secret = v)) },
-        { kind: 'button', label: 'Address to send people back to', hint: saved.value?.ssoBack, button: 'Copy', press: () => copy(saved.value?.ssoBack ?? '') },
-        { kind: 'pick', label: 'Who may enter', value: o.everyone ? 'all' : 'list', options: options({ list: 'Only who I list', all: 'Everyone it lets through' }), set: (v) => set((x) => (x.sso.everyone = v === 'all')) },
-        ...(o.everyone ? [] : [{ kind: 'long', label: 'The list', hint: 'Usernames, groups or email addresses, one on each line', value: (o.people ?? []).join('\n'), placeholder: 'ashish\nadmins', set: (v) => set((x) => (x.sso.people = v.trim() ? v.split('\n') : [])) } as Row]),
-      ],
-    },
+    { tab: 'Single sign-on', rows: signOn(s) },
     {
       tab: 'Keys',
       rows: [{ kind: 'wide', label: 'Keys for scripts and other apps', hint: 'Send one along as “Authorization: Bearer …”. No key can read or change the settings', body: () => <Keys keys={s.signIn.keys ?? []} /> }],
     },
+  ];
+}
+
+/** Any OpenID Connect server: where it is, and how it says who is in which group. */
+function signOn(s: Settings): Row[] {
+  const o = s.signIn.sso, set = at('signIn');
+  return [
+    { kind: 'switch', label: 'Use my own sign-in server', hint: 'Such as authentik, Keycloak or Authelia, over OpenID Connect. Passwords keep working too', value: o.on, set: (v) => set((x) => (x.sso.on = v)) },
+    { kind: 'text', label: 'Its name', hint: 'What the button on the sign-in page says', value: o.name, placeholder: 'authentik', set: (v) => set((x) => (x.sso.name = v)) },
+    { kind: 'text', type: 'url', label: 'Its address', hint: 'It calls this the issuer', value: o.issuer, placeholder: 'https://auth.example.com/', set: (v) => set((x) => (x.sso.issuer = v.trim())) },
+    { kind: 'text', label: 'Client ID', value: o.clientID, set: (v) => set((x) => (x.sso.clientID = v.trim())) },
+    { kind: 'text', type: 'password', label: 'Client secret', value: o.secret, placeholder: PLACE_SECRET, set: (v) => set((x) => (x.sso.secret = v)) },
+    { kind: 'button', label: 'Address to send people back to', hint: saved.value?.ssoBack, button: 'Copy', press: () => copy(saved.value?.ssoBack ?? '') },
+    newcomerRow(s, (v) => set((x) => (x.sso.newcomer = v))),
+    { kind: 'button', label: 'Link its groups', hint: 'Each access group says which groups there belong to it', button: 'Access groups', press: () => go('/settings/access') },
+    { kind: 'text', label: 'Where it lists groups', hint: 'The name of the claim. Keycloak’s roles are in realm_access.roles', value: o.claim, placeholder: 'groups', set: (v) => set((x) => (x.sso.claim = v.trim())) },
+    { kind: 'text', label: 'Scopes to ask for as well', hint: 'Beside openid, profile and email. Some servers only send groups when asked', value: (o.scopes ?? []).join(' '), placeholder: 'groups', set: (v) => set((x) => (x.sso.scopes = v.trim() ? v.split(' ') : [])) },
   ];
 }
 
@@ -248,7 +261,7 @@ function advanced(s: Settings): Block[] {
   ];
 }
 
-export const PAGES: Page[] = [
+const PAGES: Page[] = [
   { slug: 'checks', title: 'Checks', intro: 'What Chowkidar watches, and what it does when something fails.' },
   { slug: 'groups', title: 'Groups', intro: 'How apps are gathered on the dashboard. What you choose here always wins.' },
   { slug: 'hosts', title: 'Hosts', intro: 'The Docker machines and Kubernetes clusters whose apps show up on the dashboard.' },
@@ -257,16 +270,21 @@ export const PAGES: Page[] = [
   { slug: 'registries', title: 'Registries', intro: 'Where your images come from. Public ones work without being listed here.' },
   { slug: 'maintenance', title: 'Maintenance', intro: 'Times when Chowkidar leaves things alone.' },
   { slug: 'appearance', title: 'Appearance', intro: 'What the dashboard looks like when you open it.', blocks: appearance },
-  { slug: 'account', title: 'Account', intro: 'Who may open this page.', blocks: account },
+  { slug: 'people', title: 'People', intro: 'Who may come in. People from your sign-in server are added the first time they do.' },
+  { slug: 'access', title: 'Access groups', intro: 'What people may do. Everyone is in one of these.' },
+  { slug: 'account', title: 'Account', intro: 'Your own sign-in, single sign-on, and keys for other apps.', blocks: account },
   { slug: 'advanced', title: 'Advanced', intro: 'Most people never need these. The defaults are fine.', blocks: advanced },
   { slug: 'logins', title: 'Saved logins', intro: 'Checks of databases and websites sign in with these. Kept encrypted.', parent: 'advanced' },
   { slug: 'scripts', title: 'Scripts', intro: 'Files that your checks and fixes can run.', parent: 'advanced' },
 ];
 
+/** The pages for whoever is here: all of them, or only their own account. */
+export const pages = (): Page[] => (canChange.value ? PAGES : PAGES.filter((p) => p.slug === 'account').map((p) => ({ ...p, title: 'Your account', intro: '' })));
+
 /** The number beside a page's name. */
 export function countOf(slug: string): number | undefined {
   const s = saved.value && savedSettings();
   if (!s) return undefined;
-  return { checks: s.checks?.length ?? 0, groups: new Set(apps.value.map((a) => a.group).filter(Boolean)).size, hosts: s.hosts.length, notifications: s.agents?.length ?? 0, registries: s.registries?.length ?? 0, maintenance: s.windows?.length ?? 0 }[slug];
+  return { checks: s.checks?.length ?? 0, groups: new Set(apps.value.map((a) => a.group).filter(Boolean)).size, hosts: s.hosts.length, notifications: s.agents?.length ?? 0, registries: s.registries?.length ?? 0, maintenance: s.windows?.length ?? 0, people: s.signIn.people?.length ?? 0, access: s.signIn.groups?.length ?? 0 }[slug];
 }
 

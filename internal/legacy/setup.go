@@ -113,7 +113,10 @@ func (m *mover) zone(z, other string) string {
 
 func (m *mover) signIn() {
 	if o := m.old.signIn; o != nil {
-		m.new.SignIn = settings.SignIn{Off: !o.Enabled, User: o.Username, Hash: secret.Text(o.Hash)}
+		m.new.SignIn.Off = !o.Enabled
+		if o.Username != "" && o.Hash != "" {
+			m.new.SignIn.People = []settings.Person{settings.Owner(o.Username, o.Hash)}
+		}
 	}
 }
 

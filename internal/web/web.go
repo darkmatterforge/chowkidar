@@ -91,20 +91,31 @@ type handler func(http.ResponseWriter, *http.Request) error
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	open := func(pattern string, h handler) { mux.Handle(pattern, s.wrap(h)) }
+	// guarded answers whoever may do one of these things; people also shuts out keys.
 	guarded := func(pattern string, h handler, enough ...string) {
 		open(pattern, func(w http.ResponseWriter, r *http.Request) error {
-			switch _, may := s.visitor(r); {
-			case may == "":
+			switch v := s.visitor(r); {
+			case v.May == "":
 				return refuse(http.StatusUnauthorized, "Sign in first.")
-			case !slices.Contains(enough, may):
-				return refuse(http.StatusForbidden, "This key may not do that.")
+			case !slices.Contains(enough, v.May):
+				return refuse(http.StatusForbidden, "You may not do that.")
 			}
 			return h(w, r)
 		})
 	}
-	closed := func(pattern string, h handler) { guarded(pattern, h, everything) }
-	looks := func(pattern string, h handler) { guarded(pattern, h, everything, settings.MayAct, settings.MayLook) }
-	acts := func(pattern string, h handler) { guarded(pattern, h, everything, settings.MayAct) }
+	closed := func(pattern string, h handler) { guarded(pattern, h, settings.MayAll) }
+	acts := func(pattern string, h handler) { guarded(pattern, h, settings.MayAll, settings.MayAct) }
+	looks := func(pattern string, h handler) {
+		guarded(pattern, h, settings.MayAll, settings.MayAct, settings.MayLook)
+	}
+	people := func(pattern string, h handler) {
+		looks(pattern, func(w http.ResponseWriter, r *http.Request) error {
+			if s.visitor(r).Key {
+				return refuse(http.StatusForbidden, "A key may not do that.")
+			}
+			return h(w, r)
+		})
+	}
 	open("GET /api/health", s.health)
 	open("GET /api/hello", s.hello)
 	open("POST /api/sign-in", s.signIn)
@@ -119,10 +130,10 @@ func (s *Server) Handler() http.Handler {
 	looks("GET /api/metrics", s.metrics)
 	looks("GET /api/history", s.history)
 	looks("GET /api/alerts", s.alerts)
-	closed("POST /api/alerts", s.bell)
-	closed("GET /api/settings", s.getSettings)
+	people("POST /api/alerts", s.bell)
+	people("GET /api/settings", s.getSettings)
 	closed("PUT /api/settings", s.putSettings)
-	closed("POST /api/password", s.password)
+	people("POST /api/password", s.password)
 	closed("POST /api/keys", s.makeKey)
 	acts("POST /api/act", s.act)
 	acts("POST /api/pause", s.pause)

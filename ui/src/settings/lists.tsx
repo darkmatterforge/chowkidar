@@ -1,4 +1,5 @@
-// The pages that hold a list: hosts, agents, registries, windows, logins and scripts.
+// The pages that hold a list: hosts, agents, registries, windows, logins, scripts, people and
+// access groups.
 // Each is a list of cards, and a form that both makes a new one and changes an old one.
 
 import type { JSX } from 'preact';
@@ -10,6 +11,7 @@ import { DAY, HOUR, plural } from '../lib/time';
 import { attempt, options } from '../parts/controls';
 import { agentOptions, PLACE_SECRET } from './fields';
 import { Cards, type Block, type Row } from './rows';
+import { access, people } from './people';
 import { SERVICES } from './services';
 import { fromBox, sayWindow, toBox, windowForm } from './windows';
 import { Templates } from './templates';
@@ -65,7 +67,7 @@ const KIND = [
 const BY = [
   { value: 'socket', title: 'Socket', text: 'Docker on the same server', badge: <Letters text="SK" colour="#2478C7" /> },
   { value: 'tls', title: 'TCP with TLS', text: 'Another server, with certificates', badge: <Letters text="TL" colour="#3A7D44" /> },
-  { value: 'tcp', title: 'TCP without TLS', text: 'A socket proxy', badge: <Letters text="TC" colour="#6B7F95" /> },
+  { value: 'tcp', title: 'TCP without TLS', text: 'A socket proxy', badge: <Letters text="TC" colour="#5A6C80" /> },
 ];
 const bySocket = (h: Host) => h.address.startsWith('/') || h.address.startsWith('unix:') || h.address.startsWith('npipe:');
 const connectBy = (h: Host) => (bySocket(h) ? 'socket' : h.ca || h.cert || h.address.startsWith('https:') || h.skipVerify ? 'tls' : 'tcp');
@@ -344,4 +346,4 @@ const scripts: List<Script> = {
 export const runFile = (path: string) => `#!/usr/bin/env bash\nexec '${path.replaceAll("'", `'\\''`)}' "$@"\n`;
 
 /** Every list page, by its address. */
-export const LISTS = { hosts, notifications: agents, registries, maintenance: windows, logins, scripts } as unknown as Record<string, List<{ id: string }>>;
+export const LISTS = { people, access, hosts, notifications: agents, registries, maintenance: windows, logins, scripts } as unknown as Record<string, List<{ id: string }>>;
