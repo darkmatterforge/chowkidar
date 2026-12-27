@@ -149,11 +149,23 @@ function Cards({ list, base }: { list: List<{ id: string }>; base: string }): JS
   const s = saved.value!.settings, items = list.of(s);
   if (!items.length) return <p class="panel nothing mute">{list.empty ?? 'None yet.'}</p>;
   return (
-    <div class="panel">
-      {items.map((x) => (
-        <CardRow key={x.id} list={list} item={x} base={base} s={s} />
-      ))}
-    </div>
+    <table class="panel list-table">
+      <thead>
+        <tr>
+          {['Name', ...list.heads, 'Status'].map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+          <th>
+            <span class="unseen">What you can do</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((x) => (
+          <CardRow key={x.id} list={list} item={x} base={base} s={s} />
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -176,37 +188,56 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
     setBusy(false);
   };
   const flip = () => attempt(() => change((x) => list.of(x).filter((y) => y.id === item.id).forEach(list.flip!)));
+  const more = list.more?.(item);
   return (
-    <div class="item">
-      <span class={`dot ${c.on ? 'ok' : 'none'}`} aria-hidden="true" />
-      {c.badge}
-      <div class="grow">
-        <strong>{c.title}</strong>
-        <p>{c.text}</p>
-      </div>
-      <div class={note ? (note.ok ? 'item-note' : 'item-note wrong') : 'item-note'} aria-live="polite">
-        {busy ? 'Trying…' : (note?.text ?? c.note)}
-      </div>
-      {list.test && (
-        <button type="button" class="button" disabled={busy} onClick={test}>
-          {list.test.label}
+    <tr>
+      <th scope="row">
+        {c.title}
+        {c.tag && <span class="tag">{c.tag}</span>}
+      </th>
+      {c.cells.map((x, i) => (
+        <td key={list.heads[i]} data-head={list.heads[i]}>
+          {x}
+        </td>
+      ))}
+      <td data-head="Status">
+        <span class={`status ${c.status.tone}`}>{c.status.text}</span>
+        {more && (
+          <button type="button" class="button small-button" onClick={more.press}>
+            {more.label}
+          </button>
+        )}
+        <span role="status" class={`tried note ${note?.ok ? 'good' : 'bad'}`}>
+          {busy ? 'Trying…' : note?.text}
+        </span>
+      </td>
+      <td class="acts">
+        {list.test && (
+          <button type="button" class="button" disabled={busy} onClick={test}>
+            {list.test.label}
+          </button>
+        )}
+        {list.flip && (
+          <button type="button" class="button" onClick={flip}>
+            {c.status.tone === 'good' ? 'Turn off' : 'Turn on'}
+          </button>
+        )}
+        <a class="button" {...link(`${base}/${item.id}`)}>
+          Edit
+        </a>
+        <button type="button" class="button red" onClick={() => removeFrom(list, item, s)}>
+          Delete
         </button>
-      )}
-      {list.more?.(item) && (
-        <button type="button" class="button" onClick={list.more(item)!.press}>
-          {list.more(item)!.label}
-        </button>
-      )}
-      {list.flip && (
-        <button type="button" class="button" onClick={flip}>
-          {c.on ? 'Turn off' : 'Turn on'}
-        </button>
-      )}
-      <a class="button" {...link(`${base}/${item.id}`)}>
-        Edit
-      </a>
-    </div>
+      </td>
+    </tr>
   );
+}
+
+/** Asks, and then takes one thing out of a list. Says whether it is gone. */
+async function removeFrom(list: List<{ id: string }>, item: { id: string }, s: Settings): Promise<boolean> {
+  const name = list.card(item, s).title;
+  if (!(await confirm({ title: `Remove ${name}?`, text: list.removeText(item), yes: 'Remove' }))) return false;
+  return attempt(() => change((x) => list.put(x, list.of(x).filter((y) => y.id !== item.id))), `${name} is removed.`);
 }
 
 /** The form for one thing in a list. A new one is kept apart until it is added. */
@@ -239,11 +270,7 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
       setWrong((e as Error).message);
     }
   };
-  const remove = async () => {
-    const name = list.card(item, s).title;
-    if (!(await confirm({ title: `Remove ${name}?`, text: list.removeText(item), yes: 'Remove' }))) return;
-    if (await attempt(() => change((x) => list.put(x, list.of(x).filter((y) => y.id !== id))), `${name} is removed.`)) go(base);
-  };
+  const remove = async () => (await removeFrom(list, item, s)) && go(base);
   return (
     <div class="form">
       <Blocks blocks={list.form(item, set, s, !!fresh)} />

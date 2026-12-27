@@ -70,6 +70,9 @@ Everything is set on the page. These few are read when it starts:
 | `APP_PORT` | `8080` | The port of the page |
 | `DOCKER_HOST` | the socket | Where Docker is, for the first start only |
 | `CLUSTER_ADDRESS`, `CLUSTER_TOKEN`, `CLUSTER_CA` | | A Kubernetes cluster to add, for the first start only. The certificate is base64, as in a kubeconfig |
+| `WEB_ADDRESS` | | The address people open, for links and single sign-on. Set again on every start |
+| `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` | | Your OpenID Connect server, instead of filling it in on the page. Set again on every start |
+| `SSO_NAME`, `SSO_PEOPLE` | | What the button says, and who may enter: names, addresses or groups, separated by commas. Without any, everyone your server lets through |
 | `WATCH_ONLY` | `false` | `true` for a second copy beside the one in charge: it restarts, updates and sends nothing by itself. An update you press is still made, after asking |
 | `CONTAINER_NAME`, `CONTAINER_LABEL`, `CONTAINER_ENV_VAR` | | Make a first check for these containers, for the first start only |
 

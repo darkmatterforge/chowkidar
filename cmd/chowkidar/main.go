@@ -64,6 +64,9 @@ func run(ctx context.Context, getenv func(string) string) (err error) {
 	if err != nil {
 		return err
 	}
+	if err := obey(ctx, keep, getenv); err != nil {
+		return err
+	}
 	port := getenv("APP_PORT")
 	if port == "" {
 		port = "8080"

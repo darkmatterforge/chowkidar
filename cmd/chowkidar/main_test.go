@@ -43,7 +43,8 @@ func TestTheWholeProgram(t *testing.T) {
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	_ = l.Close()
 	env := map[string]string{"APP_PATH": t.TempDir(), "APP_PORT": port, "CONTAINER_NAME": "plex,sonarr", "DOCKER_HOST": "tcp://127.0.0.1:1",
-		"CLUSTER_ADDRESS": "https://127.0.0.1:1", "CLUSTER_TOKEN": "hush-hush", "CLUSTER_CA": ""}
+		"CLUSTER_ADDRESS": "https://127.0.0.1:1", "CLUSTER_TOKEN": "hush-hush", "CLUSTER_CA": "",
+		"WEB_ADDRESS": "http://tower:8080/", "SSO_ISSUER": "https://id.example.com/", "SSO_CLIENT_ID": "chowkidar", "SSO_CLIENT_SECRET": "hush-sso", "SSO_NAME": "Home"}
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, func(k string) string { return env[k] }) }()
@@ -88,6 +89,12 @@ func TestTheWholeProgram(t *testing.T) {
 	}
 	if hosts, _ := got.Settings["hosts"].([]any); len(hosts) != 2 || hosts[1].(map[string]any)["kind"] != "kubernetes" || strings.Contains(fmt.Sprint(hosts), "hush-hush") {
 		t.Errorf("the environment names a cluster, and its token stays a secret: %v", got.Settings["hosts"])
+	}
+	if sso := got.Settings["signIn"].(map[string]any)["sso"].(map[string]any); sso["on"] != true || sso["name"] != "Home" || strings.Contains(fmt.Sprint(sso), "hush-sso") {
+		t.Errorf("the environment sets up single sign-on, and its secret stays one: %v", sso)
+	}
+	if at := got.Settings["server"].(map[string]any)["webAddress"]; at != "http://tower:8080" {
+		t.Errorf("web address %v", at)
 	}
 	got.Settings["server"].(map[string]any)["sideBySide"] = 5
 	body, _ := json.Marshal(got)

@@ -384,29 +384,10 @@ main.settings {
 }
 
 /* Lists */
-.item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 13px 18px;
-  border-top: 1px solid var(--line);
-}
-
-.item:first-child {
-  border-top: 0;
-}
-
-.item .grow {
-  flex-basis: 220px;
-}
-
-.item strong,
 .check strong {
   font-size: 15px;
 }
 
-.item p,
 .check p {
   color: var(--mute);
   font-size: 13px;
@@ -425,19 +406,95 @@ main.settings {
   color: var(--ok-text);
 }
 
-.item-note {
-  flex: 0 1 190px;
-  color: var(--mute);
-  font-size: 13px;
+/* Every list of things that can be added */
+.list-table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+
+.list-table th,
+.list-table td {
+  padding: 13px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
   overflow-wrap: anywhere;
 }
 
-.item-note.wrong {
+.list-table th:first-child {
+  padding-left: 18px;
+}
+
+.list-table tbody th {
+  font-size: 15px;
+}
+
+.list-table thead th,
+.check-head {
+  border-top: 0;
+  background: var(--bg);
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.list-table .acts {
+  padding-right: 18px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.acts > * + * {
+  margin-left: 8px;
+}
+
+.marked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag {
+  margin-left: 9px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.status.good {
+  color: var(--ok-text);
+}
+
+.status.warn {
+  color: var(--warn);
+}
+
+.status.bad {
+  background: var(--down-back);
   color: var(--down-text);
 }
 
-.item > .button {
-  margin-left: -8px;
+.small-button {
+  min-height: 34px;
+  margin-left: 8px;
+  padding: 0 12px;
+}
+
+.tried:not(:empty) {
+  display: block;
+  margin-top: 5px;
 }
 
 /* Groups */
@@ -605,8 +662,8 @@ main.settings {
 }
 
 .check {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 150px 62px;
   align-items: center;
   gap: 6px 18px;
   padding: 10px 18px 10px 12px;
@@ -614,9 +671,16 @@ main.settings {
 }
 
 .check > div {
-  flex: 1.2 1 0;
-  min-width: 160px;
   overflow-wrap: anywhere;
+}
+
+.check > button.button {
+  justify-self: end;
+}
+
+/* Edit keeps its place on a check that has nothing to pause */
+.check > a {
+  grid-column: -2;
 }
 
 .check-form {
@@ -851,5 +915,70 @@ main.settings {
   .team > .field {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  .check {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .check > div:nth-of-type(n + 2),
+  .check > button.button {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .check > a {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .check-head {
+    display: none;
+  }
+}
+
+/* A table gives way to a card for each thing before it gets too narrow */
+@media (max-width: 1050px) {
+  .list-table thead {
+    display: none;
+  }
+
+  .list-table tr,
+  .list-table tbody th,
+  .list-table td {
+    display: block;
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .list-table tr {
+    padding: 13px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .list-table tr:first-child {
+    border-top: 0;
+  }
+
+  .list-table,
+  .list-table tbody {
+    display: block;
+  }
+
+  .list-table tbody th:first-child {
+    padding-left: 0;
+  }
+
+  .list-table td[data-head]::before {
+    content: attr(data-head);
+    display: inline-block;
+    width: 120px;
+    color: var(--mute);
+    font-size: 13px;
+  }
+
+  .list-table .acts {
+    padding: 8px 0 0;
+    text-align: left;
   }
 }

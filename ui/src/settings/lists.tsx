@@ -17,15 +17,22 @@ import { Templates } from './templates';
 export interface Card {
   id: string;
   title: string;
-  badge?: JSX.Element | null;
+  /** One word beside the name, for the one that is used unless another is picked. */
+  tag?: string;
+  /** What stands under each of the list's headings. */
+  cells: (JSX.Element | string)[];
+  status: Status;
+}
+
+export interface Status {
   text: string;
-  note: string;
-  on: boolean;
+  tone: 'good' | 'warn' | 'bad' | 'quiet';
 }
 
 export interface List<T extends { id: string }> {
   add: string; // the button
   empty?: string; // what to say when there is none
+  heads: string[]; // the columns between the name and how it is doing
   remove: string;
   removeText: (item: T) => string;
   of: (s: Settings) => T[];
@@ -41,10 +48,15 @@ export interface List<T extends { id: string }> {
   more?: (item: T) => { label: string; press: () => void } | null;
 }
 
+const ON: Status = { text: 'On', tone: 'good' }, OFF: Status = { text: 'Off', tone: 'quiet' };
+
 const facts = (t: Trial) => (t.facts ?? []).map((f) => (f.name === 'Apps' ? plural(Number(f.value), 'app') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
 
 /** Two letters on a colour, to know a choice by. */
 const Letters = (p: { text: string; colour: string }) => <span class="service" style={{ background: p.colour }} aria-hidden="true">{p.text}</span>;
+
+/** A word with its two letters in front. */
+const Marked = (p: { badge: JSX.Element; children: string }) => <span class="marked">{p.badge}{p.children}</span>;
 
 const KIND = [
   { value: '', title: 'Docker', text: 'One server and its containers', badge: <Letters text="DO" colour="#2478C7" /> },
@@ -91,6 +103,7 @@ const pasted = (h: HostForm, set: SetHost, which: ('ca' | 'cert' | 'key')[]): Ro
 
 const hosts: List<HostForm> = {
   add: 'Add a host',
+  heads: ['Type', 'Address', 'Apps'],
   remove: 'Remove this host',
   removeText: (h) => `Chowkidar stops watching ${h.name}. Nothing on it changes.`,
   of: (s) => s.hosts,
@@ -98,7 +111,12 @@ const hosts: List<HostForm> = {
   fresh: () => ({ id: newID(), kind: '', name: '', off: false, address: 'tcp://', ca: '', cert: '', key: '', skipVerify: false, token: '', namespaces: null, handsOff: false, takeOver: false, lookEvery: '10s', lookTimeout: '5s', offlineAfter: '30s', tell: null, downText: '', backText: '', by: 'tls' }),
   card: (h) => {
     const n = apps.value.filter((a) => a.host === h.id && !a.kind).length;
-    return { id: h.id, title: h.name, text: h.kind ? `Kubernetes, ${h.address || 'the cluster Chowkidar runs in'}` : `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, note: h.off ? 'Turned off' : lost.value[h.id] ? 'Can’t be reached' : plural(n, 'app'), on: !h.off && !lost.value[h.id] };
+    const kind = KIND.find((k) => k.value === h.kind)!;
+    return {
+      id: h.id, title: h.name,
+      cells: [<Marked badge={kind.badge}>{kind.title}</Marked>, h.kind ? h.address || 'The cluster Chowkidar runs in' : `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`, plural(n, 'app')],
+      status: h.off ? OFF : lost.value[h.id] ? { text: 'Can’t be reached', tone: 'bad' } : { text: 'Reachable', tone: 'good' },
+    };
   },
   form: (h, set, s) => {
     const by = h.by ?? connectBy(h);
@@ -164,6 +182,7 @@ const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
 
 const agents: List<Agent> = {
   add: 'Add an agent',
+  heads: ['Service', 'Used by', 'Messages in a day'],
   empty: `Nobody is told yet. Add an agent for ${Object.values(SERVICES).map((x) => x.name).slice(0, -1).join(', ')} or a webhook, then send it a test.`,
   remove: 'Remove this agent',
   removeText: (a) => `Checks that tell ${a.name} no longer do.`,
@@ -178,9 +197,13 @@ const agents: List<Agent> = {
   fresh: (s) => ({ id: newID(), name: '', service: 'telegram', details: {}, off: false, everyCheck: !(s.agents ?? []).length, level: '', burstLimit: 0, burstWindow: '5m', dailyLimit: 0, dropQuietly: false, pauseOnFull: true, pausedUntil: null, wording: null }),
   more: (a) => (pausedNow(a) || trouble.value[a.id]?.startsWith('Paused') ? { label: 'Resume', press: () => attempt(async () => { alerts.value = await api.pauseAgent(a.id, null); await loadSettings(); }, `${a.name} can send again.`).then(lookSoon) } : null),
   card: (a, s) => {
-    const n = sent.value[a.id] ?? 0, usage = a.dailyLimit ? `${n} of ${plural(a.dailyLimit, 'message')} in the last day` : `${plural(n, 'message')} in the last day, no limit`;
-    const used = (s.checks ?? []).filter((c) => c.tell?.includes(a.id)).length, service = SERVICES[a.service]?.name ?? a.service;
-    return { id: a.id, title: a.name, badge: <Badge service={a.service} />, text: `${service}, used by ${a.everyCheck ? 'every check' : plural(used, 'check')}`, note: a.off ? 'Turned off' : (trouble.value[a.id] ?? (pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : usage)), on: !a.off && !trouble.value[a.id] && !pausedNow(a) };
+    const n = sent.value[a.id] ?? 0, used = (s.checks ?? []).filter((c) => c.tell?.includes(a.id)).length, why = trouble.value[a.id];
+    const until = pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : '';
+    return {
+      id: a.id, title: a.name, tag: a.everyCheck ? 'Default' : undefined,
+      cells: [<Marked badge={<Badge service={a.service} />}>{SERVICES[a.service]?.name ?? a.service}</Marked>, a.everyCheck ? 'Every check' : plural(used, 'check'), a.dailyLimit ? `${n} of ${a.dailyLimit}` : `${n}, no limit`],
+      status: a.off ? OFF : why ? { text: why, tone: 'bad' } : until ? { text: until, tone: 'warn' } : ON,
+    };
   },
   form: (a, set, _, isNew) => {
     const service = SERVICES[a.service];
@@ -236,12 +259,13 @@ const uses = (address: string) => {
 
 const registries: List<Registry> = {
   add: 'Add a registry',
+  heads: ['Address', 'Signed in as'],
   remove: 'Remove this registry',
   removeText: (r) => `Apps from ${r.address} can then be checked only if their images are public.`,
   of: (s) => s.registries ?? [],
   put: (s, l) => (s.registries = l),
   fresh: () => ({ id: newID(), name: '', address: apps.value.find((a) => a.update?.noLogin)?.update?.noLogin ?? '', user: '', password: '', skipVerify: false }),
-  card: (r) => ({ id: r.id, title: r.name || r.address, text: `${r.address}, ${r.user ? `signed in as ${r.user}` : r.password ? 'with a token' : 'public'}`, note: plural(uses(r.address), 'app'), on: true }),
+  card: (r) => ({ id: r.id, title: r.name || r.address, cells: [r.address, r.user || (r.password ? 'A token' : 'Nobody, it’s public')], status: { text: plural(uses(r.address), 'app'), tone: 'quiet' } }),
   form: (r, set) => [
     {
       rows: [
@@ -258,6 +282,7 @@ const registries: List<Registry> = {
 
 const windows: List<Window> = {
   add: 'Add a window',
+  heads: ['When', 'Leaves alone'],
   remove: 'Remove this window',
   removeText: (w) => `Chowkidar no longer holds back during ${w.title}.`,
   of: (s) => s.windows ?? [],
@@ -265,7 +290,7 @@ const windows: List<Window> = {
   fresh: (s) => ({ id: newID(), title: '', active: true, everything: true, strategy: 'recur-day-of-week', onStart: 'allow-finish', recurWeekly: { weekdays: [0], timeOfDay: '02:00', durationMinutes: 60 }, timezone: s.server.scheduleZone, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }),
   card: (w, s) => {
     const names = w.everything ? ['Everything'] : [...(w.dockerHostIDs ?? []).map((id) => s.hosts.find((h) => h.id === id)?.name ?? '?'), ...(w.jobIDs ?? []).map((id) => s.checks?.find((c) => c.id === id)?.name ?? '?')];
-    return { id: w.id, title: w.title, text: sayWindow(w, clock.value, now.value), note: w.active ? names.join(', ') : 'Turned off', on: w.active };
+    return { id: w.id, title: w.title, cells: [sayWindow(w, clock.value, now.value), names.join(', ')], status: w.active ? ON : OFF };
   },
   form: windowForm,
   flip: (w) => {
@@ -276,12 +301,13 @@ const windows: List<Window> = {
 
 const logins: List<Login> = {
   add: 'Add a login',
+  heads: ['Username'],
   remove: 'Remove this login',
   removeText: (l) => `Checks that sign in with ${l.name} must be given another first.`,
   of: (s) => s.logins ?? [],
   put: (s, l) => (s.logins = l),
   fresh: () => ({ id: newID(), name: '', user: '', password: '' }),
-  card: (l, s) => ({ id: l.id, title: l.name, text: l.user ? `Username ${l.user}` : 'A token', note: `Used by ${plural((s.checks ?? []).filter((c) => c.target.login === l.id).length, 'check')}`, on: true }),
+  card: (l, s) => ({ id: l.id, title: l.name, cells: [l.user || 'A token'], status: { text: `Used by ${plural((s.checks ?? []).filter((c) => c.target.login === l.id).length, 'check')}`, tone: 'quiet' } }),
   form: (l, set) => [
     {
       rows: [
@@ -295,12 +321,13 @@ const logins: List<Login> = {
 
 const scripts: List<Script> = {
   add: 'Add a script',
+  heads: ['File'],
   remove: 'Remove this script',
   removeText: (x) => `${x.name} is no longer offered in checks. The file itself stays.`,
   of: (s) => s.scripts ?? [],
   put: (s, l) => (s.scripts = l),
   fresh: () => ({ id: newID(), name: '', path: '/config/scripts/', off: false }),
-  card: (x) => ({ id: x.id, title: x.name, text: x.path, note: x.off ? 'Turned off' : '', on: !x.off }),
+  card: (x) => ({ id: x.id, title: x.name, cells: [x.path], status: x.off ? OFF : ON }),
   form: (x, set) => [
     {
       rows: [

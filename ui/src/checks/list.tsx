@@ -52,6 +52,14 @@ export function CheckList(): JSX.Element {
         <Select label="On failure" value={action.value} options={options({ any: 'Any action', restart: 'Restart', start: 'Start', stop: 'Stop', script: 'Run a script', '': 'Only tell me' })} pick={(v) => (action.value = v)} />
         {s.hosts.length > 1 && <Select label="Host" value={host.value} options={[{ value: '', label: 'Any host' }, ...s.hosts.map((h) => ({ value: h.id, label: h.name }))]} pick={(v) => (host.value = v)} />}
       </div>
+      {list.length > 0 && (
+        <div class="check check-head" aria-hidden="true">
+          <span />
+          <span>Name</span>
+          <span>Watches</span>
+          <span>When it fails</span>
+        </div>
+      )}
       {list.map((c) => (
         <CheckRow key={c.id} check={c} tells={agents(c)} />
       ))}
