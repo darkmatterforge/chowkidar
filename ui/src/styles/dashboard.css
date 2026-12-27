@@ -1046,6 +1046,69 @@ p.nothing {
   color: var(--text);
 }
 
+/* The version an app runs, and what to do about it */
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin: 16px 24px 0;
+  padding: 14px 16px;
+  border-left: 4px solid var(--tone);
+  border-radius: 12px;
+  background: var(--tone-soft);
+}
+
+.update .grow {
+  flex-basis: 220px;
+}
+
+.update-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tone-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.update-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 4px 0 2px;
+  font: 700 23px/1.3 'Bricolage Grotesque Variable', 'Manrope Variable', sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.update-version svg {
+  color: var(--tone-text);
+}
+
+.update-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.update-bar {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.update-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--tone);
+  transform-origin: left;
+  transition: transform 0.4s;
+}
+
 /* Everything that happened */
 .feed {
   padding: 22px 24px 24px;
@@ -1071,7 +1134,7 @@ p.nothing {
 
 .day button {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 12px;
   width: 100%;
   min-height: 52px;
@@ -1088,7 +1151,8 @@ p.nothing {
 }
 
 .day .time {
-  flex: 0 0 42px;
+  flex: none;
+  font-size: 13px;
 }
 
 .say {
@@ -1231,10 +1295,6 @@ p.nothing {
 
 .event.on {
   background: var(--panel-2);
-}
-
-.event .dot {
-  margin-top: 6px;
 }
 
 table {

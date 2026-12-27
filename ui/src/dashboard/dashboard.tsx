@@ -12,6 +12,7 @@ import { isBad, isHost } from '../lib/words';
 import { attempt, Choice } from '../parts/controls';
 import { Again, Back, Pause } from '../parts/icons';
 import { link } from '../lib/router';
+import { Picture } from '../parts/picture';
 import { Detail } from './detail';
 import { Feed } from './feed';
 import { List } from './list';
@@ -62,7 +63,7 @@ export function Dashboard(): JSX.Element {
       )}
       {narrow.value && latest && (
         <button type="button" class="latest" aria-label={`Open all activity. Latest: ${latest.app || hostName(latest.host)} ${latest.title}`} onClick={openActivity}>
-          <span class={`dot square ${latest.sort === 'update' ? 'up' : latest.sort === 'note' ? 'none' : 'down'}`} aria-hidden="true" />
+          <Picture of={latest.look} />
           <span class="cut grow">
             <strong>{latest.app || hostName(latest.host)}</strong> {latest.title.toLowerCase()}
           </span>

@@ -188,7 +188,7 @@ func TestReminders(t *testing.T) {
 	c.hear("local", "plex", rules.GaveUp, "unhealthy", 3)
 	c.wait(9 * time.Hour) // noon to nine
 	c.want("new: plex needs you", "new: Still: plex needs you", "new: Still: plex needs you")
-	c.hear("local", "plex", rules.Held, "you paused this app", 3)
+	c.hear("local", "plex", rules.Held, "paused by hand", 3)
 	c.wait(9 * time.Hour)
 	if len(c.out) != 4 || c.out[3] != "change: plex is no longer watched for now" {
 		t.Errorf("pausing the app must end the reminders: %q", c.out)

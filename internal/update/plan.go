@@ -55,6 +55,7 @@ type State struct {
 
 // Doing is an update that is under way, so that a restart can put things right.
 type Doing struct {
+	Passed int // health checks the new version passed so far, of Enough
 	App      rules.App
 	From, To string
 	OldID    string

@@ -24,6 +24,7 @@ export interface UpdateInfo {
   image: string;
   new: string;
   bigger: string;
+  seen: string; // when the new one was first found
   trouble: string;
   noLogin: string;
   approved: string;
@@ -51,7 +52,7 @@ export interface App {
   labels: Record<string, string> | null;
   facts: Fact[] | null;
   update: UpdateInfo | null;
-  doing: boolean;
+  doing: { to: string; passed: number; of: number } | null; // the update under way
   address: string;
   keeper: string; // another tool that sets its version, such as Argo CD
   cannot: string[] | null; // actions its host doesn't allow
@@ -97,7 +98,7 @@ export interface Entry {
 
 export interface Alert {
   id: string;
-  kind: 'upcoming' | 'started' | 'ended' | 'running' | 'release' | 'trouble' | 'failed' | 'paused';
+  kind: 'upcoming' | 'began' | 'ended' | 'running' | 'release' | 'trouble' | 'failed' | 'paused';
   bad: boolean;
   title: string;
   text: string;

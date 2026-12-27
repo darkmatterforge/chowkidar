@@ -81,6 +81,11 @@ export class Clock {
     const day = this.day(at, now);
     return day + (day === 'Today' ? ' ' : ', ') + this.time(at);
   }
+  /** From 07:00 to 08:30, with the days when they aren't the same. */
+  between(from: number, to: number): string {
+    const day = this.day(from, to);
+    return day === 'Today' ? `From ${this.time(from)} to ${this.time(to)}` : `From ${day}, ${this.time(from)} to ${this.weekday(to)}, ${this.time(to)}`;
+  }
   /** The hour of the day, for placing ticks. */
   hour(at: number): number {
     return Number(this.of(at).hour);

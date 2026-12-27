@@ -36,7 +36,7 @@ export const problem = signal(''); // why there is no answer
 export const now = signal(Date.now());
 
 export const clock = computed(() => new Clock(look.value.zone));
-export const activity = computed(() => happenings(entries.value));
+export const activity = computed(() => happenings(entries.value, (from, to) => clock.value.between(from, to)));
 
 let timer = 0, running = false, quickUntil = 0;
 

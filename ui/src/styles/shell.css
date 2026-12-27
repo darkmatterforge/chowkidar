@@ -149,39 +149,6 @@ a.tool:hover,
   border-bottom: 0;
 }
 
-.alert-picture {
-  --mark: var(--none);
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  margin-top: 3px;
-  border-radius: 8px;
-  background: var(--mark);
-  color: #ffffff;
-}
-
-.alert-picture.up {
-  --mark: #4a7fd0;
-}
-
-.alert-picture.ok {
-  --mark: #1f8f7f;
-}
-
-.alert-picture.warn {
-  --mark: #ffc861;
-  color: #241700;
-}
-
-.alert-picture.down {
-  --mark: #e0265a;
-}
-
-:root[data-theme='light'] .alert-picture.none {
-  --mark: #6d74a3;
-}
-
 .alert-words {
   display: flex;
   flex-direction: column;

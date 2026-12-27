@@ -8,6 +8,9 @@ import { shortImage } from './words';
 
 export type Sort = 'problem' | 'update' | 'note';
 
+/** What the picture in front of it shows. */
+export type Sight = 'failing' | 'failed' | 'recovered' | 'restarted' | 'started' | 'stopped' | 'updated' | 'undone' | 'paused' | 'maintenance';
+
 export interface Happening {
   id: number;
   at: number;
@@ -15,17 +18,19 @@ export interface Happening {
   host: string;
   app: string; // empty: the host itself
   sort: Sort;
+  look: Sight;
+  bad: boolean; // it needs attention, or did
   title: string;
   text: string;
   said: string; // what the fix scripts printed, one try after another
 }
 
 /** Each action when it is done, while it goes on, and by name. */
-const ACTIONS: Record<string, [string, string, string]> = {
-  restart: ['Restarted', 'Restarting it', 'Restart'],
-  start: ['Started', 'Starting it', 'Start'],
-  stop: ['Stopped', 'Stopping it', 'Stop'],
-  script: ['Ran the script', 'Running the script', 'The script'],
+const ACTIONS: Record<string, [done: string, doing: string, name: string, look: Sight]> = {
+  restart: ['Restarted', 'Restarting it', 'Restart', 'restarted'],
+  start: ['Started', 'Starting it', 'Start', 'started'],
+  stop: ['Stopped', 'Stopping it', 'Stop', 'stopped'],
+  script: ['Ran the script', 'Running the script', 'The script', 'restarted'],
 };
 const FAILED = 'the action failed: ';
 
@@ -38,14 +43,17 @@ interface Open {
   asked: string; // who asked, when a person did
 }
 
+/** Says from when to when, on the clock of whoever reads it. */
+type Between = (from: number, to: number) => string;
+
 /** Reads entries of any order; gives the newest first. */
-export function happenings(entries: readonly Entry[]): Happening[] {
+export function happenings(entries: readonly Entry[], between: Between): Happening[] {
   const out: Happening[] = [];
-  const open = new Map<string, Open>();
+  const open = new Map<string, Open>(), pauses = new Map<string, Happening>(), before = new Map<string, string>();
   for (const e of [...entries].sort((a, b) => a.id - b.id)) {
     const key = keyOf(e.host, e.app), at = Date.parse(e.at), now = open.get(key);
-    const add = (sort: Sort, title: string, text: string, going = false): Happening => {
-      const h: Happening = { id: e.id, at, end: going ? null : at, host: e.host, app: e.app, sort, title, text, said: '' };
+    const add = (sort: Sort, look: Sight, title: string, text: string, going = false): Happening => {
+      const h: Happening = { id: e.id, at, end: going ? null : at, host: e.host, app: e.app, sort, look, bad: going, title, text, said: '' };
       out.push(h);
       return h;
     };
@@ -53,16 +61,18 @@ export function happenings(entries: readonly Entry[]): Happening[] {
       if (!now) return;
       now.happening.end = at;
       now.happening.text = text;
+      now.happening.bad = now.happening.look === 'failed';
+      if (now.happening.look === 'failing') now.happening.look = 'recovered';
       open.delete(key);
     };
     const last = out.length;
     switch (e.kind) {
       case 'failing':
-        if (!now) open.set(key, { happening: add('problem', wrong(e.why), 'Looking into it', true), tries: 0, action: '', asked: '' });
+        if (!now) open.set(key, { happening: add('problem', 'failing', wrong(e.why), 'Looking into it', true), tries: 0, action: '', asked: '' });
         break;
       case 'fix': {
         const by = /^asked for by (.*)$/.exec(e.why)?.[1] ?? '';
-        const it = now ?? { happening: add(by ? 'note' : 'problem', by ? `${done(e.action)} by ${by}` : wrong(e.why), '', true), tries: 0, action: '', asked: by };
+        const it = now ?? { happening: add(by ? 'note' : 'problem', by ? (ACTIONS[e.action]?.[3] ?? 'restarted') : 'failing', by ? `${done(e.action)} by ${by}` : wrong(e.why), '', true), tries: 0, action: '', asked: by };
         it.tries = e.try || it.tries + 1;
         it.action = e.action;
         it.happening.text = by ? 'Waiting until it is healthy' : `${ACTIONS[e.action]?.[1] ?? 'Fixing it'}, try ${it.tries}`;
@@ -70,43 +80,57 @@ export function happenings(entries: readonly Entry[]): Happening[] {
         break;
       }
       case 'waiting':
-        if (now?.asked && e.why.startsWith(FAILED)) now.happening.title = `${ACTIONS[now.action]?.[2] ?? 'That'} failed, asked for by ${now.asked}`;
+        if (now?.asked && e.why.startsWith(FAILED)) {
+          now.happening.title = `${ACTIONS[now.action]?.[2] ?? 'That'} failed, asked for by ${now.asked}`;
+          now.happening.look = 'failed';
+        }
         if (now) now.happening.text = now.asked ? capital(e.why.replace(FAILED, '')) : `${done(now.action)} ${times(Math.max(now.tries, 1))}, waiting to see if it helped`;
         // nobody follows an app without a check, so this is where it ends
-        if (now?.asked && !e.check) close(now.happening.title.includes(' failed') ? now.happening.text : 'Done');
+        if (now?.asked && !e.check) close(now.happening.look === 'failed' ? now.happening.text : 'Done');
         break;
       case 'recovered':
         close(!now?.tries ? 'Came back by itself' : now.asked ? 'Healthy again' : `${done(now.action)}${now.tries === 1 ? ', recovered first time' : ` ${times(now.tries)}, recovered`}`);
         break;
       case 'gave-up':
         if (now) now.happening.text = `Needs you: ${e.why}`;
-        else open.set(key, { happening: add('problem', wrong(e.why), 'Needs you', true), tries: 0, action: '', asked: '' });
+        else open.set(key, { happening: add('problem', 'failing', wrong(e.why), 'Needs you', true), tries: 0, action: '', asked: '' });
         break;
       case 'stopped':
         if (now) close(e.why === 'removed' ? 'It was removed' : 'It was stopped');
-        else add('note', e.why === 'removed' ? 'Removed' : 'Stopped', '');
+        else if (e.why === 'removed') add('note', 'stopped', 'Removed', '');
+        else if (before.get(key) !== 'stopped') add('note', 'stopped', 'Stopped', '');
         break;
       case 'cant-tell':
-        if (!e.app) open.set(key, { happening: add('problem', 'Can’t be reached', e.why, true), tries: 0, action: '', asked: '' });
+        if (!e.app) open.set(key, { happening: add('problem', 'failing', 'Can’t be reached', e.why, true), tries: 0, action: '', asked: '' });
         break;
       case 'seen-again':
         if (!e.app) close('It answers again');
         break;
-      case 'paused':
-        add('note', 'Paused', capital(e.why));
-        break;
-      case 'resumed':
-        add('note', 'Watched again', '');
-        break;
-      case 'updated': {
-        const [from = '', to = ''] = e.why.split(' to ');
-        add('update', `Updated from ${shortImage(from)} to ${shortImage(to)}`, 'Passed its health checks');
+      case 'paused': {
+        const [, window, check] = /^(?:maintenance: (.*)|paused with (.*))$/.exec(e.why) ?? [];
+        pauses.set(key, add('note', window ? 'maintenance' : 'paused', window ? `Paused for ${window}` : check ? `Paused with ${check}` : 'Paused', ''));
         break;
       }
-      case 'went-back':
-        add('update', 'An update was undone', capital(e.why));
+      case 'resumed': {
+        const pause = pauses.get(key);
+        if (!pause) break;
+        pause.end = at;
+        pause.text = `${between(pause.at, at)}, then watched again`;
+        pauses.delete(key);
         break;
+      }
+      case 'updated': {
+        const [from = '', to = ''] = e.why.split(' to ');
+        add('update', 'updated', `Updated from ${shortImage(from)} to ${shortImage(to)}`, 'Passed its health checks');
+        break;
+      }
+      case 'went-back': {
+        const [, image, why] = /^(\S+): (.*)$/s.exec(e.why) ?? ['', '', e.why];
+        add('update', 'undone', image ? `The update to ${shortImage(image)} was undone` : 'An update was undone', capital(why ?? ''));
+        break;
+      }
     }
+    if (e.kind !== 'paused' && e.kind !== 'resumed') before.set(key, e.kind);
     if (e.said) {
       const h = open.get(key)?.happening ?? out[last];
       if (h) h.said += (h.said && '\n\n') + e.said;

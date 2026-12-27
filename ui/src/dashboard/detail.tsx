@@ -14,10 +14,12 @@ import { isBad, isHost, kindOf, nameOf, stateWord, toneOf } from '../lib/words';
 import { attempt, confirm, Strip } from '../parts/controls';
 import { Again, Cross, Halt, Pause, PausedAll, PausedOne, Play } from '../parts/icons';
 import { Charts } from './charts';
-import { inSlot, markOf } from './feed';
+import { inSlot } from './feed';
+import { Picture } from '../parts/picture';
+import { UpdateCard } from './update';
 import { back, downThen, leave, period, pickedApp, slots, stretches, tab } from './state';
 import { Cursor, Scrubber } from './timeline';
-import { VersionBar, Versions } from './versions';
+import { Versions } from './versions';
 
 export function Detail(): JSX.Element {
   const app = pickedApp.value;
@@ -37,7 +39,7 @@ export function Detail(): JSX.Element {
       <Head app={app} />
       <HeldBar app={app} />
       <AloneBar app={app} />
-      {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <VersionBar app={app} />}
+      {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <UpdateCard app={app} />}
       {tabs.length > 1 && <div role="group" aria-label="Section" class="tabs">
         {tabs.map((t) => (
           <button key={t} type="button" aria-pressed={t === at} onClick={() => (tab.value = t)}>
@@ -114,13 +116,13 @@ function Head({ app }: { app: App }): JSX.Element {
             Check now
           </button>
         ) : may(down ? 'start' : 'restart') && (
-          <button type="button" class="button main" disabled={app.state === 'fixing' || app.doing} onClick={() => press(down ? 'start' : 'restart', `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`)}>
+          <button type="button" class="button main" disabled={app.state === 'fixing' || !!app.doing} onClick={() => press(down ? 'start' : 'restart', `${down ? 'Start' : 'Restart'} sent to ${app.name}. It counts as fixed only once it’s healthy.`)}>
             {down ? <Play /> : <Again size={16} />}
             {down ? 'Start' : 'Restart'}
           </button>
         )}
         {may('stop') && !down && (
-          <button type="button" class="button" disabled={app.state === 'fixing' || app.doing} onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}>
+          <button type="button" class="button" disabled={app.state === 'fixing' || !!app.doing} onClick={() => press('stop', `Stop sent to ${app.name}. It stays stopped until you start it.`)}>
             <Halt />
             Stop
           </button>
@@ -242,13 +244,13 @@ function Overview({ app }: { app: App }): JSX.Element {
           {!mine.length && <p class="mute">Nothing in the last 90 days. No problems, restarts or updates.</p>}
           {mine.slice(0, 40).map((h) => (
             <div key={h.id} class={inSlot(h) ? 'event on' : 'event'}>
-              <span class={markOf(h)} aria-hidden="true" />
+              <Picture of={h.look} />
               <div class="grow">
                 <div class="row">
                   <strong>{h.title}</strong>
                   <span class="mute small">{c.when(h.at, end)}</span>
                 </div>
-                <div class={h.end === null ? 'say bad' : 'say'}>{h.text}</div>
+                <div class={h.bad ? 'say bad' : 'say'}>{h.text}</div>
                 {h.said && (
                   <pre class="said" aria-label="What the script printed">
                     {h.said}

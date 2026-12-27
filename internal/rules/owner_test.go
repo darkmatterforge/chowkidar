@@ -29,7 +29,7 @@ func TestOwnerAndPause(t *testing.T) {
 		{"a paused check hands nothing on", []Check{media, paused(own)}, nil, nil, plex, "p", "paused with Plex"},
 		{"a paused general check holds the apps that rely on it", []Check{paused(media), own}, nil, nil, sonarr, "m", "paused with Media stack"},
 		{"but not an app with its own check", []Check{paused(media), own}, nil, nil, plex, "p", ""},
-		{"pausing the app beats every check", []Check{media, own}, []App{plex}, nil, plex, "p", "you paused this app"},
+		{"pausing the app beats every check", []Check{media, own}, []App{plex}, nil, plex, "p", "paused by hand"},
 		{"the same name on another host carries on", []Check{media}, []App{{"edge", "sonarr"}}, nil, sonarr, "m", ""},
 		{"a check turned off hands on", []Check{off(own), media}, nil, nil, plex, "m", ""},
 		{"the one for the rest gives way, wherever it stands", []Check{rest, media}, nil, nil, plex, "m", ""},

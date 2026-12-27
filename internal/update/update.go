@@ -24,7 +24,7 @@ const (
 	stateKey  = "updates"
 	pullLimit = 30 * time.Minute
 	keepPast  = 10
-	enough    = 3 // good looks in a row, like everywhere else
+	Enough    = 3 // good looks in a row, like everywhere else
 )
 
 // Host is what an update needs from a host.
@@ -460,14 +460,24 @@ func (u *Updater) settle(ctx context.Context, h Host, app string) error {
 		default:
 			good, bad, why = 0, bad+1, in.Why
 		}
-		if good >= enough {
+		u.passed(good)
+		if good >= Enough {
 			return nil
 		}
-		if bad >= enough {
+		if bad >= Enough {
 			break
 		}
 	}
 	return errors.New(why)
+}
+
+// passed lets the page show how far the update under way is.
+func (u *Updater) passed(n int) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.state.Doing != nil {
+		u.state.Doing.Passed = n
+	}
 }
 
 // finish keeps the new container, or puts the old one back.

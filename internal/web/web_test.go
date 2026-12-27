@@ -362,7 +362,7 @@ func TestABackupHoldsEverythingButNoPlainSecret(t *testing.T) {
 func TestTheBellFollowsAMaintenanceWindow(t *testing.T) {
 	day := func(hour int) time.Time { return time.Date(2026, 6, 2, hour, 30, 0, 0, time.UTC) }
 	set := settings.Settings{Windows: []maintenance.Window{{ID: "w", Title: "Backup", Active: true, Everything: true, Strategy: maintenance.WhenCron, Timezone: "UTC", Cron: &maintenance.Cron{Expression: "0 7 * * *", DurationMinutes: 90}, CreatedAt: day(0)}}}
-	for hour, want := range map[int]string{7: "started", 9: "upcoming started ended"} {
+	for hour, want := range map[int]string{7: "began", 9: "upcoming began ended"} {
 		var kinds []string
 		for _, a := range maintained(set, day(hour)) {
 			kinds = append(kinds, a.Kind)

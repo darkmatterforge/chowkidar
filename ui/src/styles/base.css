@@ -21,6 +21,22 @@
   --none: #4b5180;
   --strong: #f4f4ff;
   --on-strong: #161930;
+  /* what happened, and updates: a strong colour, the same as text, and as a soft back */
+  --red: #ff3d6e;
+  --red-text: #ff97b0;
+  --red-soft: #4d2145;
+  --green: #1f8f7f;
+  --green-text: #7ad9cc;
+  --green-soft: #1c3f49;
+  --blue: #4a7fd0;
+  --blue-text: #9cc0ff;
+  --blue-soft: #263a6b;
+  --amber: #ffc861;
+  --amber-text: #ffc861;
+  --amber-soft: #4a3d35;
+  --grey: #5a618f;
+  --grey-text: #b3b8d8;
+  --grey-soft: #262b4d;
   --shade: rgba(6, 8, 26, 0.62);
   --drop: 0 18px 40px rgba(5, 7, 25, 0.45);
 }
@@ -46,6 +62,21 @@
   --none: #b9bed9;
   --strong: #171a36;
   --on-strong: #ffffff;
+  --red: #e0265a;
+  --red-text: #b3103d;
+  --red-soft: #fde3ea;
+  --green: #1f8f7f;
+  --green-text: #0a665d;
+  --green-soft: #dcf1ee;
+  --blue: #3b6fc4;
+  --blue-text: #2350b0;
+  --blue-soft: #dfe8ff;
+  --amber: #f0b43c;
+  --amber-text: #7a4c00;
+  --amber-soft: #fdf0d3;
+  --grey: #6d74a3;
+  --grey-text: #535a80;
+  --grey-soft: #eef0fa;
   --drop: 0 18px 40px rgba(23, 26, 54, 0.2);
 }
 
@@ -240,6 +271,53 @@ b {
   background: var(--up);
 }
 
+/* The one colour of a tile or a card */
+.red {
+  --tone: var(--red);
+  --tone-text: var(--red-text);
+  --tone-soft: var(--red-soft);
+}
+
+.green {
+  --tone: var(--green);
+  --tone-text: var(--green-text);
+  --tone-soft: var(--green-soft);
+}
+
+.blue {
+  --tone: var(--blue);
+  --tone-text: var(--blue-text);
+  --tone-soft: var(--blue-soft);
+}
+
+.amber {
+  --tone: var(--amber);
+  --tone-text: var(--amber-text);
+  --tone-soft: var(--amber-soft);
+}
+
+.grey {
+  --tone: var(--grey);
+  --tone-text: var(--grey-text);
+  --tone-soft: var(--grey-soft);
+}
+
+/* An icon on a tile, in front of something that happened */
+.picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--tone);
+  color: #ffffff;
+}
+
+.picture.amber {
+  color: #241700;
+}
+
 /* Buttons */
 .button {
   display: inline-flex;
@@ -288,6 +366,12 @@ a.button.main:hover {
 .button.red {
   border-color: var(--down);
   color: var(--down-text);
+}
+
+.button.plain {
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--mute);
 }
 
 .button.full {

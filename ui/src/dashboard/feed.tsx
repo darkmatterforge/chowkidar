@@ -4,6 +4,7 @@ import type { JSX } from 'preact';
 import { signal } from '@preact/signals';
 import { activity, clock, hostName, now } from '../lib/live';
 import type { Happening } from '../lib/activity';
+import { Picture } from '../parts/picture';
 import { back, openApp, pickedHosts, slot, slots, slotWords } from './state';
 
 const FIRST = 9;
@@ -23,8 +24,6 @@ export function inSlot(h: Happening): boolean {
   const i = slot.value;
   return i !== null && h.at < slots.value.to(i) && (h.end ?? Infinity) >= slots.value.from(i);
 }
-
-export const markOf = (h: Happening) => (h.sort === 'update' ? 'dot up' : h.sort === 'note' ? 'dot none' : 'dot square down');
 
 export function Feed(): JSX.Element {
   const picked = pickedHosts.value, base = activity.value.filter((h) => (!picked.length || picked.includes(hostName(h.host))) && (!back.value || inSlot(h)));
@@ -59,12 +58,12 @@ export function Feed(): JSX.Element {
           <h3>{day}</h3>
           {list.map((h) => (
             <button key={h.id} type="button" onClick={() => openApp({ host: h.host, name: h.app }, 'Overview')}>
-              <span class="mute time">{clock.value.time(h.at)}</span>
-              <span class={markOf(h)} aria-hidden="true" />
+              <Picture of={h.look} />
               <span class="grow">
                 <strong>{h.app || hostName(h.host)}</strong> {h.title}
-                <span class={h.end === null ? 'say bad' : 'say'}>{h.text}</span>
+                <span class={h.bad ? 'say bad' : 'say'}>{h.text}</span>
               </span>
+              <span class="mute time">{clock.value.time(h.at)}</span>
             </button>
           ))}
         </div>

@@ -62,7 +62,8 @@ describe('uptime', () => {
 describe('activity', () => {
   let id = 0;
   const e = (kind: string, minute: number, more: Partial<Entry> = {}): Entry => ({ id: ++id, at: new Date(minute * 60_000).toISOString(), host: 'local', app: 'sonarr', said: '', check: '', kind, action: '', try: 0, why: '', ...more });
-  const say = (list: Entry[]) => happenings(list).map((h) => `${h.title} | ${h.text}${h.end === null ? ' …' : ''}`);
+  const between = (from: number, to: number) => new Clock('UTC').between(from, to);
+  const say = (list: Entry[]) => happenings(list, between).map((h) => `${h.title} | ${h.text}${h.end === null ? ' …' : ''}`);
   it('tells a problem as one thing', () => {
     const list = [e('failing', 0, { why: 'unhealthy' }), e('fix', 1, { action: 'restart', try: 1 }), e('waiting', 2, { try: 1 }), e('fix', 5, { action: 'restart', try: 2 })];
     expect(say(list)).toEqual(['Health check failing | Restarting it, try 2 …']);
@@ -71,7 +72,7 @@ describe('activity', () => {
   });
   it('keeps what every try of a script printed with its problem', () => {
     const list = [e('failing', 0), e('fix', 1, { action: 'script', try: 1 }), e('waiting', 2, { said: 'one' }), e('fix', 5, { action: 'script', try: 2 }), e('waiting', 6, { said: 'two' }), e('recovered', 9)];
-    expect(happenings(list).map((h) => h.said)).toEqual(['one\n\ntwo']);
+    expect(happenings(list, between).map((h) => h.said)).toEqual(['one\n\ntwo']);
   });
   it('doesn’t say started when the start failed', () => {
     expect(say([e('fix', 0, { action: 'start', why: 'asked for by ashish' }), e('waiting', 1, { why: 'the action failed: port is already allocated', check: 'c1' })])).toEqual(['Start failed, asked for by ashish | Port is already allocated …']);
@@ -79,6 +80,22 @@ describe('activity', () => {
   it('ends with the action when no check follows the app', () => {
     const alone = [e('fix', 0, { action: 'restart', why: 'asked for by ashish', check: '' }), e('waiting', 1, { why: 'the action finished', check: '' })];
     expect(say(alone)).toEqual(['Restarted by ashish | Done']);
+  });
+  it('makes one line of a pause, and doesn’t say stopped again after it', () => {
+    const first = e('stopped', 1), nightly = [0, 1440, 2880].flatMap((m) => [e('paused', m + 420, { why: 'maintenance: Daily Backup' }), e('resumed', m + 510), e('stopped', m + 511)]);
+    expect(say([first, ...nightly.slice(0, 6)])).toEqual(['Paused for Daily Backup | From 07:00 to 08:30, then watched again', 'Paused for Daily Backup | From 07:00 to 08:30, then watched again', 'Stopped | ']);
+    expect(say([e('paused', 0, { why: 'paused with Media' }), e('resumed', 1500)])).toEqual(['Paused with Media | From Thu 1 Jan, 00:00 to Fri 2, 01:00, then watched again']);
+  });
+  it('shows how each thing went', () => {
+    const looks = (list: Entry[]) => happenings(list, between).map((h) => (h.bad ? `${h.look}!` : h.look));
+    const broken = [e('failing', 0), e('fix', 1, { action: 'restart', try: 1 })];
+    expect(looks(broken)).toEqual(['failing!']);
+    expect(looks([...broken, e('recovered', 3)])).toEqual(['recovered']);
+    expect(looks([e('fix', 5, { action: 'start', why: 'asked for by a' }), e('waiting', 6, { why: 'the action failed: no' })])).toEqual(['failed!']);
+    expect(looks([e('went-back', 7), e('updated', 8, { why: 'a:1 to a:2' })])).toEqual(['updated', 'undone']);
+  });
+  it('names the version that was undone', () => {
+    expect(say([e('went-back', 1, { why: 'host:5000/a/plex:1.42: unhealthy' })])).toEqual(['The update to 1.42 was undone | Unhealthy']);
   });
   it('names who asked, and keeps updates apart', () => {
     expect(say([e('fix', 0, { action: 'restart', why: 'asked for by ashish' }), e('recovered', 1), e('updated', 3, { why: 'ghcr.io/a/web:1.0 to ghcr.io/a/web:1.1' })])).toEqual([

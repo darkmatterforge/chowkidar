@@ -113,7 +113,7 @@ func maintained(set settings.Settings, now time.Time) (out []alert) {
 		}
 		began, known := w.LastOccurrence(now)
 		if open := w.IsActive(now); open || recent(began, known) {
-			a := alert{ID: "window " + w.ID + " " + now.Format(time.DateOnly), Kind: "started", Say: "Maintenance started", More: w.Title + " began.", Page: page}
+			a := alert{ID: "window " + w.ID + " " + now.Format(time.DateOnly), Kind: "began", Say: "Maintenance started", More: w.Title + " began.", Page: page}
 			if open {
 				a.More = w.Title + " is on. What it covers is left alone."
 			}

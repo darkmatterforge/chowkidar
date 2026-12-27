@@ -56,10 +56,17 @@ type appView struct {
 	Labels  map[string]string `json:"labels"`
 	Facts   []probe.Fact      `json:"facts"`
 	Update  *update.App       `json:"update"`
-	Doing   bool              `json:"doing"`
+	Doing   *doingView        `json:"doing"` // the update under way
 	Address string            `json:"address"`
 	Keeper  string            `json:"keeper"` // another tool that sets its version
 	Cannot  []string          `json:"cannot"` // actions that can't be done to it
+}
+
+// doingView says which version is going in, and how many health checks it has passed.
+type doingView struct {
+	To     string `json:"to"`
+	Passed int    `json:"passed"`
+	Of     int    `json:"of"`
 }
 
 func when(t time.Time) *time.Time {
@@ -99,7 +106,9 @@ func (s *Server) apps(w http.ResponseWriter, _ *http.Request) error {
 		if u, ok := updates[a.App.Host+"/"+a.App.Name]; ok {
 			v.Update = &u
 		}
-		v.Doing = doing != nil && doing.App == a.App
+		if doing != nil && doing.App == a.App {
+			v.Doing = &doingView{To: doing.To, Passed: doing.Passed, Of: update.Enough}
+		}
 		out = append(out, v)
 	}
 	lost := map[string]bool{}

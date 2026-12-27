@@ -10,7 +10,8 @@ import { flipTheme } from '../lib/screen';
 import { loadSettings } from '../lib/settings';
 import { DAY } from '../lib/time';
 import { attempt } from './controls';
-import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Theme, Tick, Tools, Warn } from './icons';
+import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Theme } from './icons';
+import { Picture } from './picture';
 
 export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentChildren }): JSX.Element {
   const [open, setOpen] = useState(false);
@@ -101,18 +102,6 @@ function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
   );
 }
 
-/** The picture in front of each kind of alert, and its colour. */
-const PICTURES: Record<Alert['kind'], [icon: (p: { size?: number }) => JSX.Element, colour: string]> = {
-  upcoming: [Tools, 'none'],
-  started: [Pause, 'up'],
-  paused: [Pause, 'up'],
-  ended: [Play, 'up'],
-  running: [Tick, 'ok'],
-  release: [Bell, 'warn'],
-  trouble: [Warn, 'warn'],
-  failed: [Cross, 'down'],
-};
-
 function Alerts(p: { close: () => void }): JSX.Element {
   const list = alerts.value;
   const did = (what: { gone?: string[]; read?: string[] }) => attempt(async () => (alerts.value = await api.bell(what)));
@@ -154,12 +143,9 @@ function Alerts(p: { close: () => void }): JSX.Element {
 }
 
 function AlertRow({ alert: a, open, dismiss }: { alert: Alert; open: () => void; dismiss: () => void }): JSX.Element {
-  const [Picture, colour] = PICTURES[a.kind];
   return (
     <div class={`alert ${a.read ? 'read' : ''}`}>
-      <span class={`alert-picture ${colour}`}>
-        <Picture />
-      </span>
+      <Picture of={a.kind} />
       <button type="button" class="alert-words" onClick={open}>
         <strong>{a.title}</strong>
         <span>{a.text}</span>
