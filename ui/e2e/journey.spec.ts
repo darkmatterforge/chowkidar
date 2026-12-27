@@ -26,7 +26,7 @@ test('a check finds containers, and fixes the one that is sick', async ({ page }
   await page.getByLabel('Name', { exact: true }).fill('Everything');
   await page.getByLabel('Names, separated by commas').fill('e2e-');
   await page.getByRole('button', { name: 'Try it now' }).click();
-  await expect(page.getByText('e2e-sick')).toBeVisible();
+  await expect(page.getByRole('main').getByText('e2e-sick')).toBeVisible();
   await page.getByLabel('Check every').fill('5 seconds');
   await page.getByLabel('Wait after each try').fill('5 seconds');
   await page.getByRole('button', { name: 'Add this check' }).click();
