@@ -104,7 +104,7 @@ main.settings.alone {
 }
 
 .panel .field {
-  background: var(--bg);
+  background-color: var(--bg);
 }
 
 .panel.pad {

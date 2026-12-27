@@ -113,7 +113,7 @@
 .move .button,
 .move .button:hover:enabled {
   border-color: currentColor;
-  background: var(--strong);
+  background-color: var(--strong);
   color: var(--on-strong);
 }
 

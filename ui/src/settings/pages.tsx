@@ -481,7 +481,7 @@ function advanced(s: Settings): Block[] {
       ],
     },
     {
-      tab: 'Check defaults',
+      tab: 'Defaults',
       title: 'Default values for new checks',
       rows: [
         { kind: 'length', label: 'Check interval', value: n.every, set: (x) => fresh((y) => (y.every = x)) },
@@ -535,7 +535,7 @@ function advanced(s: Settings): Block[] {
       ],
     },
     {
-      tab: 'Credentials and scripts',
+      tab: 'Shared resources',
       title: 'Shared by checks',
       rows: [
         {
@@ -555,7 +555,7 @@ function advanced(s: Settings): Block[] {
       ],
     },
     {
-      tab: 'Data and logs',
+      tab: 'Data',
       rows: [
         { kind: 'length', label: 'History retention', value: d.keepHistory, set: (x) => data((y) => (y.keepHistory = x)) },
         {
