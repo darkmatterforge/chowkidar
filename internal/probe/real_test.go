@@ -18,7 +18,7 @@ func TestRealDatabases(t *testing.T) {
 		cases map[string]when
 	}{
 		{"postgres", []string{"-e", "POSTGRES_PASSWORD=pw", "postgres:alpine"}, Target{Kind: "postgres", User: "postgres", Password: "pw", Query: "SELECT 41 + 1"}, map[string]when{
-			"healthy": {"connections": "80%", "lag": "30 seconds", "query": "42", "faster": "5 s"}, "over 1%": {"connections": "1%"}, "returned 42, expected 1": {"query": "1"},
+			"healthy": {"connections": "80%", "lag": "30 seconds", "query": "42", "faster": "5 s"}, "above 1%": {"connections": "1%"}, "returned 42, expected 1": {"query": "1"},
 		}},
 		{"mariadb", []string{"-e", "MARIADB_ROOT_PASSWORD=pw", "mariadb:latest"}, Target{Kind: "mysql", User: "root", Password: "pw", Query: "SELECT 41 + 1"}, map[string]when{
 			"healthy": {"connections": "80%", "query": "42"}, "isn't a replica": {"lag": "30 s"}, "returned 42": {"query": "1"},
