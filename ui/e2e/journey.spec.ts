@@ -86,15 +86,15 @@ test('an agent, a registry, a window and a login are added, changed and removed'
     await page.getByLabel('Name', { exact: true }).fill(name);
     await fill(page);
     await page.getByRole('button', { name: button }).click();
-    await expect(page.locator('.item', { hasText: name })).toBeVisible();
-    await page.locator('.item', { hasText: name }).getByRole('link', { name: 'Edit' }).click();
+    await expect(page.locator('tbody tr', { hasText: name })).toBeVisible();
+    await page.locator('tbody tr', { hasText: name }).getByRole('link', { name: 'Edit' }).click();
     await page.getByLabel('Name', { exact: true }).fill(`${name} 2`);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Saved');
     await page.getByRole('button', { name: /^Remove this/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     await toast(page, `${name} 2 is removed`);
-    await expect(page.locator('.item', { hasText: name })).toHaveCount(0);
+    await expect(page.locator('tbody tr', { hasText: name })).toHaveCount(0);
   };
   await add('notifications', 'Add an agent', 'Hook', async (p) => {
     await p.getByRole('radio', { name: /Webhook/ }).click();
