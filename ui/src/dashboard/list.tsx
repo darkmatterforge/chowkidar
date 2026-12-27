@@ -110,7 +110,7 @@ function Group(p: { name: string; apps: App[] }): JSX.Element {
       <button type="button" class="group-head" aria-expanded={open} onClick={show}>
         <Turn />
         <span class="name">{p.name}</span>
-        {open ? <span class="grow" /> : <Strip bars={bars} slots={slots.value.count} height={graph === 'cards' ? 24 : 12} class="grow" />}
+        {!open && <Strip bars={bars} slots={slots.value.count} height={graph === 'cards' ? 24 : 12} class="grow" />}
         <span class={`note ${note.tone}`}>{note.text}</span>
       </button>
       {open && (

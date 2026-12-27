@@ -306,9 +306,14 @@
   }
 }
 
+/* A phone's cards leave only narrow strips of the picture, and its header has no room for the moon */
 @media (max-width: 699px) {
+  .backdrop.faint {
+    opacity: 0.4;
+  }
+
   .faint .orb {
-    left: 47%;
+    display: none;
   }
 }
 

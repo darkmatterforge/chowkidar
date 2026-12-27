@@ -707,13 +707,27 @@ p.nothing {
   margin: 0;
 }
 
-/* The apps. As tiles, closed groups are tiles too, and an open one takes the whole width */
-.groups.as-grid > .group {
-  grid-column: 1 / -1;
+/* The apps. As tiles, closed groups are tiles too; an open one is a frame over the whole width, and the tiles after
+   it fill the places it leaves empty */
+.groups.as-grid {
+  grid-auto-flow: row dense;
+  padding-bottom: 0;
 }
 
-.groups.as-grid {
+.as-grid > .group {
+  grid-column: 1 / -1;
+  padding: 0 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.as-grid > .group .grid {
   padding-bottom: 0;
+}
+
+.as-grid > .group .rest {
+  margin: 6px 0 0;
 }
 
 .tile strong svg {
@@ -753,11 +767,17 @@ p.nothing {
   text-align: left;
 }
 
-.group-head:hover,
 .rest:hover,
 .table button:hover,
 .card > button:first-child:hover {
   background: var(--panel-2);
+}
+
+/* A finger leaves the colour behind on what it last touched */
+@media (hover: hover) {
+  .group-head:hover {
+    background: var(--panel-2);
+  }
 }
 
 .group-head > svg:first-child {
@@ -773,6 +793,10 @@ p.nothing {
   font-size: 15px;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+.group.open .name {
+  flex: 1;
 }
 
 .cards:not([role]) {
