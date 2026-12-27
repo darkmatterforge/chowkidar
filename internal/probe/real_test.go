@@ -18,13 +18,13 @@ func TestRealDatabases(t *testing.T) {
 		cases map[string]when
 	}{
 		{"postgres", []string{"-e", "POSTGRES_PASSWORD=pw", "postgres:alpine"}, Target{Kind: "postgres", User: "postgres", Password: "pw", Query: "SELECT 41 + 1"}, map[string]when{
-			"healthy": {"connections": "80%", "lag": "30 seconds", "query": "42", "faster": "5 s"}, "over 1%": {"connections": "1%"}, "returned 42, not 1": {"query": "1"},
+			"healthy": {"connections": "80%", "lag": "30 seconds", "query": "42", "faster": "5 s"}, "over 1%": {"connections": "1%"}, "returned 42, expected 1": {"query": "1"},
 		}},
 		{"mariadb", []string{"-e", "MARIADB_ROOT_PASSWORD=pw", "mariadb:latest"}, Target{Kind: "mysql", User: "root", Password: "pw", Query: "SELECT 41 + 1"}, map[string]when{
 			"healthy": {"connections": "80%", "query": "42"}, "isn't a replica": {"lag": "30 s"}, "returned 42": {"query": "1"},
 		}},
 		{"redis", []string{"redis:alpine", "redis-server", "--requirepass", "pw", "--maxmemory", "100mb"}, Target{Kind: "redis", Password: "pw"}, map[string]when{
-			"healthy": {"memory": "80%", "evicted": "100"}, "its memory is at": {"memory": "0%"},
+			"healthy": {"memory": "80%", "evicted": "100"}, "memory usage is": {"memory": "0%"},
 		}},
 		{"mongo", []string{"-e", "MONGO_INITDB_ROOT_USERNAME=u", "-e", "MONGO_INITDB_ROOT_PASSWORD=pw", "mongo:latest"}, Target{Kind: "mongo", User: "u", Password: "pw"}, map[string]when{"healthy": {"primary": ""}}},
 	} {
@@ -43,7 +43,7 @@ func TestRealDatabases(t *testing.T) {
 			expect(t, tc.t, tc.cases)
 			tc.t.Password = "wrong"
 			a := ask(t, tc.t)
-			if a.Healthy || a.Why != "it didn't accept the sign-in" {
+			if a.Healthy || a.Why != "authentication failed" {
 				t.Errorf("a wrong password: %+v", a)
 			}
 		})

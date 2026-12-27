@@ -15,7 +15,7 @@ const toast = (page: Page, text: string | RegExp) => expect(page.locator('.toast
 test('an app without a check offers one, already filled in', async ({ page }) => {
   await page.goto('/apps/local/e2e-good');
   await page.getByRole('button', { name: 'Setup' }).click();
-  await page.getByRole('link', { name: 'Add check' }).click();
+  await page.locator('.setup').getByRole('link', { name: 'Add check' }).click();
   await expect(page.getByRole('heading', { name: 'Add check' })).toBeVisible();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('e2e-good');
 });
