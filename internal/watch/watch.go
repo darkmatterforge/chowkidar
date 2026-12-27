@@ -452,9 +452,11 @@ func (w *Watcher) pressSpare(ctx context.Context, a rules.App, action, who strin
 	w.running.Go(func() {
 		actCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
 		defer cancel()
+		why := "the action finished"
 		if _, err := w.Doer.Do(actCtx, a, in.Facts, c, action); err != nil {
-			note(rules.Waiting, "the action failed: "+err.Error())
+			why = "the action failed: " + err.Error()
 		}
+		note(rules.Waiting, why)
 	})
 	return nil
 }

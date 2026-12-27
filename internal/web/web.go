@@ -63,6 +63,7 @@ type Server struct {
 	file     *store.Store
 	parts    Parts
 	who      *sessions
+	guesses  guesses
 	sso      *sso.Desk
 	began    time.Time
 }

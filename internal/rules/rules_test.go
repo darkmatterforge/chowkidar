@@ -217,3 +217,30 @@ func TestResumeGivesFreshTries(t *testing.T) {
 		t.Error("only an app that was given up on")
 	}
 }
+
+// A window every night must not tell every morning what was known the evening before.
+func TestAPauseDoesNotRepeatWhatWasSaid(t *testing.T) {
+	s := newSim(t)
+	s.see(2, StoppedClean, "")
+	for range 3 {
+		s.see(5, StoppedClean, "backup")
+		s.see(5, StoppedClean, "")
+	}
+	if s.got[SawStopped] != 1 || s.r.State != Stopped {
+		t.Errorf("stopped was said %d times, and it is %s", s.got[SawStopped], s.r.State)
+	}
+	s.see(2, Good, "backup")
+	s.see(3, Good, "")
+	s.want(Healthy, 0, 0, 0)
+
+	s = newSim(t)
+	s.see(60, Bad, "")
+	for range 3 {
+		s.see(5, Bad, "backup")
+		s.see(5, CantTell, "")
+		s.see(60, Bad, "")
+	}
+	s.want(NeedsYou, 3, 1, 0)
+	s.see(3, Good, "")
+	s.want(Healthy, 3, 1, 1)
+}

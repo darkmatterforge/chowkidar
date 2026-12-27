@@ -74,7 +74,11 @@ describe('activity', () => {
     expect(happenings(list).map((h) => h.said)).toEqual(['one\n\ntwo']);
   });
   it('doesn’t say started when the start failed', () => {
-    expect(say([e('fix', 0, { action: 'start', why: 'asked for by ashish' }), e('waiting', 1, { why: 'the action failed: port is already allocated' })])).toEqual(['Start failed, asked for by ashish | Port is already allocated …']);
+    expect(say([e('fix', 0, { action: 'start', why: 'asked for by ashish' }), e('waiting', 1, { why: 'the action failed: port is already allocated', check: 'c1' })])).toEqual(['Start failed, asked for by ashish | Port is already allocated …']);
+  });
+  it('ends with the action when no check follows the app', () => {
+    const alone = [e('fix', 0, { action: 'restart', why: 'asked for by ashish', check: '' }), e('waiting', 1, { why: 'the action finished', check: '' })];
+    expect(say(alone)).toEqual(['Restarted by ashish | Done']);
   });
   it('names who asked, and keeps updates apart', () => {
     expect(say([e('fix', 0, { action: 'restart', why: 'asked for by ashish' }), e('recovered', 1), e('updated', 3, { why: 'ghcr.io/a/web:1.0 to ghcr.io/a/web:1.1' })])).toEqual([

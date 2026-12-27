@@ -72,6 +72,8 @@ export function happenings(entries: readonly Entry[]): Happening[] {
       case 'waiting':
         if (now?.asked && e.why.startsWith(FAILED)) now.happening.title = `${ACTIONS[now.action]?.[2] ?? 'That'} failed, asked for by ${now.asked}`;
         if (now) now.happening.text = now.asked ? capital(e.why.replace(FAILED, '')) : `${done(now.action)} ${times(Math.max(now.tries, 1))}, waiting to see if it helped`;
+        // nobody follows an app without a check, so this is where it ends
+        if (now?.asked && !e.check) close(now.happening.title.includes(' failed') ? now.happening.text : 'Done');
         break;
       case 'recovered':
         close(!now?.tries ? 'Came back by itself' : now.asked ? 'Healthy again' : `${done(now.action)}${now.tries === 1 ? ', recovered first time' : ` ${times(now.tries)}, recovered`}`);

@@ -75,6 +75,9 @@ type Record struct {
 	FailingSince time.Time `json:"failingSince,omitzero"`
 	HealthySince time.Time `json:"healthySince,omitzero"`
 	StuckSince   time.Time `json:"stuckSince,omitzero"`
+	// Before is where an app goes back to after a pause or a lost host, when nothing new is
+	// to be said about it: it was stopped, or needed a person, already.
+	Before State `json:"before,omitempty"`
 }
 
 // Mood is what the uptime bars show: up, down, or not measured.
@@ -271,7 +274,7 @@ func pause(r Record, why string) (Record, []Event) {
 		r.Why = why
 		return r, nil
 	}
-	r.State, r.Why, r.HealthySince, r.StuckSince = Paused, why, time.Time{}, time.Time{}
+	r = setAside(r, Paused, why)
 	return r, []Event{{Kind: Held, Why: why, Try: r.Tries}}
 }
 
@@ -279,14 +282,28 @@ func loseSight(r Record, in Reading) (Record, []Event) {
 	if r.State == Unknown {
 		return r, nil
 	}
-	r.State, r.Why, r.HealthySince, r.StuckSince = Unknown, in.Why, time.Time{}, time.Time{}
+	r = setAside(r, Unknown, in.Why)
 	return r, []Event{{Kind: LostSight, Why: in.Why, Try: r.Tries}}
+}
+
+// setAside stops judging an app for a while, and remembers what was already said about it.
+func setAside(r Record, state State, why string) Record {
+	if r.State == Stopped || r.State == NeedsYou {
+		r.Before = r.State
+	}
+	r.State, r.Why, r.HealthySince, r.StuckSince = state, why, time.Time{}, time.Time{}
+	return r
 }
 
 // back returns an app that was paused or out of sight to where it can be judged
 // again: one that was in trouble must still earn its good checks.
 func back(r Record) Record {
-	r.Bad, r.Good, r.Why = 0, 0, ""
+	before := r.Before
+	r.Bad, r.Good, r.Why, r.Before = 0, 0, "", ""
+	if before != "" {
+		r.State = before
+		return r
+	}
 	r.State = Failing
 	if r.FailingSince.IsZero() {
 		r.State = Healthy

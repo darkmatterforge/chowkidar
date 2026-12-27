@@ -23,18 +23,14 @@ const (
 	shortStay  = 12 * time.Hour
 	longStay   = 30 * 24 * time.Hour
 	fewest     = 8 // characters in a password
-	guesses    = 5 // wrong ones in a row before a pause
-	guessPause = time.Minute
 	sessionKey = "signed-in"
 )
 
 // sessions remembers who is signed in, by the hash of their cookie, so the file alone
 // lets nobody in.
 type sessions struct {
-	mu    sync.Mutex
-	In    map[string]session
-	wrong int
-	open  time.Time // when guessing is allowed again
+	mu sync.Mutex
+	In map[string]session
 }
 
 // session is one browser that is signed in.
@@ -97,10 +93,8 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	s.who.mu.Lock()
-	wait := time.Until(s.who.open)
-	s.who.mu.Unlock()
-	if wait > 0 {
+	from := caller(r)
+	if s.guesses.tooMany(from, time.Now()) {
 		return refuse(http.StatusTooManyRequests, "Too many wrong passwords. Try again in a minute.")
 	}
 	set := s.settings.Get().SignIn
@@ -115,16 +109,11 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The password is checked even for a wrong name, so both take as long.
 	wrong := bcrypt.CompareHashAndPassword([]byte(set.Hash.Reveal()), []byte(in.Password))
-	s.who.mu.Lock()
 	if wrong != nil || in.User != set.User {
-		if s.who.wrong++; s.who.wrong >= guesses {
-			s.who.wrong, s.who.open = 0, time.Now().Add(guessPause)
-		}
-		s.who.mu.Unlock()
+		s.guesses.wrong(from, time.Now())
 		return refuse(http.StatusUnauthorized, "That name and password don't go together.")
 	}
-	s.who.wrong = 0
-	s.who.mu.Unlock()
+	s.guesses.right(from)
 	return s.enter(w, r, in.Stay)
 }
 

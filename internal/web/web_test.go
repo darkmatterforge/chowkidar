@@ -177,10 +177,12 @@ func TestNothingWithoutSigningIn(t *testing.T) {
 	r.want(200, "", "GET", "/api/apps", "")
 	r.want(200, "ok", "POST", "/api/sign-out", "")
 	r.want(401, "", "GET", "/api/apps", "")
-	for range guesses {
-		r.ask("POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`)
+	const stranger = "203.0.113.9"
+	for range fewGuesses {
+		r.ask("POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`, "X-Forwarded-For", "10.0.0.1, "+stranger)
 	}
-	r.want(429, "in a minute", "POST", "/api/sign-in", `{"user":"ashish","password":"another password"}`)
+	r.want(429, "in a minute", "POST", "/api/sign-in", `{"user":"ashish","password":"another password"}`, "X-Forwarded-For", stranger)
+	r.want(200, "ok", "POST", "/api/sign-in", `{"user":"ashish","password":"another password"}`) // no stranger keeps the owner out
 }
 
 func TestASessionSurvivesARestart(t *testing.T) {
