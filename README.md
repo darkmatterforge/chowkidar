@@ -48,7 +48,7 @@ To run Chowkidar inside the cluster instead, apply `act.yaml` and then `chowkida
 
 What is different from Docker:
 
-- **Checks only tell you**, until you turn on "Let checks fix things here" for that host. Kubernetes already restarts what crashes.
+- **Checks only notify**, until you turn on "Allow recovery actions" for that host. Kubernetes already restarts what crashes.
 - **Stop** scales an app down to no copies, and Start brings back as many as it had. A DaemonSet can only be restarted.
 - **Updates** wait for you when Argo CD, Flux or Helm sets an app's version, because that tool may put the old one back. You can change this for each host or app.
 - **An update can't copy the data** in an app's volumes first, as it does on Docker. Databases are only updated by themselves when you turn that on.

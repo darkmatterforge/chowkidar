@@ -51,14 +51,14 @@ func TestWebsite(t *testing.T) {
 			"json":     "$.status = ok",
 			"faster":   "5 s",
 		}, "healthy with a number": {"json": "$.n = 7"}, "healthy with a list": {"json": "$.items[0].id = 3"},
-		"answered with status 200": {
+		"status code 200": {
 			"status": "301, 400-499",
-		}, "doesn't contain": {"contains": "nope"}, "$.status is ok, not bad": {"json": "$.status = bad"},
+		}, "doesn't contain": {"contains": "nope"}, "$.status is ok, expected bad": {"json": "$.status = bad"},
 		"is missing": {
 			"json": "$.a.b = 1",
-		}, "needs an =": {"json": "$.a"}, "over 0 ms": {"faster": "0ms"}, "isn't a time": {"faster": "soon"},
+		}, "needs an =": {"json": "$.a"}, "above 0 ms": {"faster": "0ms"}, "isn't a time": {"faster": "soon"},
 	})
-	expect(t, Target{Kind: "http", Address: srv.URL + "/private"}, map[string]when{"status 401": {}})
+	expect(t, Target{Kind: "http", Address: srv.URL + "/private"}, map[string]when{"status code 401": {}})
 	expect(t, Target{Kind: "http", Address: srv.URL + "/private", User: "a", Password: "b"}, map[string]when{"healthy": {}})
 	expect(t, Target{Kind: "http", Address: srv.URL + "/private", Token: "T"}, map[string]when{"healthy": {}})
 	expect(t, Target{Kind: "http", Address: "http://127.0.0.1:1"}, map[string]when{"refused": {}})
@@ -69,7 +69,7 @@ func TestCertificate(t *testing.T) {
 	defer srv.Close()
 	at := strings.TrimPrefix(srv.URL, "https://")
 	expect(t, Target{Kind: "certificate", Address: at}, map[string]when{
-		"healthy": {"cert": "14 days", "name": ""}, "runs out in": {"cert": "99999 days"},
+		"healthy": {"cert": "14 days", "name": ""}, "expires in": {"cert": "99999 days"},
 	})
 	expect(t, Target{Kind: "http", Address: srv.URL}, map[string]when{"certificate": {}}) // not one we trust
 	expect(t, Target{Kind: "http", Address: srv.URL, SkipVerify: true}, map[string]when{"healthy": {"status": "404", "cert": "1 day"}})
@@ -122,7 +122,7 @@ func TestDNS(t *testing.T) {
 		}
 	}()
 	expect(t, Target{Kind: "dns", Address: "home.example.", Server: conn.LocalAddr().String()}, map[string]when{
-		"healthy": {"gives": "192.0.2.10"}, "not 192.0.2.99": {"gives": "192.0.2.99"},
+		"healthy": {"gives": "192.0.2.10"}, "expected 192.0.2.99": {"gives": "192.0.2.99"},
 	})
 	expect(t, Target{Kind: "dns", Address: "home.example.", Record: "SRV"}, map[string]when{"can't be looked up": {}})
 }
@@ -131,7 +131,7 @@ func TestScriptAndHeartbeat(t *testing.T) {
 	expect(
 		t,
 		Target{Kind: "script", Script: "echo disk 71% full; exit 0"},
-		map[string]when{"healthy": {"output": "disk"}, "disk 71% full": {"exit": "2"}, "didn't print": {"output": "x"}},
+		map[string]when{"healthy": {"output": "disk"}, "disk 71% full": {"exit": "2"}, "output doesn't contain": {"output": "x"}},
 	)
 	expect(t, Target{Kind: "script", Script: "echo disk full; exit 1"}, map[string]when{"disk full": {}})
 
@@ -142,7 +142,7 @@ func TestScriptAndHeartbeat(t *testing.T) {
 		Target{Kind: "heartbeat", Last: now.Add(-2 * time.Hour), LastOK: true},
 		map[string]when{"healthy": {"every": "3 hours", "said": ""}, "no signal for": {"every": "1 hour"}},
 	)
-	expect(t, Target{Kind: "heartbeat", Last: now.Add(-time.Minute)}, map[string]when{"said it failed": {"said": ""}})
+	expect(t, Target{Kind: "heartbeat", Last: now.Add(-time.Minute)}, map[string]when{"reported a failure": {"said": ""}})
 	deadline := now.Add(-time.Hour).Format("15:04")
 	expect(t, Target{Kind: "heartbeat", Last: now.Add(-3 * time.Hour)}, map[string]when{"healthy": {"by": deadline}})
 	expect(t, Target{Kind: "heartbeat", Last: now.Add(-49 * time.Hour)}, map[string]when{"no signal since": {"by": deadline}})
@@ -151,7 +151,7 @@ func TestScriptAndHeartbeat(t *testing.T) {
 func TestSlowIsCutOff(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	if a := Ask(ctx, Target{Kind: "script", Script: "sleep 9"}, nil); a.Healthy || !strings.HasPrefix(a.Why, "no answer in") {
+	if a := Ask(ctx, Target{Kind: "script", Script: "sleep 9"}, nil); a.Healthy || !strings.HasPrefix(a.Why, "no response within") {
 		t.Errorf("%+v", a)
 	}
 	if a := Ask(ctx, Target{Kind: "tea"}, nil); a.Healthy || !strings.Contains(a.Why, "tea") {

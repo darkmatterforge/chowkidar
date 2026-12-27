@@ -173,7 +173,7 @@ function Value({ row, id }: { row: Exclude<Row, { kind: 'wide' }>; id: string })
 
 /** Several of a list. None of them can have a meaning of its own. */
 function Many(p: { id: string; value: string[]; options: Option[]; none?: string; set: (v: string[]) => void }): JSX.Element {
-  if (!p.options.length) return <span class="mute">{p.none ?? 'None yet'}</span>;
+  if (!p.options.length) return <span class="mute">{p.none ?? 'None available'}</span>;
   return (
     <div id={p.id} class="many">
       {p.options.map((o) => {

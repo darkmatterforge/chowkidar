@@ -15,7 +15,7 @@ export function SignIn(p: { first: boolean }): JSX.Element {
     [busy, setBusy] = useState(false);
   const send = async (e: Event) => {
     e.preventDefault();
-    if (p.first && password !== again) return setWhy('The two passwords aren’t the same.');
+    if (p.first && password !== again) return setWhy('The passwords don’t match.');
     setBusy(true);
     try {
       await api.signIn(user, password, stay);
@@ -32,9 +32,7 @@ export function SignIn(p: { first: boolean }): JSX.Element {
         <form onSubmit={send}>
           <Mark size={62} />
           <h1>{p.first ? 'Set up Chowkidar' : 'Chowkidar'}</h1>
-          <p class="mute">
-            {p.first ? 'Make the account you’ll sign in with. Next you’ll say what to watch.' : 'Sign in to see how everything is doing.'}
-          </p>
+          <p class="mute">{p.first ? 'Create the administrator account to get started.' : 'Sign in to continue.'}</p>
           <label class="stack">
             Username
             <input
@@ -60,7 +58,7 @@ export function SignIn(p: { first: boolean }): JSX.Element {
           </label>
           {p.first ? (
             <label class="stack">
-              Password again
+              Confirm password
               <input
                 class="field"
                 type="password"
@@ -82,7 +80,7 @@ export function SignIn(p: { first: boolean }): JSX.Element {
             </p>
           )}
           <button type="submit" class="button main" disabled={busy}>
-            {p.first ? 'Make the account' : 'Sign in'}
+            {p.first ? 'Create account' : 'Sign in'}
           </button>
           {!p.first && hello.value?.sso && (
             <a class="button" href={`/api/sso/start?to=${encodeURIComponent(location.pathname + location.search)}`}>

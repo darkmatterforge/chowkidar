@@ -67,7 +67,7 @@ export function Dashboard(): JSX.Element {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
-  if (!loaded.value) return <main class="silent">{problem.value || 'Looking at everything…'}</main>;
+  if (!loaded.value) return <main class="silent">{problem.value || 'Loading…'}</main>;
   if (apps.value.every((a) => isHost(a) && !isBad(a))) return waiting.value ? <Waiting /> : <Empty />;
   const latest = activity.value[0];
   return (
@@ -94,7 +94,7 @@ export function Dashboard(): JSX.Element {
       <Timeline />
       {back.value && (
         <div class="looking-back">
-          <strong>Looking back at {slotWords.value}</strong>
+          <strong>Viewing {slotWords.value}</strong>
           <button type="button" class="button" onClick={() => lookBack(null)}>
             Return to live
           </button>
@@ -117,8 +117,8 @@ export function Dashboard(): JSX.Element {
       {canChange.value && saved.value && !saved.value.settings.checks?.length && (
         <div class="first-check bar blue">
           <div class="grow">
-            <strong>Nothing is being checked yet</strong>
-            <p>These are the apps Chowkidar found. Add a check to have them watched and fixed.</p>
+            <strong>No checks yet</strong>
+            <p>Chowkidar found these apps. Add a check to monitor and recover them.</p>
           </div>
           <a class="button main" {...link('/settings/checks/new')}>
             Add check
@@ -217,7 +217,7 @@ function CheckNow(): JSX.Element {
       type="button"
       class="check-now"
       title="Check everything now"
-      aria-label={`Check everything now. ${words}`}
+      aria-label={`Check all apps now. ${words}`}
       disabled={busy}
       onClick={press}
     >
@@ -236,23 +236,21 @@ function Maintenance(): JSX.Element {
         <div class="maintenance" role="status">
           <Pause />
           <p class="grow">
-            <strong>This copy only watches.</strong> It restarts, updates and sends nothing by itself.
+            <strong>Monitor-only mode.</strong> No automatic restarts, updates or notifications.
           </p>
         </div>
       )}
       {openWindows.value.map((w) => {
-        const what = w.all
-          ? 'Everything'
-          : and([...(w.hosts ?? []).map(hostName), ...(w.checks ?? []).map((c) => checkNames.value[c] ?? c)]);
+        const what = w.all ? 'All apps' : and([...(w.hosts ?? []).map(hostName), ...(w.checks ?? []).map((c) => checkNames.value[c] ?? c)]);
         return (
           <div key={w.id} class="maintenance" role="status">
             <Pause />
             <p class="grow">
-              <strong>{w.name} is on.</strong> {what ?? 'Nothing'} is left alone until it ends.
+              <strong>{w.name} is active.</strong> Paused: {what ?? 'none'}.
             </p>
             {canChange.value && (
               <a class="button" {...link('/settings/maintenance')}>
-                Open maintenance
+                View maintenance
               </a>
             )}
           </div>
@@ -267,10 +265,10 @@ function Waiting(): JSX.Element {
     <main class="empty">
       <h1>Monitoring starts in {plural(waiting.value, 'second')}</h1>
       <p class="mute">
-        Chowkidar gives everything time to boot first.{' '}
+        Chowkidar waits for apps to start first.{' '}
         {canChange.value && (
           <>
-            You can change this wait in <a {...link('/settings/advanced')}>Settings, Advanced</a>.
+            To change the delay, go to <a {...link('/settings/advanced')}>Settings, Advanced</a>.
           </>
         )}
       </p>
@@ -281,10 +279,10 @@ function Waiting(): JSX.Element {
 function Empty(): JSX.Element {
   return (
     <main class="empty">
-      <h1>Nothing to watch yet</h1>
+      <h1>No apps found</h1>
       <p class="mute">
-        Chowkidar found no apps.{' '}
-        {canChange.value ? 'Check that it can reach your hosts, or add something else to watch.' : 'Ask whoever looks after it.'}
+        No containers were found on your hosts.{' '}
+        {canChange.value ? 'Check the host connections, or add another type of check.' : 'Contact your administrator.'}
       </p>
       {canChange.value && (
         <div class="ends">

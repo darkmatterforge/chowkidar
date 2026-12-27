@@ -109,10 +109,10 @@ describe('activity', () => {
       e('waiting', 2, { try: 1 }),
       e('fix', 5, { action: 'restart', try: 2 }),
     ];
-    expect(say(list)).toEqual(['Health check failing | Restarting it, try 2 …']);
+    expect(say(list)).toEqual(['Health check failing | Restarting, attempt 2 …']);
     expect(say([...list, e('recovered', 12)])).toEqual(['Health check failing | Restarted twice, recovered, after 12 min']);
     expect(say([...list, e('gave-up', 12, { why: '3 tries didn’t help' })])).toEqual([
-      'Health check failing | Needs you: 3 tries didn’t help …',
+      'Health check failing | Action required: 3 tries didn’t help …',
     ]);
   });
   it('keeps what every try of a script printed with its problem', () => {
@@ -132,14 +132,14 @@ describe('activity', () => {
         e('fix', 0, { action: 'start', why: 'asked for by ashish' }),
         e('waiting', 1, { why: 'the action failed: port is already allocated', check: 'c1' }),
       ]),
-    ).toEqual(['Start failed, asked for by ashish | Port is already allocated …']);
+    ).toEqual(['Start failed, requested by ashish | Port is already allocated …']);
   });
   it('ends with the action when no check follows the app', () => {
     const alone = [
       e('fix', 0, { action: 'restart', why: 'asked for by ashish', check: '' }),
       e('waiting', 1, { why: 'the action finished', check: '' }),
     ];
-    expect(say(alone)).toEqual(['Restarted by ashish | Done']);
+    expect(say(alone)).toEqual(['Restarted by ashish | Completed']);
   });
   it('makes one line of a pause, and doesn’t say stopped again after it', () => {
     const first = e('stopped', 1),
@@ -149,12 +149,12 @@ describe('activity', () => {
         e('stopped', m + 511),
       ]);
     expect(say([first, ...nightly.slice(0, 6)])).toEqual([
-      'Paused for Daily Backup | From 07:00 to 08:30, then watched again',
-      'Paused for Daily Backup | From 07:00 to 08:30, then watched again',
+      'Paused for Daily Backup | From 07:00 to 08:30, monitoring resumed',
+      'Paused for Daily Backup | From 07:00 to 08:30, monitoring resumed',
       'Stopped | ',
     ]);
     expect(say([e('paused', 0, { why: 'paused with Media' }), e('resumed', 1500)])).toEqual([
-      'Paused with Media | From Thu 1 Jan, 00:00 to Fri 2, 01:00, then watched again',
+      'Paused with Media | From Thu 1 Jan, 00:00 to Fri 2, 01:00, monitoring resumed',
     ]);
   });
   it('shows how each thing went', () => {
@@ -168,7 +168,7 @@ describe('activity', () => {
     expect(looks([e('went-back', 7), e('updated', 8, { why: 'a:1 to a:2' })])).toEqual(['updated', 'undone']);
   });
   it('names the version that was undone', () => {
-    expect(say([e('went-back', 1, { why: 'host:5000/a/plex:1.42: unhealthy' })])).toEqual(['The update to 1.42 was undone | Unhealthy']);
+    expect(say([e('went-back', 1, { why: 'host:5000/a/plex:1.42: unhealthy' })])).toEqual(['Update to 1.42 rolled back | Unhealthy']);
   });
   it('names who asked, and keeps updates apart', () => {
     expect(
@@ -177,7 +177,7 @@ describe('activity', () => {
         e('recovered', 1),
         e('updated', 3, { why: 'ghcr.io/a/web:1.0 to ghcr.io/a/web:1.1' }),
       ]),
-    ).toEqual(['Updated from 1.0 to 1.1 | Passed its health checks', 'Restarted by ashish | Healthy again']);
+    ).toEqual(['Updated from 1.0 to 1.1 | Health checks passed', 'Restarted by ashish | Healthy again']);
   });
 });
 

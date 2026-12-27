@@ -1,4 +1,4 @@
-// Everything that happened, across all apps.
+// Activity, across all apps.
 
 import { signal } from '@preact/signals';
 import type { JSX } from 'preact';
@@ -12,7 +12,7 @@ const STEP = 10;
 
 const KINDS: Record<string, (h: Happening) => boolean> = {
   All: () => true,
-  'Still going': (h) => h.end === null,
+  Ongoing: (h) => h.end === null,
   Problems: (h) => h.sort === 'problem',
   Updates: (h) => h.sort === 'update',
 };
@@ -36,11 +36,11 @@ export function Feed(): JSX.Element {
   }
   return (
     <div class="feed">
-      <h2>Everything that happened</h2>
+      <h2>Activity</h2>
       <p class="mute">
         {back.value
           ? `During ${slotWords.value}`
-          : `${picked.join(' and ') || 'Every app'}, last 90 days. Pick an app to see only its own.`}
+          : `${picked.join(' and ') || 'All apps'}, last 90 days. Select an app to see its own activity.`}
       </p>
       <div role="group" aria-label="Kind of activity" class="pills">
         {Object.keys(KINDS).map((k) => (
@@ -48,7 +48,7 @@ export function Feed(): JSX.Element {
             key={k}
             type="button"
             aria-pressed={k === kind.value}
-            class={k === 'Still going' ? 'bad' : ''}
+            class={k === 'Ongoing' ? 'bad' : ''}
             onClick={() => {
               kind.value = k;
               count.value = FIRST;
@@ -58,7 +58,7 @@ export function Feed(): JSX.Element {
           </button>
         ))}
       </div>
-      {!hits.length && <p class="mute gap">Nothing happened here. {back.value ? 'Try another moment, or show all.' : ''}</p>}
+      {!hits.length && <p class="mute gap">No activity{back.value ? ' at this time' : ''}.</p>}
       {[...days].map(([day, list]) => (
         <div key={day} class="day">
           <h3>{day}</h3>

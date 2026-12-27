@@ -90,7 +90,7 @@ func Owner(checks []Check, a App, f Facts) (Check, bool) {
 func HeldBy(a App, owner Check, pausedApps []App, open []Window) string {
 	switch {
 	case slices.Contains(pausedApps, a):
-		return "paused by hand"
+		return "paused manually"
 	case owner.Paused:
 		return "paused with " + owner.Name
 	}

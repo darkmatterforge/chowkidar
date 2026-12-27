@@ -68,9 +68,9 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
       </header>
       {outdated.value && (
         <div class="outdated" role="status">
-          <span>Chowkidar was updated while this page was open.</span>
+          <span>A new version of Chowkidar has been installed.</span>
           <button type="button" class="button" onClick={() => location.reload()}>
-            Load the new pages
+            Reload
           </button>
         </div>
       )}
@@ -95,7 +95,7 @@ function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
   return (
     <div class="alert-actions">
       {a.paused ? (
-        <button type="button" class="button" onClick={() => until(null, 'It can send again.')}>
+        <button type="button" class="button" onClick={() => until(null, 'Agent resumed.')}>
           <Play />
           Resume
         </button>
@@ -146,7 +146,7 @@ function Alerts(p: { close: () => void }): JSX.Element {
         </button>
       </div>
       <div class="alerts-list">
-        {!list.length && <p class="mute">Nothing needs you.</p>}
+        {!list.length && <p class="mute">No alerts.</p>}
         {parts.map(
           (part) =>
             part.list.length > 0 && (

@@ -37,9 +37,9 @@ func TestADomainWarnsBeforeItRunsOut(t *testing.T) {
 	})
 	r := &registries{list: srv.URL + "/list", names: map[string]registered{}}
 	for address, want := range map[string]string{
-		"https://www.fine.com/shop": "", "soon.com": "soon.com runs out in 10 days", "gone.com": "gone.com has run out",
-		"nobody.com": "nobody has registered nobody.com", "silent.com": "the registry doesn't say when silent.com runs out",
-		"shop.co.nz": "the registry of .nz doesn't say when its names run out", "com": `"com" isn't a domain name`,
+		"https://www.fine.com/shop": "", "soon.com": "soon.com expires in 10 days", "gone.com": "gone.com has expired",
+		"nobody.com": "nobody.com isn't registered", "silent.com": "the registry doesn't publish the expiry date of silent.com",
+		"shop.co.nz": "the registry of .nz doesn't publish expiry dates", "com": `"com" isn't a domain name`,
 	} {
 		s := &seen{expect: map[string]string{"registered": "30 days"}}
 		got := ""

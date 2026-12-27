@@ -15,13 +15,13 @@ function lanes() {
   const picked = pickedHosts.value;
   return [ALL, ...hosts.value].map((id) => {
     const mine = apps.value.filter((a) => !id || a.host === id),
-      name = id ? (phone.value && id === OUTSIDE ? 'Others' : hostName(id)) : 'All hosts';
+      name = id ? (phone.value && id === OUTSIDE ? 'External' : hostName(id)) : 'All hosts';
     const on = id ? picked.includes(hostName(id)) : !picked.length,
       red = mine.filter(hurt).length,
       orange = mine.filter(flagged).length - red;
     const away = !!id && lost.value[id] && !back.value;
     const note = away
-      ? 'Can’t be reached'
+      ? 'Unreachable'
       : red
         ? `${red} ${back.value ? 'went down' : 'failing'}`
         : orange
@@ -118,7 +118,7 @@ export function Timeline(): JSX.Element {
           </div>
         </div>
         <div class="flag-row">
-          {!back.value && <span class="mute">{phone.value ? `${step}, drag to see` : 'Drag along the timeline to see any moment'}</span>}
+          {!back.value && <span class="mute">{phone.value ? `${step}, drag to view` : 'Drag along the timeline to view past status'}</span>}
           <span class="flag" style={{ left: `${place}%`, transform: `translateX(-${place}%)` }}>
             {slotWords.value}
           </span>
@@ -164,17 +164,17 @@ export function Timeline(): JSX.Element {
         </span>
         <span>
           <i class="down" />
-          Something down, taller is more
+          Failing, height shows how many
         </span>
         <span>
           <i class="none" />
-          Not measured, or paused
+          Not monitored or paused
         </span>
         <span>
           <svg width="10" height="9" viewBox="0 0 10 9" aria-hidden="true">
             <path d="M5 0l5 9H0z" fill="var(--up)" />
           </svg>
-          Image updated
+          Update installed
         </span>
       </div>
     </section>

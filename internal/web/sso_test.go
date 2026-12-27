@@ -118,7 +118,7 @@ func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 
 	r.useSSO(idp.URL, "", "admins") // someone who calls themselves Admins isn't in that group
 	r.want(200, `"sso":"authentik"`, "GET", "/api/hello", "")
-	r.want(403, "nobody has let you in", "GET", "/api/sso/start", "")
+	r.want(403, "have access to Chowkidar", "GET", "/api/sso/start", "")
 	r.want(401, "Sign in", "GET", "/api/apps", "")
 	if n := len(r.keep.Get().SignIn.People); n != 1 {
 		t.Errorf("%d people, but nobody new came in", n)
@@ -128,7 +128,7 @@ func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 	r.want(200, "url=/apps/local/plex", "GET", "/api/sso/start?to=/apps/local/plex", "")
 	r.want(200, `"may":"look"`, "GET", "/api/hello", "")
 	r.want(200, "plex", "GET", "/api/apps", "")
-	r.want(403, "may not", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
+	r.want(403, "have permission", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
 
 	person["preferred_username"], person["groups"] = "Boss", []string{"family", "admins"}
 	r.want(200, "Signed in", "GET", "/api/sso/start", "")
@@ -165,16 +165,16 @@ func TestSomeoneTurnedOffStaysOut(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/sign-out", "")
 	r.useSSO(signInServer(t, map[string]any{"name": "Guest"}).URL, settings.Readers)
 	r.want(200, "Signed in", "GET", "/api/sso/start", "")
-	r.want(400, "without a password", "POST", "/api/password", `{"now":"x","next":"long enough"}`)
+	r.want(400, "use a password", "POST", "/api/password", `{"now":"x","next":"long enough"}`)
 	_ = r.keep.Change(t.Context(), func(s *settings.Settings) error { s.SignIn.People[1].Off = true; return nil })
 	r.want(401, "Sign in", "GET", "/api/apps", "")
-	r.want(403, "nobody has let you in", "GET", "/api/sso/start", "")
+	r.want(403, "have access to Chowkidar", "GET", "/api/sso/start", "")
 }
 
 func TestSingleSignOnCantBeForged(t *testing.T) {
 	r := newRig(t)
-	r.want(404, "isn't set up", "GET", "/api/sso/start", "")
-	r.want(403, "wasn&#39;t started in this browser", "GET", "/api/sso/back?code=C&state=S", "")
+	r.want(404, "isn't configured", "GET", "/api/sso/start", "")
+	r.want(403, "started in another browser", "GET", "/api/sso/back?code=C&state=S", "")
 	for to, want := range map[string]string{"/settings": "/settings", "//evil.example": "/", "https://evil.example": "/", `/\evil.example`: "/", "javascript:alert(1)": "/", "": "/"} {
 		if got := local(to); got != want {
 			t.Errorf("%q goes to %q", to, got)
@@ -203,12 +203,12 @@ func TestAKeyDoesOnlyWhatItMay(t *testing.T) {
 
 	const restart = `{"host":"local","app":"plex","action":"restart"}`
 	r.want(200, "plex", "GET", "/api/apps", "", "Authorization", look)
-	r.want(403, "may not", "POST", "/api/act", restart, "Authorization", look)
+	r.want(403, "have permission", "POST", "/api/act", restart, "Authorization", look)
 	r.want(200, "ok", "POST", "/api/act", restart, "Authorization", act)
 	<-r.did
 	r.want(200, "asked for by the key Home Assistant act", "GET", "/api/history", "", "Authorization", look)
 	for _, path := range []string{"/api/settings", "/api/backup"} {
-		r.want(403, "may not", "GET", path, "", "Authorization", act)
+		r.want(403, "have permission", "GET", path, "", "Authorization", act)
 	}
 	r.want(401, "Sign in", "GET", "/api/apps", "", "Authorization", "Bearer wrong")
 

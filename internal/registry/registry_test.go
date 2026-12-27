@@ -118,7 +118,7 @@ func TestTrySignsIn(t *testing.T) {
 	}
 	bad := good
 	bad.Password = "no"
-	if err := Try(t.Context(), srv.URL, bad, &http.Transport{}); err == nil || !strings.Contains(err.Error(), "didn't accept") {
+	if err := Try(t.Context(), srv.URL, bad, &http.Transport{}); err == nil || !strings.Contains(err.Error(), "authentication failed") {
 		t.Error(err)
 	}
 	good.SkipVerify = false

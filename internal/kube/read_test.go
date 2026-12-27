@@ -52,26 +52,26 @@ func TestReading(t *testing.T) {
 		want      rules.Result
 		why       string
 	}{
-		{"all ready", `{"spec":{"replicas":2},"status":{"readyReplicas":2,"replicas":2,"updatedReplicas":2}}`, []string{ready, ready}, rules.Good, "2 of 2 copies ready"},
+		{"all ready", `{"spec":{"replicas":2},"status":{"readyReplicas":2,"replicas":2,"updatedReplicas":2}}`, []string{ready, ready}, rules.Good, "2 of 2 replicas ready"},
 		{"one by default", `{"spec":{},"status":{"readyReplicas":1}}`, []string{ready}, rules.Good, "1 of 1"},
-		{"scaled down", `{"spec":{"replicas":0}}`, nil, rules.StoppedClean, "no copies"},
+		{"scaled down", `{"spec":{"replicas":0}}`, nil, rules.StoppedClean, "scaled to zero"},
 		{"crash loop", `{` + one + `}`, []string{waiting("CrashLoopBackOff", crash)}, rules.Restarting, "it crashed with code 1, 7 times"},
 		{"between two crashes", `{` + one + `}`, []string{`{"status":{"phase":"Running","containerStatuses":[{"restartCount":5,"state":{"terminated":{"exitCode":3}}}]}}`}, rules.Restarting, "it crashed with code 3, 6 times"},
 		{"set up, and now starting", `{` + one + `}`, []string{`{"metadata":{"creationTimestamp":"` + ago(time.Second) + `"},"status":{"initContainerStatuses":[{"state":{"terminated":{"exitCode":0}}}],"containerStatuses":[{"state":{"waiting":{"reason":"PodInitializing"}}}]}}`}, rules.Starting, "0 of 1"},
 		{"making room for a new one", `{` + one + `}`, []string{`{"metadata":{"deletionTimestamp":"` + ago(-20*time.Second) + `"}}`}, rules.Starting, "0 of 1"},
 		{"on a node that is lost", `{` + one + `}`, []string{`{"metadata":{"deletionTimestamp":"` + ago(time.Hour) + `"}}`}, rules.Bad, "0 of 1"},
-		{"just changed", `{"metadata":{"generation":3},` + one + `,"status":{"observedGeneration":2,"readyReplicas":1}}`, []string{ready}, rules.Starting, "taking in a change"},
+		{"just changed", `{"metadata":{"generation":3},` + one + `,"status":{"observedGeneration":2,"readyReplicas":1}}`, []string{ready}, rules.Starting, "rolling out"},
 		{"out of memory", `{` + one + `}`, []string{waiting("CrashLoopBackOff", `"terminated":{"exitCode":137,"reason":"OOMKilled"}`)}, rules.Restarting, "ran out of memory"},
 		{"up for a moment between crashes", `{` + one + `,"status":{"readyReplicas":1,"replicas":1,"updatedReplicas":1}}`, []string{running(5*time.Second, "4", isUp, crash)}, rules.Restarting, "crashed"},
 		{"up again for good", `{` + one + `,"status":{"readyReplicas":1,"replicas":1,"updatedReplicas":1}}`, []string{running(5*time.Minute, "4", isUp, crash)}, rules.Good, "1 of 1"},
 		{"no image", `{` + one + `}`, []string{waiting("ImagePullBackOff", "")}, rules.Bad, "image can't be downloaded"},
-		{"no room", `{` + one + `}`, []string{`{"status":{"phase":"Pending","conditions":[{"type":"PodScheduled","status":"False","reason":"Unschedulable","message":"0/3 nodes are available"}]}}`}, rules.Bad, "no node can take it, 0/3"},
+		{"no room", `{` + one + `}`, []string{`{"status":{"phase":"Pending","conditions":[{"type":"PodScheduled","status":"False","reason":"Unschedulable","message":"0/3 nodes are available"}]}}`}, rules.Bad, "no node available, 0/3"},
 		{"new", `{` + one + `}`, []string{running(20*time.Second, "0", "", "")}, rules.Starting, "0 of 1"},
 		{"never ready", `{` + one + `}`, []string{running(time.Hour, "0", "", "")}, rules.Bad, "0 of 1"},
 		{"slow by its own word", `{"spec":{"replicas":1,"template":{"spec":{"containers":[{"startupProbe":{"periodSeconds":10,"failureThreshold":60}}]}}}}`, []string{running(8*time.Minute, "0", "", "")}, rules.Starting, "0 of 1"},
 		{"half", `{"spec":{"replicas":2},"status":{"readyReplicas":1}}`, []string{ready, running(time.Hour, "0", "", "")}, rules.Bad, "1 of 2"},
 		{"not allowed more", `{` + one + `,"status":{"conditions":[{"type":"ReplicaFailure","status":"True","message":"exceeded quota"}]}}`, nil, rules.Bad, "exceeded quota"},
-		{"a new version that doesn't start", `{` + one + `,"status":{"readyReplicas":1,"replicas":2,"updatedReplicas":1,"conditions":[{"type":"Progressing","status":"False","reason":"ProgressDeadlineExceeded"}]}}`, []string{ready, waiting("ErrImagePull", "")}, rules.Bad, "new version doesn't start: its image can't"},
+		{"a new version that doesn't start", `{` + one + `,"status":{"readyReplicas":1,"replicas":2,"updatedReplicas":1,"conditions":[{"type":"Progressing","status":"False","reason":"ProgressDeadlineExceeded"}]}}`, []string{ready, waiting("ErrImagePull", "")}, rules.Bad, "new version doesn't start: the image can't"},
 		{"a pod on its way out", `{` + one + `,"status":{"readyReplicas":1}}`, []string{ready, `{"metadata":{"deletionTimestamp":"` + ago(0) + `"},"status":{"containerStatuses":[{"state":{"waiting":{"reason":"ErrImagePull"}}}]}}`}, rules.Good, "1 of 1"},
 	} {
 		w := parse[workload](t, tc.app)
@@ -86,7 +86,7 @@ func TestReading(t *testing.T) {
 	}
 	w := parse[workload](t, `{"status":{"desiredNumberScheduled":3,"numberReady":3}}`)
 	w.kind = daemonSet
-	if got := reading(w, nil, now); got.Result != rules.Good || got.Why != "3 of 3 copies ready" {
+	if got := reading(w, nil, now); got.Result != rules.Good || got.Why != "3 of 3 replicas ready" {
 		t.Errorf("%+v", got)
 	}
 }

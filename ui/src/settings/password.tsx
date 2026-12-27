@@ -20,10 +20,10 @@ function Form({ close }: { close: () => void }): JSX.Element {
     [why, setWhy] = useState('');
   const send = async (e: Event) => {
     e.preventDefault();
-    if (next !== again) return setWhy('The two new passwords aren’t the same.');
+    if (next !== again) return setWhy('The new passwords don’t match.');
     try {
       await api.password(now, next);
-      say('The password is changed.');
+      say('Password changed.');
       close();
     } catch (x) {
       setWhy((x as Error).message);
@@ -36,11 +36,11 @@ function Form({ close }: { close: () => void }): JSX.Element {
     </label>
   );
   return (
-    <Dialog title="Change the password" close={close} small>
+    <Dialog title="Change password" close={close} small>
       <form onSubmit={send}>
-        {box('Password now', now, setNow, 'current-password')}
+        {box('Current password', now, setNow, 'current-password')}
         {box('New password', next, setNext, 'new-password')}
-        {box('New password again', again, setAgain, 'new-password')}
+        {box('Confirm new password', again, setAgain, 'new-password')}
         {why && (
           <p role="alert" class="wrong">
             {why}
@@ -51,7 +51,7 @@ function Form({ close }: { close: () => void }): JSX.Element {
             Cancel
           </button>
           <button type="submit" class="button main">
-            Change it
+            Change password
           </button>
         </div>
       </form>

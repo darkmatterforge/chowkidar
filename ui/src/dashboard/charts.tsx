@@ -30,10 +30,10 @@ export function Charts({ app }: { app: App }): JSX.Element | null {
       here = false;
     };
   }, [app.host, app.name, hours, minute]);
-  if (rows.length < 2) return <p class="mute small">Charts appear once there is an hour or so to draw.</p>;
+  if (rows.length < 2) return <p class="mute small">Charts appear after about an hour of monitoring.</p>;
   if (app.kind)
     return (
-      <Chart title="Time to answer" points={rows.map((r) => [r[0], r[1]])} say={(v) => `${v < 10 ? v.toFixed(1) : Math.round(v)} ms`} />
+      <Chart title="Response time" points={rows.map((r) => [r[0], r[1]])} say={(v) => `${v < 10 ? v.toFixed(1) : Math.round(v)} ms`} />
     );
   return (
     <>

@@ -12,11 +12,11 @@ import { stretches } from './state';
 import { goBack, NewVersion } from './update';
 
 const RULES = options({
-  '': 'As in Settings',
-  install: 'Install it by itself',
-  ask: 'Ask me first',
-  tell: 'Only tell me',
-  ignore: 'Don’t look for any',
+  '': 'Default',
+  install: 'Install automatically',
+  ask: 'Ask for approval',
+  tell: 'Notify only',
+  ignore: 'Don’t check',
 });
 
 export function Versions({ app }: { app: App }): JSX.Element {
@@ -48,12 +48,12 @@ export function Versions({ app }: { app: App }): JSX.Element {
       <NewVersion app={app} />
       {canChange.value && (
         <label class="inline">
-          <strong>When there’s a new version</strong>
+          <strong>When an update is available</strong>
           <Select value={rule} options={RULES} pick={pick} />
         </label>
       )}
       <div>
-        <h3>How each version has run</h3>
+        <h3>Version history</h3>
         {runs.map((r, i) => {
           const from = r.from ?? now.value - 90 * DAY,
             n = outages(list, from, r.to);
@@ -62,7 +62,7 @@ export function Versions({ app }: { app: App }): JSX.Element {
               <div class="wide">
                 <strong>{shortImage(r.image)}</strong>
                 <span class="mute">
-                  {r.from ? `From ${c.when(r.from, now.value)}` : i ? `Until ${c.when(r.to, now.value)}` : 'Since Chowkidar has known it'}
+                  {r.from ? `From ${c.when(r.from, now.value)}` : i ? `Until ${c.when(r.to, now.value)}` : 'Since monitoring began'}
                 </span>
               </div>
               <div>
@@ -75,13 +75,13 @@ export function Versions({ app }: { app: App }): JSX.Element {
               </div>
               <div class="last">
                 {i === 0 ? (
-                  <strong class="note good">Running now</strong>
+                  <strong class="note good">Current</strong>
                 ) : (
                   canAct.value &&
                   i <= 3 &&
                   !u?.fixed && (
                     <button type="button" class="button" onClick={() => goBack(app, r.back, r.image)}>
-                      Go back to it
+                      Roll back
                     </button>
                   )
                 )}
@@ -91,7 +91,7 @@ export function Versions({ app }: { app: App }): JSX.Element {
         })}
       </div>
       <p class="mute small">
-        An update keeps the old version until the new one passes 3 health checks. If it doesn’t, the old one goes back by itself.
+        The previous version is kept until the new one passes 3 health checks. If it doesn’t, the update is rolled back automatically.
       </p>
     </div>
   );

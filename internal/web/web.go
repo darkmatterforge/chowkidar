@@ -103,9 +103,9 @@ func (s *Server) Handler() http.Handler {
 		open(pattern, func(w http.ResponseWriter, r *http.Request) error {
 			switch v := s.visitor(r); {
 			case v.May == "":
-				return refuse(http.StatusUnauthorized, "Sign in first.")
+				return refuse(http.StatusUnauthorized, "Sign in to continue.")
 			case !slices.Contains(enough, v.May):
-				return refuse(http.StatusForbidden, "You may not do that.")
+				return refuse(http.StatusForbidden, "You don't have permission to do this.")
 			}
 			return h(w, r)
 		})
@@ -118,7 +118,7 @@ func (s *Server) Handler() http.Handler {
 	people := func(pattern string, h handler) {
 		looks(pattern, func(w http.ResponseWriter, r *http.Request) error {
 			if s.visitor(r).Key {
-				return refuse(http.StatusForbidden, "A key may not do that.")
+				return refuse(http.StatusForbidden, "This API key doesn't have permission to do this.")
 			}
 			return h(w, r)
 		})
@@ -170,7 +170,7 @@ func guard(next http.Handler) http.Handler {
 		)
 		if from := r.Header.Get("Origin"); from != "" && r.Method != http.MethodGet && !strings.HasPrefix(r.URL.Path, "/beat/") {
 			if u, err := url.Parse(from); err != nil || u.Host != r.Host {
-				http.Error(w, "This came from another site.", http.StatusForbidden)
+				http.Error(w, "Requests from other sites aren't allowed.", http.StatusForbidden)
 				return
 			}
 		}
@@ -200,7 +200,7 @@ func (s *Server) wrap(h handler) http.Handler {
 			return
 		default:
 			s.parts.Log.Error("could not answer", "path", r.URL.Path, "err", err)
-			no = refusal{http.StatusInternalServerError, []string{"Something went wrong here. The log says what."}}
+			no = refusal{http.StatusInternalServerError, []string{"An internal error occurred. See the log for details."}}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(no.code)
@@ -218,9 +218,9 @@ func read(r *http.Request, into any) error {
 	d.DisallowUnknownFields()
 	if err := d.Decode(into); err != nil {
 		if errors.Is(err, io.EOF) {
-			return refuse(http.StatusBadRequest, "Nothing was sent.")
+			return refuse(http.StatusBadRequest, "The request is empty.")
 		}
-		return refuse(http.StatusBadRequest, fmt.Sprintf("That can't be read: %v.", err))
+		return refuse(http.StatusBadRequest, fmt.Sprintf("The request is invalid: %v.", err))
 	}
 	return nil
 }

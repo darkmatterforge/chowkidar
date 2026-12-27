@@ -205,41 +205,41 @@ func (s SignIn) problems(f *findings) {
 	groups, names := map[string]bool{}, map[string]bool{}
 	for _, g := range s.Groups {
 		f.say(g.Name == "", "Give every group of users a name.")
-		f.say(groups[g.ID] || g.ID == "", "Two groups of users share the ID %q.", g.ID)
+		f.say(groups[g.ID] || g.ID == "", "Two user groups share the ID %q.", g.ID)
 		f.oneOf("What "+g.Name+" may do", g.May, levels...)
 		groups[g.ID] = true
 	}
 	admin := false
 	for _, p := range s.People {
-		f.say(p.Name == "", "Give everyone a name.")
-		f.say(!groups[p.Group], "%s is in a group that isn't there any more. Move its users to another group first.", p.Name)
+		f.say(p.Name == "", "Each user needs a username.")
+		f.say(!groups[p.Group], "%s is in a group that no longer exists. Move its users to another group first.", p.Name)
 		if p.Hash == "" && p.Issuer != "" {
 			continue
 		}
 		name := strings.ToLower(p.Name)
-		f.say(names[name], "Two people are both called %s.", p.Name)
+		f.say(names[name], "The username %s is already in use.", p.Name)
 		f.say(p.Hash == "", "%s needs a password.", p.Name)
 		names[name] = true
 		admin = admin || s.May(p, nil) == MayAll
 	}
 	f.say(
 		!s.Off && len(s.People) > 0 && !admin,
-		"Someone with a password must be able to do everything, or nobody could change the settings if your sign-in server is away.",
+		"At least one user with a password needs full access, so that settings stay available when the identity provider is offline.",
 	)
 	s.SSO.problems(f, groups)
 	for _, k := range s.Keys {
-		f.say(k.Name == "", "Give every key a name.")
+		f.say(k.Name == "", "Each API key needs a name.")
 		f.oneOf("What the key "+k.Name+" may do", k.May, MayLook, MayAct)
 	}
 }
 
 func (s SSO) problems(f *findings, groups map[string]bool) {
-	f.say(s.Newcomer != "" && !groups[s.Newcomer], "The default group for new users isn't there any more.")
+	f.say(s.Newcomer != "" && !groups[s.Newcomer], "The default group for new users no longer exists.")
 	if !s.On {
 		return
 	}
-	f.say(!isPage(s.Issuer), "Single sign-on needs the address of your sign-in server, starting with https://.")
-	f.say(s.ClientID == "", "Single sign-on needs the client ID your sign-in server gave you.")
+	f.say(!isPage(s.Issuer), "Single sign-on needs an issuer URL that starts with https://.")
+	f.say(s.ClientID == "", "Single sign-on needs a client ID.")
 }
 
 // GroupsClaim is where the sign-in server lists someone's groups.

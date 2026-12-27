@@ -37,19 +37,19 @@ func TestDefaultsMakeSense(t *testing.T) {
 
 func TestProblemsSayWhatToChange(t *testing.T) {
 	for want, spoil := range map[string]func(*Settings){
-		"must say which containers":  func(s *Settings) { s.Checks[0].Match = Match{} },
-		"tells an agent that isn't":  func(s *Settings) { s.Checks[0].Tell = []string{"gone"} },
-		"host that isn't":            func(s *Settings) { s.Checks[0].Hosts = []string{"gone"} },
-		"there is none":              func(s *Settings) { s.Checks[0].Action = "script" },
-		"share the ID":               func(s *Settings) { s.Checks = append(s.Checks, s.Checks[0]) },
-		"both its client":            func(s *Settings) { s.Hosts[0].Cert = "x" },
-		"needs a time like 03:00":    func(s *Settings) { s.Updates.At = "4pm" },
-		"cron schedule":              func(s *Settings) { s.Updates.Install = "cron" },
-		"isn't one I know":           func(s *Settings) { s.Server.ScheduleZone = "Mars/Base" },
-		"must start with https":      func(s *Settings) { s.Hosts[0].Kind, s.Hosts[0].Address = Kubernetes, "10.0.0.1:6443" },
-		"needs a token":              func(s *Settings) { s.Hosts[0].Kind, s.Hosts[0].Address = Kubernetes, "https://10.0.0.1:6443" },
-		"isn't a valid name":         func(s *Settings) { s.Hosts[0] = OwnCluster(); s.Hosts[0].Namespaces = []string{"../secrets"} },
-		"maintenance window Broken ": func(s *Settings) { s.Windows = []maintenance.Window{{Title: "Broken"}} },
+		"at least one container to match":         func(s *Settings) { s.Checks[0].Match = Match{} },
+		"notifies an agent that no longer exists": func(s *Settings) { s.Checks[0].Tell = []string{"gone"} },
+		"host that no longer exists":              func(s *Settings) { s.Checks[0].Hosts = []string{"gone"} },
+		"needs a script":                          func(s *Settings) { s.Checks[0].Action = "script" },
+		"share the ID":                            func(s *Settings) { s.Checks = append(s.Checks, s.Checks[0]) },
+		"both its client":                         func(s *Settings) { s.Hosts[0].Cert = "x" },
+		"needs a time like 03:00":                 func(s *Settings) { s.Updates.At = "4pm" },
+		"cron schedule":                           func(s *Settings) { s.Updates.Install = "cron" },
+		"isn't recognized":                        func(s *Settings) { s.Server.ScheduleZone = "Mars/Base" },
+		"must start with https":                   func(s *Settings) { s.Hosts[0].Kind, s.Hosts[0].Address = Kubernetes, "10.0.0.1:6443" },
+		"needs a token":                           func(s *Settings) { s.Hosts[0].Kind, s.Hosts[0].Address = Kubernetes, "https://10.0.0.1:6443" },
+		"isn't a valid name":                      func(s *Settings) { s.Hosts[0] = OwnCluster(); s.Hosts[0].Namespaces = []string{"../secrets"} },
+		"maintenance window Broken ":              func(s *Settings) { s.Windows = []maintenance.Window{{Title: "Broken"}} },
 	} {
 		s := full()
 		spoil(&s)
@@ -209,11 +209,11 @@ func TestChecksOutsideDocker(t *testing.T) {
 		t.Error("checks for containers and for the outside must not mix")
 	}
 	for want, spoil := range map[string]func(*Check){
-		"needs an address":   func(c *Check) { c.Target.Address = "" },
-		"needs a port":       func(c *Check) { c.Kind = "tcp" },
-		"isn't there any":    func(c *Check) { c.Target.Login = "gone" },
-		"which container to": func(c *Check) { c.Action = "restart" },
-		"not \"tea\"":        func(c *Check) { c.Kind = "tea" },
+		"needs an address":     func(c *Check) { c.Target.Address = "" },
+		"needs a port":         func(c *Check) { c.Kind = "tcp" },
+		"no longer exist":      func(c *Check) { c.Target.Login = "gone" },
+		"needs a container to": func(c *Check) { c.Action = "restart" },
+		"not \"tea\"":          func(c *Check) { c.Kind = "tea" },
 	} {
 		bad := s
 		bad.Checks = append([]Check(nil), s.Checks...)

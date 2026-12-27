@@ -82,7 +82,7 @@ func (r *Runner) Started() {
 	r.planner.Announce(
 		send.Message{
 			Title: "Chowkidar has started",
-			Text:  fmt.Sprintf("Watching %s on %s.", count(len(s.Checks), "check"), count(len(s.Hosts), "host")),
+			Text:  fmt.Sprintf("Monitoring %s on %s.", count(len(s.Checks), "check"), count(len(s.Hosts), "host")),
 			Link:  s.Server.WebAddress,
 		},
 		s.Messages.StartTell,
@@ -102,7 +102,7 @@ func (r *Runner) Test(ctx context.Context, a settings.Agent) error {
 		ctx,
 		send.Message{
 			Title: "Test from Chowkidar",
-			Text:  "If you can read this, " + a.Name + " works.",
+			Text:  a.Name + " is set up correctly.",
 			Link:  r.settings().Server.WebAddress,
 		},
 	)

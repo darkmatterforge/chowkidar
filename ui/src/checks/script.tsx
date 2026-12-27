@@ -39,10 +39,10 @@ export function ScriptBox(p: {
     <div class="script">
       <div class="row">
         <label for={id}>{p.label}</label>
-        <select class="field" aria-label="Start from" value="" onChange={(e) => start(e.currentTarget.value)}>
-          <option value="">Start from…</option>
+        <select class="field" aria-label="Insert template" value="" onChange={(e) => start(e.currentTarget.value)}>
+          <option value="">Insert template…</option>
           {files.length > 0 && (
-            <optgroup label="Your scripts">
+            <optgroup label="Saved scripts">
               {files.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -50,7 +50,7 @@ export function ScriptBox(p: {
               ))}
             </optgroup>
           )}
-          <optgroup label="Examples">
+          <optgroup label="Templates">
             {p.templates.map((t) => (
               <option key={t.name}>{t.name}</option>
             ))}

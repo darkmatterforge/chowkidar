@@ -86,9 +86,9 @@ func postgres(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 }
 
 func compare(s *seen, got, want string) {
-	s.fact("Your query", "%s", got)
+	s.fact("Query result", "%s", got)
 	if got != want {
-		s.fail("your query returned %s, not %s", got, want)
+		s.fail("the query returned %s, expected %s", got, want)
 	}
 }
 
@@ -207,7 +207,7 @@ func redis(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		}
 	}
 	if pong, err := redisCall(conn, in, "PING"); err != nil || pong != "PONG" {
-		return errors.Join(err, errors.New("it didn't answer PING"))
+		return errors.Join(err, errors.New("no response to PING"))
 	}
 	info, err := redisCall(conn, in, "INFO")
 	if err != nil {
@@ -228,10 +228,10 @@ func redis(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		most = num("total_system_memory")
 	}
 	if most > 0 {
-		s.under("memory", "its memory", 100*num("used_memory")/most, "%")
+		s.under("memory", "memory usage", 100*num("used_memory")/most, "%")
 	}
 	if up := num("uptime_in_seconds") / 60; up > 0 {
-		s.under("evicted", "keys pushed out per minute", num("evicted_keys")/up, "")
+		s.under("evicted", "evictions per minute", num("evicted_keys")/up, "")
 	}
 	return nil
 }
@@ -251,7 +251,7 @@ func redisCall(w io.Writer, in *bufio.Reader, args ...string) (string, error) {
 	}
 	line = strings.TrimSpace(line)
 	if line == "" {
-		return "", errors.New("it doesn't speak Redis")
+		return "", errors.New("the server isn't a Redis server")
 	}
 	switch line[0] {
 	case '+':
@@ -261,13 +261,13 @@ func redisCall(w io.Writer, in *bufio.Reader, args ...string) (string, error) {
 	case '$':
 		n, err := strconv.Atoi(line[1:])
 		if err != nil || n < 0 || n > pageLimit {
-			return "", errors.New("it gave an answer that can't be read")
+			return "", errors.New("the response can't be read")
 		}
 		buf := make([]byte, n+2)
 		_, err = io.ReadFull(in, buf)
 		return string(buf[:n]), err
 	}
-	return "", errors.New("it doesn't speak Redis")
+	return "", errors.New("the server isn't a Redis server")
 }
 
 // mongoDB signs in and pings. Rule: primary.

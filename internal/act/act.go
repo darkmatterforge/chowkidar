@@ -30,7 +30,7 @@ func (d Doer) Do(ctx context.Context, a rules.App, f rules.Facts, c watch.Check,
 	if action == "script" {
 		r, err := d.run(ctx, c.Script, a, f)
 		if err == nil && r.Code != 0 {
-			err = errors.New("the script ended with code " + strconv.Itoa(r.Code) + ": " + r.Last())
+			err = errors.New("script exit code " + strconv.Itoa(r.Code) + ": " + r.Last())
 		}
 		return r.Tail(saved), err
 	}
@@ -56,7 +56,7 @@ func (d Doer) Judge(ctx context.Context, a rules.App, f rules.Facts, c watch.Che
 	case r.Last() != "":
 		return rules.Reading{Result: rules.Bad, Why: r.Last()}
 	}
-	return rules.Reading{Result: rules.Bad, Why: "its health script ended with code " + strconv.Itoa(r.Code)}
+	return rules.Reading{Result: rules.Bad, Why: "health script exit code " + strconv.Itoa(r.Code)}
 }
 
 // Try runs a script as it would for one app, with DRY_RUN=1 so that it only says what

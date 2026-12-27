@@ -86,7 +86,7 @@ func Find(ctx context.Context, image string, sameTag bool, l Login, web http.Rou
 	}
 	tag, ok := ref.(name.Tag)
 	if !ok {
-		return Newest{}, errors.New("it is pinned to one exact image, so there is nothing newer")
+		return Newest{}, errors.New("the image is pinned to a digest")
 	}
 	opts := []remote.Option{remote.WithContext(ctx), remote.WithTransport(l.over(web)), remote.WithAuth(l.auth())}
 	out := Newest{Tag: tag.TagStr()}
@@ -137,7 +137,7 @@ func Try(ctx context.Context, address string, l Login, web http.RoundTripper) er
 
 func refused(err error) error {
 	if err = explain(err); errors.Is(err, ErrNoLogin) {
-		return errors.New("it didn't accept that login")
+		return errors.New("authentication failed")
 	}
 	return err
 }
@@ -151,7 +151,7 @@ func explain(err error) error {
 		case http.StatusNotFound:
 			return errors.New("the registry doesn't have this image")
 		case http.StatusTooManyRequests:
-			return errors.New("the registry says it was asked too often")
+			return errors.New("the registry reported a rate limit")
 		}
 	}
 	return err

@@ -54,7 +54,7 @@ func website(ctx context.Context, t Target, web *http.Client, s *seen) error {
 		codes = "200-399"
 	}
 	if !inRanges(res.StatusCode, codes) {
-		s.fail("it answered with status %d", res.StatusCode)
+		s.fail("status code %d", res.StatusCode)
 	}
 	if text, on := s.want("contains"); on && !strings.Contains(string(body), text) {
 		s.fail("the page doesn't contain %q", text)
@@ -94,7 +94,7 @@ func jsonRule(body []byte, rule string, s *seen) {
 	}
 	var v any
 	if json.Unmarshal(body, &v) != nil {
-		s.fail("the answer isn't JSON")
+		s.fail("the response isn't valid JSON")
 		return
 	}
 	for step := range strings.FieldsFuncSeq(strings.TrimPrefix(path, "$"), func(r rune) bool { return strings.ContainsRune(".[]\"'", r) }) {
@@ -121,7 +121,7 @@ func jsonRule(body []byte, rule string, s *seen) {
 	}
 	s.fact(path, "%s", got)
 	if got != want {
-		s.fail("%s is %s, not %s", path, got, want)
+		s.fail("%s is %s, expected %s", path, got, want)
 	}
 }
 
@@ -150,14 +150,14 @@ func certLeft(until time.Time, s *seen) {
 	left := time.Until(until)
 	s.fact("Certificate", "%s left", short(max(left, 0)))
 	if left <= 0 {
-		s.fail("the certificate ran out")
+		s.fail("the certificate has expired")
 		return
 	}
 	if v, on := s.want("cert"); on {
 		if least, err := Length(v); err != nil {
 			s.fail("the limit for the certificate, %q, isn't a time", v)
 		} else if left < least {
-			s.fail("the certificate runs out in %s", short(left))
+			s.fail("the certificate expires in %s", short(left))
 		}
 	}
 }
@@ -212,7 +212,7 @@ func dns(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 	}
 	s.fact("Gives", "%s", strings.Join(got, ", "))
 	if want, on := s.want("gives"); on && !slices.Contains(got, want) {
-		s.fail("it gives %s, not %s", cmp.Or(strings.Join(got, ", "), "nothing"), want)
+		s.fail("resolves to %s, expected %s", cmp.Or(strings.Join(got, ", "), "nothing"), want)
 	}
 	return nil
 }

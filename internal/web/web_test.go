@@ -169,9 +169,9 @@ const good = `{"user":"ashish","password":"a long password","stay":true,"zone":"
 func TestNothingWithoutSigningIn(t *testing.T) {
 	r := newRig(t)
 	for _, p := range []string{"/api/apps", "/api/settings", "/api/history", "/api/uptime"} {
-		r.want(401, "Sign in first", "GET", p, "")
+		r.want(401, "Sign in to continue", "GET", p, "")
 	}
-	r.want(401, "Sign in first", "POST", "/api/act", `{}`)
+	r.want(401, "Sign in to continue", "POST", "/api/act", `{}`)
 	r.want(200, `"first":true`, "GET", "/api/hello", "")
 	r.want(400, "at least 8", "POST", "/api/sign-in", `{"user":"ashish","password":"short"}`)
 	r.want(200, "ok", "POST", "/api/sign-in", good) // the first one makes the account
@@ -181,7 +181,7 @@ func TestNothingWithoutSigningIn(t *testing.T) {
 	}
 	r.client.Jar, _ = cookiejar.New(nil) // another browser
 	r.want(401, "", "GET", "/api/apps", "")
-	r.want(401, "don't go together", "POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`)
+	r.want(401, "Incorrect username or password", "POST", "/api/sign-in", `{"user":"ashish","password":"wrong"}`)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	r.want(403, "current password", "POST", "/api/password", `{"now":"no","next":"another password"}`)
 	r.want(200, "ok", "POST", "/api/password", `{"now":"a long password","next":"another password"}`)
@@ -207,7 +207,7 @@ func TestASessionSurvivesARestart(t *testing.T) {
 
 func TestAnotherSiteCantChangeAnything(t *testing.T) {
 	r := newRig(t)
-	r.want(403, "another site", "POST", "/api/sign-in", good, "Origin", "https://evil.example")
+	r.want(403, "other sites", "POST", "/api/sign-in", good, "Origin", "https://evil.example")
 	r.want(200, "ok", "POST", "/api/sign-in", good, "Origin", r.url)
 }
 
@@ -254,7 +254,7 @@ func TestActionsAndPauses(t *testing.T) {
 		t.Errorf("%v", seen)
 	}
 	r.want(404, "", "POST", "/api/act", `{"host":"local","app":"nobody","action":"stop"}`)
-	r.want(400, "can't be done", "POST", "/api/act", `{"host":"local","app":"plex","action":"rm"}`)
+	r.want(400, "isn't available", "POST", "/api/act", `{"host":"local","app":"plex","action":"rm"}`)
 	r.want(200, "asked for by ashish", "GET", "/api/history?app=plex&host=local", "")
 	r.want(200, "ok", "POST", "/api/pause", `{"host":"local","app":"plex","on":true}`)
 	r.want(200, "ok", "POST", "/api/pause", `{"check":"c2","on":true}`)
@@ -286,7 +286,7 @@ func TestTheBellPausesAnAgentAndABannerNamesTheWindow(t *testing.T) {
 		r.keep.Get().Agents[0].PausedUntil != nil {
 		t.Error("it is still paused:", text)
 	}
-	r.want(404, "isn't there", "POST", "/api/pause", `{"agent":"gone"}`)
+	r.want(404, "no longer exists", "POST", "/api/pause", `{"agent":"gone"}`)
 	r.want(200, `"windows":[{"id":"w","name":"Backup","all":true`, "GET", "/api/apps", "")
 }
 
@@ -318,7 +318,7 @@ func TestTryingThingsOut(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	r.want(200, `"value":"1"`, "POST", "/api/try/check", `{"match":{"names":["ple"]}}`)
-	r.want(200, "finds no containers", "POST", "/api/try/check", `{"match":{"names":["nobody"]}}`)
+	r.want(200, "No matching containers", "POST", "/api/try/check", `{"match":{"names":["nobody"]}}`)
 	r.want(200, `"ok":false`, "POST", "/api/try/check", `{"kind":"tcp","timeout":"1s","target":{"address":"127.0.0.1:1"}}`)
 	r.want(
 		200,
@@ -346,7 +346,7 @@ func TestTheBell(t *testing.T) {
 	note("old", rules.Recovered, 2*time.Hour)
 	note("sonarr", rules.GaveUp, time.Hour)
 	var list []alert
-	if err := json.Unmarshal([]byte(r.want(200, "sonarr needs you", "GET", "/api/alerts", "")), &list); err != nil || len(list) != 1 {
+	if err := json.Unmarshal([]byte(r.want(200, "sonarr needs attention", "GET", "/api/alerts", "")), &list); err != nil || len(list) != 1 {
 		t.Fatalf("%v %v", list, err)
 	}
 	r.want(200, `"read":true`, "POST", "/api/alerts", `{"read":["`+list[0].ID+`"]}`)
@@ -361,15 +361,15 @@ func TestTheBell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.want(200, "Backup is on", "GET", "/api/alerts", "")
-	r.want(200, "Chowkidar 1.1 is out", "GET", "/api/alerts", "")
+	r.want(200, "Backup is active", "GET", "/api/alerts", "")
+	r.want(200, "Chowkidar 1.1 is available", "GET", "/api/alerts", "")
 	r.server.parts.Begins = time.Now().Add(-time.Hour)
 	if err := json.Unmarshal([]byte(r.want(200, "Monitoring active", "GET", "/api/alerts", "")), &list); err != nil ||
 		list[len(list)-1].Kind != "running" {
 		t.Errorf("%v %v", list, err)
 	}
 	note("sonarr", rules.GaveUp, 0)
-	r.want(200, "sonarr needs you", "GET", "/api/alerts", "") // again is a new alert
+	r.want(200, "sonarr needs attention", "GET", "/api/alerts", "") // again is a new alert
 }
 
 func TestABackupHoldsEverythingButNoPlainSecret(t *testing.T) {

@@ -66,7 +66,7 @@ func TestAPressRestartsOnlyWhatNeedsItFromItsOwnChat(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { l.Run(ctx); close(done) }()
-	for _, want := range []string{"q1: Restarting sonarr.", "q2: This chat can't do that.", "q3: It doesn't need that any more."} {
+	for _, want := range []string{"q1: Restarting sonarr.", "q2: This chat doesn't have permission to do this.", "q3: This action is no longer needed."} {
 		if got := <-answers; got != want {
 			t.Errorf("%q, want %q", got, want)
 		}

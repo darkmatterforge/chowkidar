@@ -28,10 +28,10 @@ export interface Happening {
 
 /** Each action when it is done, while it goes on, and by name. */
 const ACTIONS: Record<string, [done: string, doing: string, name: string, look: Sight]> = {
-  restart: ['Restarted', 'Restarting it', 'Restart', 'restarted'],
-  start: ['Started', 'Starting it', 'Start', 'started'],
-  stop: ['Stopped', 'Stopping it', 'Stop', 'stopped'],
-  script: ['Ran the script', 'Running the script', 'The script', 'restarted'],
+  restart: ['Restarted', 'Restarting', 'Restart', 'restarted'],
+  start: ['Started', 'Starting', 'Start', 'started'],
+  stop: ['Stopped', 'Stopping', 'Stop', 'stopped'],
+  script: ['Script run', 'Running script', 'Script', 'restarted'],
 };
 const FAILED = 'the action failed: ';
 
@@ -86,7 +86,12 @@ export function happenings(entries: readonly Entry[], between: Between): Happeni
     switch (e.kind) {
       case 'failing':
         if (!now)
-          open.set(key, { happening: add('problem', 'failing', wrong(e.why), 'Looking into it', true), tries: 0, action: '', asked: '' });
+          open.set(key, {
+            happening: add('problem', 'failing', wrong(e.why), 'Under investigation', true),
+            tries: 0,
+            action: '',
+            asked: '',
+          });
         break;
       case 'fix': {
         const by = /^asked for by (.*)$/.exec(e.why)?.[1] ?? '';
@@ -104,46 +109,46 @@ export function happenings(entries: readonly Entry[], between: Between): Happeni
         };
         it.tries = e.try || it.tries + 1;
         it.action = e.action;
-        it.happening.text = by ? 'Waiting until it is healthy' : `${ACTIONS[e.action]?.[1] ?? 'Fixing it'}, try ${it.tries}`;
+        it.happening.text = by ? 'Waiting for a healthy status' : `${ACTIONS[e.action]?.[1] ?? 'Recovering'}, attempt ${it.tries}`;
         open.set(key, it);
         break;
       }
       case 'waiting':
         if (now?.asked && e.why.startsWith(FAILED)) {
-          now.happening.title = `${ACTIONS[now.action]?.[2] ?? 'That'} failed, asked for by ${now.asked}`;
+          now.happening.title = `${ACTIONS[now.action]?.[2] ?? 'Action'} failed, requested by ${now.asked}`;
           now.happening.look = 'failed';
         }
         if (now)
           now.happening.text = now.asked
             ? capital(e.why.replace(FAILED, ''))
-            : `${done(now.action)} ${times(Math.max(now.tries, 1))}, waiting to see if it helped`;
+            : `${done(now.action)} ${times(Math.max(now.tries, 1))}, waiting for a healthy status`;
         // nobody follows an app without a check, so this is where it ends
-        if (now?.asked && !e.check) close(now.happening.look === 'failed' ? now.happening.text : 'Done');
+        if (now?.asked && !e.check) close(now.happening.look === 'failed' ? now.happening.text : 'Completed');
         break;
       case 'recovered':
         close(
           !now?.tries
-            ? 'Came back by itself'
+            ? 'Recovered without action'
             : now.asked
               ? 'Healthy again'
-              : `${done(now.action)}${now.tries === 1 ? ', recovered first time' : ` ${times(now.tries)}, recovered`}`,
+              : `${done(now.action)}${now.tries === 1 ? ', recovered on the first attempt' : ` ${times(now.tries)}, recovered`}`,
         );
         break;
       case 'gave-up':
-        if (now) now.happening.text = `Needs you: ${e.why}`;
-        else open.set(key, { happening: add('problem', 'failing', wrong(e.why), 'Needs you', true), tries: 0, action: '', asked: '' });
+        if (now) now.happening.text = `Action required: ${e.why}`;
+        else
+          open.set(key, { happening: add('problem', 'failing', wrong(e.why), 'Action required', true), tries: 0, action: '', asked: '' });
         break;
       case 'stopped':
-        if (now) close(e.why === 'removed' ? 'It was removed' : 'It was stopped');
+        if (now) close(e.why === 'removed' ? 'The app was removed' : 'The app was stopped');
         else if (e.why === 'removed') add('note', 'stopped', 'Removed', '');
         else if (before.get(key) !== 'stopped') add('note', 'stopped', 'Stopped', '');
         break;
       case 'cant-tell':
-        if (!e.app)
-          open.set(key, { happening: add('problem', 'failing', 'Can’t be reached', e.why, true), tries: 0, action: '', asked: '' });
+        if (!e.app) open.set(key, { happening: add('problem', 'failing', 'Unreachable', e.why, true), tries: 0, action: '', asked: '' });
         break;
       case 'seen-again':
-        if (!e.app) close('It answers again');
+        if (!e.app) close('Connection restored');
         break;
       case 'paused': {
         const [, window, check] = /^(?:maintenance: (.*)|paused with (.*))$/.exec(e.why) ?? [];
@@ -157,18 +162,18 @@ export function happenings(entries: readonly Entry[], between: Between): Happeni
         const pause = pauses.get(key);
         if (!pause) break;
         pause.end = at;
-        pause.text = `${between(pause.at, at)}, then watched again`;
+        pause.text = `${between(pause.at, at)}, monitoring resumed`;
         pauses.delete(key);
         break;
       }
       case 'updated': {
         const [from = '', to = ''] = e.why.split(' to ');
-        add('update', 'updated', `Updated from ${shortImage(from)} to ${shortImage(to)}`, 'Passed its health checks');
+        add('update', 'updated', `Updated from ${shortImage(from)} to ${shortImage(to)}`, 'Health checks passed');
         break;
       }
       case 'went-back': {
         const [, image, why] = /^(\S+): (.*)$/s.exec(e.why) ?? ['', '', e.why];
-        add('update', 'undone', image ? `The update to ${shortImage(image)} was undone` : 'An update was undone', capital(why ?? ''));
+        add('update', 'undone', image ? `Update to ${shortImage(image)} rolled back` : 'Update rolled back', capital(why ?? ''));
         break;
       }
     }
@@ -184,5 +189,5 @@ export function happenings(entries: readonly Entry[], between: Between): Happeni
 
 /** What is wrong, as the start of a line. */
 const wrong = (why: string) => (why === 'unhealthy' ? 'Health check failing' : capital(why));
-const done = (action: string) => ACTIONS[action]?.[0] ?? 'Fixed';
+const done = (action: string) => ACTIONS[action]?.[0] ?? 'Recovered';
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

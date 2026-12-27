@@ -160,7 +160,7 @@ func (h *Host) read(ctx context.Context, c container.Summary, k known) (rules.Re
 	case container.StatePaused:
 		return rules.Reading{Result: rules.StoppedClean, Why: "paused in Docker"}, nil
 	}
-	return rules.Reading{Result: rules.StoppedClean, Why: "made but never started"}, nil
+	return rules.Reading{Result: rules.StoppedClean, Why: "created but never started"}, nil
 }
 
 // running reads health from the status text, which every Docker version fills in.

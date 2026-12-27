@@ -17,7 +17,7 @@ const LEVELS: { value: May; title: string; text: string }[] = [
 
 const signOn = (s: Settings) => s.signIn.sso.name || 'Single sign-on';
 const groupsOf = (s: Settings) => s.signIn.groups ?? [];
-const groupOptions = (s: Settings) => groupsOf(s).map((g) => ({ value: g.id, label: g.name || 'No name yet' }));
+const groupOptions = (s: Settings) => groupsOf(s).map((g) => ({ value: g.id, label: g.name || 'Unnamed' }));
 const nameOfGroup = (s: Settings, id: string) => groupsOf(s).find((g) => g.id === id)?.name ?? 'No group';
 
 const status = (p: Person): Status =>
@@ -80,7 +80,7 @@ export const people: List<Person> = {
       : {
           kind: 'pick',
           label: 'Group',
-          hint: 'Sets what the user can do',
+          hint: 'Determines the user’s access level',
           value: p.group,
           options: groupOptions(s),
           set: (v) => set((x) => (x.group = v)),
@@ -127,7 +127,7 @@ const mappingRows = (s: Settings, set: Change): Row[] =>
     label: g.name,
     hint: 'Provider groups that map to this one, separated by commas',
     value: (g.from ?? []).join(','),
-    placeholder: 'homelab-admins',
+    placeholder: 'admins',
     set: (v) =>
       set((x) => {
         const it = x.groups?.find((y) => y.id === g.id);
@@ -147,7 +147,7 @@ export function signOnBlocks(s: Settings, set: Change, back: string, copyBack: (
         {
           kind: 'switch',
           label: 'Enable single sign-on',
-          hint: 'Works with any OpenID Connect provider. Passwords keep working',
+          hint: 'Works with any OpenID Connect provider. Password sign-in stays available',
           value: o.on,
           set: (v) => set((x) => (x.sso.on = v)),
         },
@@ -156,7 +156,7 @@ export function signOnBlocks(s: Settings, set: Change, back: string, copyBack: (
           label: 'Provider name',
           hint: 'Shown on the sign-in button',
           value: o.name,
-          placeholder: 'authentik',
+          placeholder: 'Company account',
           set: (v) => set((x) => (x.sso.name = v)),
         },
         {
@@ -194,7 +194,7 @@ export function signOnBlocks(s: Settings, set: Change, back: string, copyBack: (
         {
           kind: 'text',
           label: 'Groups claim',
-          hint: 'For example realm_access.roles in Keycloak',
+          hint: 'Token claim that lists the user’s groups. Nested claims use dots, as in realm.groups',
           value: o.claim,
           placeholder: 'groups',
           set: (v) => set((x) => (x.sso.claim = v.trim())),

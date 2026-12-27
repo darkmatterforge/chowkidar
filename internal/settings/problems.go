@@ -59,7 +59,7 @@ func (s Settings) Problems() []string {
 		ids.agents[a.ID] = true
 	}
 	for _, l := range s.Logins {
-		f.say(l.Name == "", "Give every saved login a name.")
+		f.say(l.Name == "", "Each set of credentials needs a name.")
 		ids.logins[l.ID] = true
 	}
 	checks, outside := map[string]bool{}, map[string]bool{}
@@ -74,32 +74,32 @@ func (s Settings) Problems() []string {
 	}
 	for _, w := range s.Windows {
 		_, err := maintenance.Normalize(w)
-		f.say(err != nil, "The maintenance window %s isn't right: %v.", w.Title, err)
+		f.say(err != nil, "The maintenance window %s is invalid: %v.", w.Title, err)
 	}
 	for _, r := range s.Registries {
 		f.say(r.Address == "", "The registry %s needs an address.", r.Name)
 	}
 	s.Messages.problems(f)
 	s.Updates.problems(f)
-	f.say(s.Data.KeepHistory < day, "History is kept for at least a day.")
+	f.say(s.Data.KeepHistory < day, "History retention must be at least 1 day.")
 	f.oneOf("The log detail", s.Data.LogLevel, "debug", "info", "warn", "error")
 	return f.out
 }
 
 func (s Server) problems(f *findings) {
 	_, err := time.LoadLocation(s.ScheduleZone)
-	f.say(err != nil, "The time zone for schedules, %q, isn't one I know.", s.ScheduleZone)
-	f.say(s.SideBySide < 1, "At least one fix must be able to run at a time.")
+	f.say(err != nil, "The time zone for schedules, %q, isn't recognized.", s.ScheduleZone)
+	f.say(s.SideBySide < 1, "Concurrent actions must be at least 1.")
 }
 
 func (l Look) problems(f *findings) {
 	f.oneOf("The graph type", l.Graph, "cards", "table", "grid")
 	f.oneOf("The theme", l.Theme, "auto", "light", "dark")
-	f.say(l.RefreshEvery < Span(5*time.Second), "The dashboard can refresh every 5 seconds at most.")
+	f.say(l.RefreshEvery < Span(5*time.Second), "The refresh interval must be at least 5 seconds.")
 }
 
 func (h Host) problems(f *findings) {
-	f.say(h.Name == "", "Give every host a name.")
+	f.say(h.Name == "", "Each host needs a name.")
 	f.oneOf("What kind of host "+h.Name+" is", h.Kind, Docker, Kubernetes)
 	if h.Kind == Kubernetes {
 		f.say(h.Address != "" && !strings.HasPrefix(h.Address, "https://"), "The address of %s must start with https://.", h.Name)
@@ -117,7 +117,7 @@ func (h Host) problems(f *findings) {
 }
 
 func (a Agent) problems(f *findings) {
-	f.say(a.Name == "", "Give every agent a name.")
+	f.say(a.Name == "", "Each agent needs a name.")
 	if a.Level != "" {
 		f.oneOf(
 			"What "+a.Name+" gets",
@@ -131,20 +131,20 @@ func (a Agent) problems(f *findings) {
 }
 
 func (c Check) problems(f *findings, ids known) {
-	f.say(c.Name == "", "Give every check a name.")
-	f.say(!c.Off && c.Kind == "" && c.Match.empty(), "%s must say which containers it covers.", c.Name)
-	f.oneOf("The fix of "+c.Name, c.Action, "", "restart", "start", "stop", "script")
-	f.say(!c.Off && c.Action == "script" && strings.TrimSpace(c.Script) == "", "%s runs a script, but there is none.", c.Name)
-	f.say(c.Every < Span(5*time.Second), "%s can check every 5 seconds at most.", c.Name)
-	f.say(c.BadChecks < 1 || c.GoodChecks < 1, "%s needs at least one bad and one good check to decide.", c.Name)
-	f.say(c.MaxTries < 0 || c.GiveUpAfter < 0 || c.Wait < 0 || c.ForgetAfter < 0, "%s has a negative number.", c.Name)
-	f.say(c.Timeout < Span(time.Second), "%s needs a time limit of at least a second.", c.Name)
+	f.say(c.Name == "", "Each check needs a name.")
+	f.say(!c.Off && c.Kind == "" && c.Match.empty(), "%s needs at least one container to match.", c.Name)
+	f.oneOf("The recovery action of "+c.Name, c.Action, "", "restart", "start", "stop", "script")
+	f.say(!c.Off && c.Action == "script" && strings.TrimSpace(c.Script) == "", "%s needs a script.", c.Name)
+	f.say(c.Every < Span(5*time.Second), "The check interval of %s must be at least 5 seconds.", c.Name)
+	f.say(c.BadChecks < 1 || c.GoodChecks < 1, "The failure and recovery thresholds of %s must be at least 1.", c.Name)
+	f.say(c.MaxTries < 0 || c.GiveUpAfter < 0 || c.Wait < 0 || c.ForgetAfter < 0, "%s can't have negative values.", c.Name)
+	f.say(c.Timeout < Span(time.Second), "The timeout of %s must be at least 1 second.", c.Name)
 	f.say(c.MemoryBelow < 0 || c.MemoryBelow > 100, "%s needs a memory limit between 1%% and 100%%.", c.Name)
 	if c.Kind != "" {
 		c.outsideProblems(f, ids)
 	}
-	f.say(!all(c.Hosts, ids.hosts), "%s is for a host that isn't there any more.", c.Name)
-	f.say(!all(c.Tell, ids.agents), "%s tells an agent that isn't there any more.", c.Name)
+	f.say(!all(c.Hosts, ids.hosts), "%s uses a host that no longer exists.", c.Name)
+	f.say(!all(c.Tell, ids.agents), "%s notifies an agent that no longer exists.", c.Name)
 }
 
 // outsideProblems are those of a check on something that isn't a container.
@@ -153,13 +153,13 @@ func (c Check) outsideProblems(f *findings, ids known) {
 	f.oneOf("The kind of "+c.Name, c.Kind, probe.Kinds()...)
 	f.say(t.Address == "" && c.Kind != "script" && c.Kind != "heartbeat", "%s needs an address.", c.Name)
 	f.say(c.Kind == "tcp" && t.Port == "" && !hasPort(t.Address), "%s needs a port.", c.Name)
-	f.say(c.Kind == "script" && strings.TrimSpace(t.Script) == "", "%s runs a script, but there is none.", c.Name)
-	f.say(t.Login != "" && !ids.logins[t.Login], "%s uses a saved login that isn't there any more.", c.Name)
-	f.say(c.Action == "restart" && c.FixApp.Name == "", "%s must say which container to restart.", c.Name)
+	f.say(c.Kind == "script" && strings.TrimSpace(t.Script) == "", "%s needs a script.", c.Name)
+	f.say(t.Login != "" && !ids.logins[t.Login], "%s uses credentials that no longer exist.", c.Name)
+	f.say(c.Action == "restart" && c.FixApp.Name == "", "%s needs a container to restart.", c.Name)
 }
 
 func (m Messages) problems(f *findings) {
-	f.oneOf("When to message you", string(m.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything))
+	f.oneOf("The notification level", string(m.Level), string(OnlyWhenNeeded), string(EveryProblem), string(Everything))
 	if m.Quiet {
 		f.clock("The start of the quiet time", m.QuietFrom)
 		f.clock("The end of the quiet time", m.QuietTo)

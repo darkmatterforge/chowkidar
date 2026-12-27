@@ -40,7 +40,7 @@ type Person struct {
 	Groups  []string
 }
 
-// Client remembers who is on their way through the sign-in server.
+// Client remembers who is on their way through the identity provider.
 type Client struct {
 	Web *http.Client
 
@@ -55,12 +55,12 @@ type trip struct {
 }
 
 // ErrLost means nobody with this ticket was sent out, or it took too long.
-var ErrLost = errors.New("that sign-in took too long, so please try again")
+var ErrLost = errors.New("the sign-in timed out, please try again")
 
 func (d *Client) config(ctx context.Context, s Server) (*oidc.Provider, *oauth2.Config, error) {
 	p, err := oidc.NewProvider(ctx, s.Issuer)
 	if err != nil {
-		return nil, nil, fmt.Errorf("the sign-in server can't be used: %w", err)
+		return nil, nil, fmt.Errorf("the identity provider can't be used: %w", err)
 	}
 	return p, &oauth2.Config{
 		ClientID:     s.ID,
@@ -113,14 +113,14 @@ func (d *Client) Welcome(ctx context.Context, ticket, code string) (who Person, 
 	if err != nil {
 		var no *oauth2.RetrieveError
 		if errors.As(err, &no) {
-			return Person{}, "", fmt.Errorf("the sign-in server refused: %s", cmp.Or(no.ErrorCode, "are the client ID and secret right?"))
+			return Person{}, "", fmt.Errorf("the identity provider refused: %s", cmp.Or(no.ErrorCode, "are the client ID and secret right?"))
 		}
-		return Person{}, "", errors.New("the sign-in server didn't answer")
+		return Person{}, "", errors.New("the identity provider didn't answer")
 	}
 	raw, _ := token.Extra("id_token").(string)
 	id, err := p.VerifierContext(ctx, &oidc.Config{ClientID: t.server.ID}).Verify(ctx, raw)
 	if err != nil || id.Nonce != t.nonce {
-		return Person{}, "", errors.New("the sign-in server's answer can't be trusted")
+		return Person{}, "", errors.New("the identity provider's answer can't be trusted")
 	}
 	who, found, err := person(id, t.server)
 	if err != nil {
@@ -141,7 +141,7 @@ func person(id *oidc.IDToken, s Server) (who Person, found bool, err error) {
 	}
 	all := map[string]any{}
 	if err := errors.Join(id.Claims(&c), id.Claims(&all)); err != nil {
-		return Person{}, false, errors.New("the sign-in server's answer can't be read")
+		return Person{}, false, errors.New("the identity provider's answer can't be read")
 	}
 	groups, found := groupsIn(all, s.Claim)
 	return Person{

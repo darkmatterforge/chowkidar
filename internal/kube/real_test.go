@@ -176,7 +176,7 @@ func TestAgainstARealCluster(t *testing.T) {
 		settled(app)
 	}
 	must(c.Act(ctx, "e2e/web", rules.Stop))
-	shows("e2e/web", rules.StoppedClean, "no copies")
+	shows("e2e/web", rules.StoppedClean, "scaled to zero")
 	must(c.Act(ctx, "e2e/web", rules.Start))
 	settled("e2e/web")
 

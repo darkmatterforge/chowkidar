@@ -32,24 +32,24 @@ const at =
 const LOOK_EVERY = options({
   '4h0m0s': 'Every 4 hours',
   '8h0m0s': 'Every 8 hours',
-  '24h0m0s': 'Once a day',
-  '168h0m0s': 'Once a week',
-  '0s': 'Only when I ask',
+  '24h0m0s': 'Daily',
+  '168h0m0s': 'Weekly',
+  '0s': 'Manually',
 });
 
 function updates(s: Settings): Block[] {
   const u = s.updates,
     set = at('updates'),
     known = LOOK_EVERY.some((o) => o.value === u.lookEvery);
-  const lookNow = () => attempt(api.look, 'Looking for new versions.').then(lookSoon);
+  const lookNow = () => attempt(api.look, 'Checking for updates.').then(lookSoon);
   const day: Row[] =
     u.install === 'week'
-      ? [{ kind: 'pick', label: 'On', value: String(u.day % 7), options: WEEKDAYS, set: (v) => set((x) => (x.day = Number(v))) }]
+      ? [{ kind: 'pick', label: 'Day', value: String(u.day % 7), options: WEEKDAYS, set: (v) => set((x) => (x.day = Number(v))) }]
       : u.install === 'month'
         ? [
             {
               kind: 'pick',
-              label: 'On day',
+              label: 'Day of the month',
               value: String(Math.min(Math.max(u.day, 1), 28)),
               options: Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })),
               set: (v) => set((x) => (x.day = Number(v))),
@@ -58,55 +58,55 @@ function updates(s: Settings): Block[] {
         : [];
   return [
     {
-      title: 'Finding them',
+      title: 'Update checks',
       rows: [
         {
           kind: 'pick',
-          label: 'Look for new versions',
-          hint: 'Docker Hub limits how often anyone may ask',
+          label: 'Check interval',
+          hint: 'Docker Hub applies rate limits',
           value: u.lookEvery,
           options: known ? LOOK_EVERY : [...LOOK_EVERY, { value: u.lookEvery, label: `Every ${sayLength(fromSpan(u.lookEvery))}` }],
           set: (v) => set((x) => (x.lookEvery = v)),
         },
         {
           kind: 'button',
-          label: 'Look now',
-          hint: looked.value ? `Last looked ${ago(now.value - Date.parse(looked.value))}` : 'It hasn’t looked yet',
-          button: 'Look now',
+          label: 'Manual check',
+          hint: looked.value ? `Last checked ${ago(now.value - Date.parse(looked.value))}` : 'Not checked yet',
+          button: 'Check for updates',
           press: lookNow,
         },
         {
           kind: 'pick',
-          label: 'Which versions count',
+          label: 'Versions to consider',
           value: u.sameTag ? 'same' : 'newer',
-          options: options({ newer: 'Newer version numbers too', same: 'Same tag, newer image' }),
+          options: options({ newer: 'Newer versions and rebuilt images', same: 'Rebuilt images of the same tag only' }),
           set: (v) => set((x) => (x.sameTag = v === 'same')),
         },
         {
           kind: 'length',
-          label: 'Wait until a version is at least',
-          hint: 'Lets others find the bad ones first',
+          label: 'Minimum release age',
+          hint: 'Avoids installing faulty releases on the first day',
           value: u.minAge,
-          none: 'No wait',
+          none: 'No delay',
           set: (v) => set((x) => (x.minAge = v)),
         },
       ],
     },
     {
-      title: 'Installing them',
+      title: 'Installation',
       rows: [
         {
           kind: 'pick',
-          label: 'When there’s a new version',
+          label: 'When an update is available',
           value: u.do,
-          options: options({ install: 'Install it by itself', ask: 'Ask me first', tell: 'Only tell me' }),
+          options: options({ install: 'Install automatically', ask: 'Ask for approval', tell: 'Notify only' }),
           set: (v) => set((x) => (x.do = v)),
         },
         {
           kind: 'pick',
-          label: 'Install',
+          label: 'Installation schedule',
           value: u.install,
-          options: options({ day: 'Every day', week: 'Every week', month: 'Every month', cron: 'On a cron schedule' }),
+          options: options({ day: 'Daily', week: 'Weekly', month: 'Monthly', cron: 'Cron schedule' }),
           set: (v) =>
             set((x) => {
               x.install = v;
@@ -122,30 +122,30 @@ function updates(s: Settings): Block[] {
               value: u.cron,
               set: (v) => set((x) => (x.cron = v)),
             }
-          : { kind: 'text', type: 'time', label: 'At', value: u.at, set: (v) => set((x) => (x.at = v)) },
+          : { kind: 'text', type: 'time', label: 'Time', value: u.at, set: (v) => set((x) => (x.at = v)) },
         zoneRow(s),
         {
           kind: 'switch',
-          label: 'Update databases too',
-          hint: 'Off unless you turn it on. Going back isn’t always safe, so a copy of the data is taken first',
+          label: 'Update databases automatically',
+          hint: 'Rolling back a database isn’t always possible. Its data is backed up before the update',
           value: u.databases,
           set: (v) => set((x) => (x.databases = v)),
         },
         {
           kind: 'pick',
-          label: 'Big version jumps, like 4 to 5',
+          label: 'Major version updates, such as 4 to 5',
           value: u.major ? 'too' : 'wait',
-          options: options({ wait: 'Wait for my OK', too: 'Install them too' }),
+          options: options({ wait: 'Require approval', too: 'Install automatically' }),
           set: (v) => set((x) => (x.major = v === 'too')),
         },
         {
           kind: 'switch',
-          label: 'Go back if the new one isn’t healthy',
-          hint: 'The old one is kept until the new one is healthy',
+          label: 'Roll back unhealthy updates',
+          hint: 'The previous version is kept until the new one is healthy',
           value: !u.keepBroken,
           set: (v) => set((x) => (x.keepBroken = !v)),
         },
-        { kind: 'length', label: 'Keep old images for', value: u.keepOld, set: (v) => set((x) => (x.keepOld = v)) },
+        { kind: 'length', label: 'Keep previous images for', value: u.keepOld, set: (v) => set((x) => (x.keepOld = v)) },
       ],
     },
   ];
@@ -159,64 +159,62 @@ export function messages(s: Settings): Block[] {
       rows: [
         {
           kind: 'wide',
-          label: 'When should it message you?',
-          body: () => (
-            <Cards label="When should it message you?" value={m.level} options={LEVELS} pick={(v) => set((x) => (x.level = v))} />
-          ),
+          label: 'Notification level',
+          body: () => <Cards label="Notification level" value={m.level} options={LEVELS} pick={(v) => set((x) => (x.level = v))} />,
         },
         {
           kind: 'switch',
-          label: 'Quiet at night',
-          hint: 'Then only when you’re needed',
+          label: 'Quiet hours',
+          hint: 'Only messages that require action are sent',
           value: m.quiet,
           set: (v) => set((x) => (x.quiet = v)),
         },
         ...(m.quiet
           ? ([
-              { kind: 'text', type: 'time', label: 'Quiet from', value: m.quietFrom, set: (v) => set((x) => (x.quietFrom = v)) },
-              { kind: 'text', type: 'time', label: 'Until', value: m.quietTo, set: (v) => set((x) => (x.quietTo = v)) },
+              { kind: 'text', type: 'time', label: 'Quiet hours start', value: m.quietFrom, set: (v) => set((x) => (x.quietFrom = v)) },
+              { kind: 'text', type: 'time', label: 'Quiet hours end', value: m.quietTo, set: (v) => set((x) => (x.quietTo = v)) },
             ] as Row[])
           : []),
         {
           kind: 'switch',
           label: 'Daily summary',
-          hint: 'Uptime, problems and image updates',
+          hint: 'Uptime, problems and available updates',
           value: m.summary,
           set: (v) => set((x) => (x.summary = v)),
         },
         ...(m.summary
-          ? [{ kind: 'text', type: 'time', label: 'Summary at', value: m.summaryAt, set: (v) => set((x) => (x.summaryAt = v)) } as Row]
+          ? [{ kind: 'text', type: 'time', label: 'Summary time', value: m.summaryAt, set: (v) => set((x) => (x.summaryAt = v)) } as Row]
           : []),
         ...(m.quiet || m.summary ? [zoneRow(s)] : []),
         {
           kind: 'pick',
-          label: 'If several things fail together',
+          label: 'Simultaneous problems',
           value: m.separate ? 'each' : 'one',
-          options: options({ one: 'Send one message for all of them', each: 'Send one for each' }),
+          options: options({ one: 'Combine into one message', each: 'Send separate messages' }),
           set: (v) => set((x) => (x.separate = v === 'each')),
         },
         {
           kind: 'length',
-          label: 'Wait before the first message',
-          hint: 'A blip that fixes itself stays quiet',
+          label: 'Notification delay',
+          hint: 'Prevents messages for problems that resolve quickly',
           value: m.waitFirst,
-          none: 'No wait',
+          none: 'No delay',
           set: (v) => set((x) => (x.waitFirst = v)),
         },
         {
           kind: 'length',
-          label: 'Remind me while it’s still broken, every',
+          label: 'Reminder interval for open problems',
           value: m.remindEvery,
           none: 'Never',
           set: (v) => set((x) => (x.remindEvery = v)),
         },
-        { kind: 'switch', label: 'Say when Chowkidar starts', value: m.sayStart, set: (v) => set((x) => (x.sayStart = v)) },
+        { kind: 'switch', label: 'Notify when Chowkidar starts', value: m.sayStart, set: (v) => set((x) => (x.sayStart = v)) },
         ...(m.sayStart
           ? [
               {
                 kind: 'many',
-                label: 'Who hears that',
-                none: 'Every agent',
+                label: 'Startup notification agents',
+                none: 'All agents',
                 value: m.startTell ?? [],
                 options: agentOptions(s),
                 set: (v) => set((x) => (x.startTell = v)),
@@ -284,15 +282,15 @@ function appearance(s: Settings): Block[] {
         {
           kind: 'wide',
           label: 'Graph type',
-          hint: 'How each app’s health is drawn on the dashboard',
+          hint: 'Display of app health on the dashboard',
           body: () => (
             <Cards
               label="Graph type"
               value={l.graph}
               options={[
-                { value: 'cards', title: 'Cards', text: 'A full bar for every app', picture: PICTURES.cards },
-                { value: 'table', title: 'Table', text: 'One line each, fits the most apps', picture: PICTURES.table },
-                { value: 'grid', title: 'Grid', text: 'Tiles, good on a wall screen', picture: PICTURES.grid },
+                { value: 'cards', title: 'Cards', text: 'Full history bar for each app', picture: PICTURES.cards },
+                { value: 'table', title: 'Table', text: 'Compact rows for many apps', picture: PICTURES.table },
+                { value: 'grid', title: 'Grid', text: 'Tiles, suited to wall displays', picture: PICTURES.grid },
               ]}
               pick={(v) => set((x) => (x.graph = v as Look['graph']))}
             />
@@ -302,37 +300,37 @@ function appearance(s: Settings): Block[] {
           kind: 'pick',
           label: 'Theme',
           value: l.theme,
-          options: options({ auto: 'Match my device', light: 'Light', dark: 'Dark' }),
+          options: options({ auto: 'System default', light: 'Light', dark: 'Dark' }),
           set: (v) => set((x) => (x.theme = v as Look['theme'])),
         },
         {
           kind: 'switch',
-          label: 'Moving background',
-          hint: 'A container port, and a torch that looks along it',
+          label: 'Animated background',
+          hint: 'A container port with a moving light',
           value: !l.plain,
           set: (v) => set((x) => (x.plain = !v)),
         },
         {
           kind: 'pick',
-          label: 'Period',
+          label: 'Default period',
           value: l.period,
           options: PERIODS.map((p) => ({ value: p.key, label: p.label })),
           set: (v) => set((x) => (x.period = v)),
         },
         {
           kind: 'pick',
-          label: 'Group by',
+          label: 'Default grouping',
           value: l.groupBy,
           options: options({ app: 'Group', host: 'Host', type: 'Type' }),
           set: (v) => set((x) => (x.groupBy = v as Look['groupBy'])),
         },
-        { kind: 'switch', label: 'Open healthy groups too', value: l.openHealthy, set: (v) => set((x) => (x.openHealthy = v)) },
-        { kind: 'length', label: 'Refresh every', value: l.refreshEvery, set: (v) => set((x) => (x.refreshEvery = v)) },
+        { kind: 'switch', label: 'Expand healthy groups', value: l.openHealthy, set: (v) => set((x) => (x.openHealthy = v)) },
+        { kind: 'length', label: 'Refresh interval', value: l.refreshEvery, set: (v) => set((x) => (x.refreshEvery = v)) },
         {
           kind: 'pick',
           label: 'Time zone',
           value: l.zone,
-          options: [{ value: '', label: 'My device’s own' }, ...ZONES],
+          options: [{ value: '', label: 'System default' }, ...ZONES],
           set: (v) => set((x) => (x.zone = v)),
         },
       ],
@@ -357,8 +355,8 @@ function mine(): Row[] {
           {
             kind: 'button',
             label: 'Password',
-            hint: 'Changing it signs you out everywhere else',
-            button: 'Change it',
+            hint: 'Changing it signs you out on all other devices',
+            button: 'Change',
             press: openPassword,
           } as Row,
         ]
@@ -374,9 +372,9 @@ function account(s: Settings): Block[] {
         rows: [
           {
             kind: 'button',
-            label: 'The sign-in is off',
-            hint: 'Anyone who can reach this page can control your containers',
-            button: 'Turn it on',
+            label: 'Authentication is disabled',
+            hint: 'Anyone with access to this address can control your containers',
+            button: 'Enable',
             press: () =>
               attempt(async () => {
                 await change((x) => (x.signIn.off = false));
@@ -389,15 +387,15 @@ function account(s: Settings): Block[] {
   const off = async () => {
     if (
       await confirm({
-        title: 'Turn the sign-in off?',
-        text: 'Anyone who can reach this page could then control your containers. Only do this when something in front of Chowkidar asks for a sign-in.',
-        yes: 'Turn it off',
+        title: 'Disable authentication?',
+        text: 'Anyone with access to this address will be able to control your containers. Only continue if a reverse proxy handles authentication.',
+        yes: 'Disable',
       })
     )
       await attempt(async () => {
         await change((x) => (x.signIn.off = true));
         hello.value = await api.hello();
-      }, 'The sign-in is off.');
+      }, 'Authentication disabled.');
   };
   return [
     {
@@ -406,21 +404,21 @@ function account(s: Settings): Block[] {
         ...mine(),
         {
           kind: 'button',
-          label: 'Turn the sign-in off',
-          hint: 'Anyone who can reach this page could then control your containers',
-          button: 'Turn off',
+          label: 'Disable authentication',
+          hint: 'Only recommended behind a reverse proxy that handles authentication',
+          button: 'Disable',
           red: true,
           press: off,
         },
       ],
     },
     {
-      tab: 'Keys',
+      tab: 'API keys',
       rows: [
         {
           kind: 'wide',
-          label: 'Keys for scripts and other apps',
-          hint: 'Send one along as “Authorization: Bearer …”. No key can read or change the settings',
+          label: 'API keys',
+          hint: 'Sent as “Authorization: Bearer …”. API keys can’t read or change settings',
           body: () => <Keys keys={s.signIn.keys ?? []} />,
         },
       ],
@@ -440,9 +438,9 @@ function advanced(s: Settings): Block[] {
   const clear = async () => {
     if (
       await confirm({
-        title: 'Clear all history?',
-        text: 'Bars, uptime and activity start again from nothing. This can’t be undone.',
-        yes: 'Clear it',
+        title: 'Delete all history?',
+        text: 'Uptime, problems and activity are permanently deleted. This can’t be undone.',
+        yes: 'Delete',
         type: 'history',
       })
     )
@@ -451,7 +449,7 @@ function advanced(s: Settings): Block[] {
         entries.value = [];
         uptime.value = new Map();
         lookSoon();
-      }, 'The history is gone.');
+      }, 'History deleted.');
   };
   return [
     {
@@ -461,95 +459,97 @@ function advanced(s: Settings): Block[] {
           kind: 'text',
           type: 'url',
           label: 'Web address',
-          hint: 'Used for the links in messages',
+          hint: 'Used for links in notifications',
           value: v.webAddress,
           placeholder: 'https://chowkidar.example.com',
           set: (x) => set((y) => (y.webAddress = x.trim())),
         },
         {
           kind: 'button',
-          label: 'Find the web address for me',
-          hint: `It is ${location.origin} here`,
-          button: 'Use this one',
+          label: 'Current address',
+          hint: location.origin,
+          button: 'Use',
           disabled: v.webAddress === location.origin,
           press: () => set((y) => (y.webAddress = location.origin)),
         },
-        { kind: 'text', label: 'Name in messages', value: v.name, placeholder: 'Tower', set: (x) => set((y) => (y.name = x)) },
+        { kind: 'text', label: 'Name in notifications', value: v.name, placeholder: 'Server 1', set: (x) => set((y) => (y.name = x)) },
         zoneRow(s),
-        { kind: 'length', label: 'Give up on a web request after', value: v.webTimeout, set: (x) => set((y) => (y.webTimeout = x)) },
-        { kind: 'count', label: 'Open connections kept ready', value: v.idleConns, min: 1, set: (x) => set((y) => (y.idleConns = x)) },
-        { kind: 'count', label: 'Kept ready for each address', value: v.idlePerHost, min: 1, set: (x) => set((y) => (y.idlePerHost = x)) },
-        { kind: 'length', label: 'Close an unused one after', value: v.idleFor, set: (x) => set((y) => (y.idleFor = x)) },
+        { kind: 'length', label: 'HTTP request timeout', value: v.webTimeout, set: (x) => set((y) => (y.webTimeout = x)) },
+        { kind: 'count', label: 'Idle connections', value: v.idleConns, min: 1, set: (x) => set((y) => (y.idleConns = x)) },
+        { kind: 'count', label: 'Idle connections per host', value: v.idlePerHost, min: 1, set: (x) => set((y) => (y.idlePerHost = x)) },
+        { kind: 'length', label: 'Idle connection timeout', value: v.idleFor, set: (x) => set((y) => (y.idleFor = x)) },
       ],
     },
     {
-      tab: 'New checks',
-      title: 'What a new check starts with',
+      tab: 'Check defaults',
+      title: 'Default values for new checks',
       rows: [
-        { kind: 'length', label: 'Check every', value: n.every, set: (x) => fresh((y) => (y.every = x)) },
+        { kind: 'length', label: 'Check interval', value: n.every, set: (x) => fresh((y) => (y.every = x)) },
         {
           kind: 'count',
-          label: 'Fails after this many bad checks',
+          label: 'Failure threshold',
+          hint: 'Failed checks in a row before an app counts as failing',
           value: n.badChecks,
           min: 1,
           set: (x) => fresh((y) => (y.badChecks = x)),
         },
         {
           kind: 'count',
-          label: 'Fixed after this many good checks',
+          label: 'Recovery threshold',
+          hint: 'Successful checks in a row before an app counts as healthy',
           value: n.goodChecks,
           min: 1,
           set: (x) => fresh((y) => (y.goodChecks = x)),
         },
         {
           kind: 'count',
-          label: 'Give up fixing after this many tries',
+          label: 'Maximum attempts',
           value: n.maxTries,
           none: 'Never',
           set: (x) => fresh((y) => (y.maxTries = x)),
         },
         {
           kind: 'length',
-          label: 'Forget earlier tries after being healthy for',
-          hint: 'If an app breaks again sooner, it carries on counting',
+          label: 'Reset attempts after',
+          hint: 'Time an app must stay healthy before attempts are counted from zero',
           value: n.forgetAfter,
           set: (x) => fresh((y) => (y.forgetAfter = x)),
         },
-        { kind: 'length', label: 'Wait after each try', value: n.wait, set: (x) => fresh((y) => (y.wait = x)) },
-        { kind: 'length', label: 'Time limit for a fix', value: n.timeout, set: (x) => fresh((y) => (y.timeout = x)) },
+        { kind: 'length', label: 'Delay between attempts', value: n.wait, set: (x) => fresh((y) => (y.wait = x)) },
+        { kind: 'length', label: 'Action timeout', value: n.timeout, set: (x) => fresh((y) => (y.timeout = x)) },
       ],
     },
     {
       tab: 'General',
-      title: 'Fixing',
+      title: 'Recovery actions',
       rows: [
-        { kind: 'count', label: 'Fixes running side by side', value: v.sideBySide, min: 1, set: (x) => set((y) => (y.sideBySide = x)) },
+        { kind: 'count', label: 'Concurrent actions', value: v.sideBySide, min: 1, set: (x) => set((y) => (y.sideBySide = x)) },
         {
           kind: 'length',
-          label: 'Wait after starting up',
-          hint: 'Gives everything time to boot',
+          label: 'Startup delay',
+          hint: 'Allows apps to start before monitoring begins',
           value: v.startDelay,
-          none: 'No wait',
+          none: 'No delay',
           set: (x) => set((y) => (y.startDelay = x)),
         },
       ],
     },
     {
-      tab: 'Logins and scripts',
-      title: 'Shared by your checks',
+      tab: 'Credentials and scripts',
+      title: 'Shared by checks',
       rows: [
         {
           kind: 'button',
-          label: 'Saved logins',
-          hint: 'For databases and websites. Kept encrypted',
-          button: `Manage ${s.logins?.length ?? 0}`,
+          label: 'Credentials',
+          hint: 'For databases and websites. Stored encrypted',
+          button: `Manage (${s.logins?.length ?? 0})`,
           press: () => go('/settings/logins'),
         },
         {
           kind: 'button',
           label: 'Scripts',
-          hint: 'Files your checks and fixes can run',
-          button: `Manage ${s.scripts?.length ?? 0}`,
+          hint: 'Script files for checks and recovery actions',
+          button: `Manage (${s.scripts?.length ?? 0})`,
           press: () => go('/settings/scripts'),
         },
       ],
@@ -557,28 +557,28 @@ function advanced(s: Settings): Block[] {
     {
       tab: 'Data and logs',
       rows: [
-        { kind: 'length', label: 'Keep history for', value: d.keepHistory, set: (x) => data((y) => (y.keepHistory = x)) },
+        { kind: 'length', label: 'History retention', value: d.keepHistory, set: (x) => data((y) => (y.keepHistory = x)) },
         {
           kind: 'button',
-          label: 'Back up settings and history',
-          hint: 'One file. Keep the secret key with it, or its passwords can’t be opened',
+          label: 'Backup',
+          hint: 'Settings and history in one file. Store the secret key with it, as it is required to restore passwords',
           button: 'Download',
           press: () => location.assign('/api/backup'),
         },
         {
           kind: 'pick',
-          label: 'Log detail',
+          label: 'Log level',
           value: d.logLevel,
           options: options({ info: 'Info', debug: 'Debug', warn: 'Warnings', error: 'Errors' }),
           set: (x) => data((y) => (y.logLevel = x)),
         },
-        { kind: 'switch', label: 'Save logs to files', value: d.logToFile, set: (x) => data((y) => (y.logToFile = x)) },
-        { kind: 'length', label: 'Keep log files for', value: d.keepLogs, none: 'For ever', set: (x) => data((y) => (y.keepLogs = x)) },
+        { kind: 'switch', label: 'Write logs to files', value: d.logToFile, set: (x) => data((y) => (y.logToFile = x)) },
+        { kind: 'length', label: 'Log retention', value: d.keepLogs, none: 'No limit', set: (x) => data((y) => (y.keepLogs = x)) },
         {
           kind: 'button',
-          label: 'Clear all history',
-          hint: 'Bars, uptime and activity start again from nothing',
-          button: 'Clear it',
+          label: 'Delete history',
+          hint: 'Permanently deletes uptime, problems and activity',
+          button: 'Delete',
           red: true,
           press: clear,
         },
@@ -588,30 +588,30 @@ function advanced(s: Settings): Block[] {
 }
 
 const PAGES: Page[] = [
-  { slug: 'checks', title: 'Checks', intro: 'What Chowkidar watches, and what it does when something fails.' },
-  { slug: 'groups', title: 'Groups', intro: 'How apps are gathered on the dashboard. What you choose here always wins.' },
-  { slug: 'hosts', title: 'Hosts', intro: 'The Docker machines and Kubernetes clusters whose apps show up on the dashboard.' },
+  { slug: 'checks', title: 'Checks', intro: 'What is monitored, and how failures are handled.' },
+  { slug: 'groups', title: 'Groups', intro: 'Organize apps on the dashboard. Assignments here override labels.' },
+  { slug: 'hosts', title: 'Hosts', intro: 'Docker hosts and Kubernetes clusters to monitor.' },
   {
     slug: 'notifications',
     title: 'Notifications',
-    intro: 'One message for each problem. It changes as things happen, so you never get a string of them.',
+    intro: 'Each problem is sent as a single message that is updated as its status changes.',
     blocks: messages,
   },
-  { slug: 'image-updates', title: 'Image updates', intro: 'How newer versions of your apps are found and installed.', blocks: updates },
-  { slug: 'registries', title: 'Registries', intro: 'Where your images come from. Public ones work without being listed here.' },
-  { slug: 'maintenance', title: 'Maintenance', intro: 'Times when Chowkidar leaves things alone.' },
-  { slug: 'appearance', title: 'Appearance', intro: 'What the dashboard looks like when you open it.', blocks: appearance },
+  { slug: 'image-updates', title: 'Image updates', intro: 'How new app versions are found and installed.', blocks: updates },
+  { slug: 'registries', title: 'Registries', intro: 'Credentials for private image registries. Public registries need no configuration.' },
+  { slug: 'maintenance', title: 'Maintenance', intro: 'Scheduled periods when monitoring and recovery actions are paused.' },
+  { slug: 'appearance', title: 'Appearance', intro: 'Default display options for the dashboard.', blocks: appearance },
   { slug: 'people', title: 'Users', intro: 'Who can sign in, and what they can do.', blocks: users },
   { slug: 'access', title: 'User groups', intro: 'What the users in each group can do.', parent: 'people' },
-  { slug: 'account', title: 'Account', intro: 'Your own sign-in, and keys for other apps.', blocks: account },
-  { slug: 'advanced', title: 'Advanced', intro: 'Most people never need these. The defaults are fine.', blocks: advanced },
+  { slug: 'account', title: 'Account', intro: 'Your sign-in settings and API keys.', blocks: account },
+  { slug: 'advanced', title: 'Advanced', intro: 'System settings. The defaults suit most installations.', blocks: advanced },
   {
     slug: 'logins',
-    title: 'Saved logins',
-    intro: 'Checks of databases and websites sign in with these. Kept encrypted.',
+    title: 'Credentials',
+    intro: 'Used by database and website checks. Stored encrypted.',
     parent: 'advanced',
   },
-  { slug: 'scripts', title: 'Scripts', intro: 'Files that your checks and fixes can run.', parent: 'advanced' },
+  { slug: 'scripts', title: 'Scripts', intro: 'Script files available to checks and recovery actions.', parent: 'advanced' },
 ];
 
 /** The pages for whoever is here: all of them, or only their own account. */

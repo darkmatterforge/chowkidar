@@ -7,12 +7,12 @@ import { WEEKDAYS, ZONES } from './fields';
 import type { Block, Row } from './rows';
 
 const KINDS = options({
-  'recur-day-of-week': 'Certain days of the week',
-  single: 'Once',
-  'recur-interval': 'Every few days',
-  'recur-day-of-month': 'Certain days of the month',
-  cron: 'On a cron schedule',
-  manual: 'Only when I turn it on',
+  'recur-day-of-week': 'Weekly',
+  single: 'One time',
+  'recur-interval': 'Every number of days',
+  'recur-day-of-month': 'Monthly',
+  cron: 'Cron schedule',
+  manual: 'Manual',
 });
 
 /** What a kind of schedule starts with. */
@@ -42,9 +42,9 @@ export function sayWindow(w: Window, clock: Clock, now: number): string {
     lasts = (m: number) => `for ${brief(m * MINUTE)}`;
   switch (w.strategy) {
     case 'single':
-      return `Once, ${clock.when(Date.parse(w.single!.start), now)} to ${clock.when(Date.parse(w.single!.end), now)}`;
+      return `One time, ${clock.when(Date.parse(w.single!.start), now)} to ${clock.when(Date.parse(w.single!.end), now)}`;
     case 'cron':
-      return `On the schedule ${w.cron!.expression}, ${lasts(w.cron!.durationMinutes)}`;
+      return `Cron ${w.cron!.expression}, ${lasts(w.cron!.durationMinutes)}`;
     case 'recur-interval':
       return `Every ${plural(w.recurInterval!.everyDays, 'day')}, ${r!.timeOfDay} ${lasts(r!.durationMinutes)}`;
     case 'recur-day-of-week':
@@ -52,7 +52,7 @@ export function sayWindow(w: Window, clock: Clock, now: number): string {
     case 'recur-day-of-month':
       return `Day ${w.recurMonthly!.daysOfMonth.join(', ')} of each month, ${r!.timeOfDay} ${lasts(r!.durationMinutes)}`;
   }
-  return 'Only when you turn it on';
+  return 'Manual';
 }
 
 /** A moment as a date-and-time box wants it, in the viewer's own time. */
@@ -78,9 +78,9 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
       { kind: 'text', label: 'Name', value: w.title, placeholder: 'For example Sunday backup', set: (v) => set((x) => (x.title = v)) },
       {
         kind: 'pick',
-        label: 'Leave alone',
+        label: 'Scope',
         value: what,
-        options: options({ all: 'Everything', hosts: 'A host and all on it', checks: 'Checks I pick' }),
+        options: options({ all: 'All apps', hosts: 'Selected hosts', checks: 'Selected checks' }),
         set: (v) =>
           set((x) => {
             x.everything = v === 'all';
@@ -92,7 +92,7 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
   if (what === 'hosts')
     rows.push({
       kind: 'many',
-      label: 'Which hosts',
+      label: 'Hosts',
       value: w.dockerHostIDs ?? [],
       options: s.hosts.map((h) => ({ value: h.id, label: h.name })),
       set: (v) => v.length > 0 && set((x) => (x.dockerHostIDs = v)),
@@ -100,14 +100,14 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
   if (what === 'checks')
     rows.push({
       kind: 'many',
-      label: 'Which checks',
+      label: 'Checks',
       value: w.jobIDs ?? [],
       options: (s.checks ?? []).map((c) => ({ value: c.id, label: c.name })),
       set: (v) => v.length > 0 && set((x) => (x.jobIDs = v)),
     });
   rows.push({
     kind: 'pick',
-    label: 'When',
+    label: 'Schedule',
     value: w.strategy,
     options: KINDS,
     set: (v) =>
@@ -121,15 +121,15 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
       {
         kind: 'text',
         type: 'datetime-local',
-        label: 'Starts',
-        hint: 'In your own time',
+        label: 'Start',
+        hint: 'In your local time',
         value: toBox(w.single.start),
         set: (v) => v && set((x) => (x.single!.start = fromBox(v)!)),
       },
       {
         kind: 'text',
         type: 'datetime-local',
-        label: 'Ends',
+        label: 'End',
         value: toBox(w.single.end),
         set: (v) => v && set((x) => (x.single!.end = fromBox(v)!)),
       },
@@ -137,7 +137,7 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
   if (w.recurInterval)
     rows.push({
       kind: 'count',
-      label: 'Every how many days',
+      label: 'Interval in days',
       min: 1,
       value: w.recurInterval.everyDays,
       set: (v) => set((x) => (x.recurInterval!.everyDays = v)),
@@ -154,7 +154,7 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
     rows.push({
       kind: 'text',
       label: 'Days of the month',
-      hint: 'Separate several with commas',
+      hint: 'Comma-separated',
       value: w.recurMonthly.daysOfMonth.join(', '),
       set: (v) =>
         set(
@@ -177,7 +177,7 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
     rows.push({
       kind: 'text',
       type: 'time',
-      label: 'Starts at',
+      label: 'Start time',
       value: r.timeOfDay,
       set: (v) => set((x) => (repeating(x)!.timeOfDay = v)),
     });
@@ -185,19 +185,19 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
   if (lasts)
     rows.push({
       kind: 'length',
-      label: 'Lasts',
+      label: 'Duration',
       value: span(lasts.durationMinutes),
       set: (v) => set((x) => ((repeating(x) ?? x.cron)!.durationMinutes = minutes(v))),
     });
   rows.push(
-    { kind: 'switch', label: w.strategy === 'manual' ? 'On now' : 'Turned on', value: w.active, set: (v) => set((x) => (x.active = v)) },
+    { kind: 'switch', label: w.strategy === 'manual' ? 'Active now' : 'Enabled', value: w.active, set: (v) => set((x) => (x.active = v)) },
     { kind: 'text', label: 'Note', value: w.description ?? '', placeholder: 'Optional', set: (v) => set((x) => (x.description = v)) },
     {
       kind: 'pick',
-      label: 'Fixes already running',
-      hint: 'Stopping one can leave a container half restarted',
+      label: 'Recovery actions in progress',
+      hint: 'Cancelling can leave a container partially restarted',
       value: w.onStart || 'allow-finish',
-      options: options({ 'allow-finish': 'Let them finish', 'force-cancel': 'Stop them' }),
+      options: options({ 'allow-finish': 'Allow to finish', 'force-cancel': 'Cancel' }),
       set: (v) => set((x) => (x.onStart = v)),
     },
   );
@@ -207,16 +207,16 @@ export function windowForm(w: Window, change: (f: (w: Window) => void) => void, 
       {
         kind: 'text',
         type: 'datetime-local',
-        label: 'Not before',
-        hint: 'Leave it empty for any date',
+        label: 'Valid from',
+        hint: 'Leave empty for no start date',
         value: toBox(w.effectiveFrom),
         set: (v) => set((x) => (x.effectiveFrom = fromBox(v))),
       },
       {
         kind: 'text',
         type: 'datetime-local',
-        label: 'Not after',
-        hint: 'Leave it empty for no end',
+        label: 'Valid until',
+        hint: 'Leave empty for no end date',
         value: toBox(w.effectiveTo),
         set: (v) => set((x) => (x.effectiveTo = fromBox(v))),
       },

@@ -83,7 +83,7 @@ func (s *seen) under(rule, what string, got float64, unit string) {
 	if err != nil {
 		s.fail("the limit for %s, %q, isn't a number", what, v)
 	} else if got >= limit {
-		s.fail("%s is at %s%s, over %s%s", what, number(got), unit, number(limit), unit)
+		s.fail("%s is %s%s, above %s%s", what, number(got), unit, number(limit), unit)
 	}
 }
 
@@ -97,7 +97,7 @@ func (s *seen) within(rule, what string, got time.Duration) {
 	if err != nil {
 		s.fail("the limit for %s, %q, isn't a time", what, v)
 	} else if got > limit {
-		s.fail("%s took %s, over %s", what, short(got), short(limit))
+		s.fail("%s took %s, above %s", what, short(got), short(limit))
 	}
 }
 
@@ -128,13 +128,13 @@ func Ask(ctx context.Context, t Target, web *http.Client) Answer {
 	took := time.Since(began)
 	switch {
 	case ctx.Err() != nil:
-		s.failed = "no answer in " + short(took)
+		s.failed = "no response within " + short(took)
 	case err != nil:
 		s.failed = plain(err)
 	default:
-		s.within("faster", "the answer", took)
+		s.within("faster", "the response", took)
 	}
-	s.fact("Answered in", "%s", short(took))
+	s.fact("Response time", "%s", short(took))
 	if s.failed != "" {
 		return Answer{Why: s.failed, Facts: s.facts, Took: took}
 	}
@@ -154,7 +154,7 @@ func plain(err error) string {
 	low := strings.ToLower(why)
 	for _, sign := range []string{"authentication failed", "access denied", "wrongpass", "noauth"} {
 		if strings.Contains(low, sign) {
-			return "it didn't accept the sign-in"
+			return "authentication failed"
 		}
 	}
 	return why

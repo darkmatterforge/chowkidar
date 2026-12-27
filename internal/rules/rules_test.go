@@ -143,9 +143,9 @@ func TestStartingIsNotFailing(t *testing.T) {
 func TestPauseKeepsTheCountAndNeverRecovers(t *testing.T) {
 	s := newSim(t)
 	s.see(3, Bad, "")
-	s.see(30, Bad, "paused by hand")
+	s.see(30, Bad, "paused manually")
 	s.want(Paused, 1, 0, 0)
-	s.see(30, Good, "paused by hand")
+	s.see(30, Good, "paused manually")
 	s.want(Paused, 1, 0, 0)
 	s.see(3, Bad, "")
 	s.want(Settling, 2, 0, 0)

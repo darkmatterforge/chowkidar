@@ -7,22 +7,22 @@ export function Story({ level }: { level: string }): JSX.Element {
     all = level === 'everything';
   const steps = [
     {
-      when: 'Something breaks',
+      when: 'Problem detected',
       title: quiet ? '' : 'photos is unhealthy',
-      text: all ? 'Trying to fix it, try 1.' : 'Trying to fix it.',
+      text: all ? 'Recovery in progress, attempt 1.' : 'Recovery in progress.',
       tone: 'down',
     },
     {
-      when: 'It fixes itself',
-      title: quiet ? '' : 'photos is fine again',
-      text: 'It took one try and 6 minutes. This replaces the message before.',
+      when: 'Recovered automatically',
+      title: quiet ? '' : 'photos recovered',
+      text: 'Recovered after 1 attempt in 6 minutes. Replaces the previous message.',
       tone: 'ok',
     },
-    { when: 'Or it can’t be fixed', title: 'photos needs you', text: 'Unhealthy, and every try was used. Since 14:05.', tone: 'down' },
+    { when: 'Recovery failed', title: 'photos needs attention', text: 'Unhealthy, all recovery attempts used. Since 14:05.', tone: 'down' },
   ];
   return (
     <div class="panel story" aria-live="polite">
-      <h3>What you’ll get</h3>
+      <h3>Message preview</h3>
       <div>
         {steps.map((s) => (
           <div key={s.when} class={s.title ? '' : 'none'}>
@@ -32,7 +32,7 @@ export function Story({ level }: { level: string }): JSX.Element {
                 <span class={`dot square ${s.title ? s.tone : 'none'}`} aria-hidden="true" />
                 {s.title || 'No message'}
               </strong>
-              <p>{s.title ? s.text : 'You asked to hear only when you’re needed.'}</p>
+              <p>{s.title ? s.text : 'Not sent at this notification level.'}</p>
             </div>
           </div>
         ))}

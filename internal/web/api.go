@@ -185,7 +185,7 @@ func windowsNow(set settings.Settings, now time.Time) []windowView {
 func (s *Server) uptime(w http.ResponseWriter, r *http.Request) error {
 	hours, err := strconv.Atoi(cmp.Or(r.URL.Query().Get("hours"), "168"))
 	if err != nil || hours < 1 || hours > mostHours {
-		return refuse(http.StatusBadRequest, "Ask for between 1 hour and a year.")
+		return refuse(http.StatusBadRequest, "The period must be between 1 hour and 1 year.")
 	}
 	spans, err := s.file.Spans(r.Context(), time.Now().Add(-time.Duration(hours)*time.Hour))
 	if err != nil {
@@ -330,7 +330,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) error {
 		return answer(w, map[string]bool{"ok": true})
 	}
 	if !slices.Contains([]string{"restart", "start", "stop"}, in.Action) || in.Host == settings.Outside {
-		return refuse(http.StatusBadRequest, "That can't be done to it.")
+		return refuse(http.StatusBadRequest, "This action isn't available for this app.")
 	}
 	if err := s.parts.Watcher.Press(r.Context(), rules.App{Host: in.Host, Name: in.App}, in.Action, who); err != nil {
 		return err
@@ -357,7 +357,7 @@ func (s *Server) pause(w http.ResponseWriter, r *http.Request) error {
 		if in.Check != "" {
 			i := slices.IndexFunc(n.Checks, func(c settings.Check) bool { return c.ID == in.Check })
 			if i < 0 {
-				return refuse(http.StatusNotFound, "That check isn't there any more.")
+				return refuse(http.StatusNotFound, "This check no longer exists.")
 			}
 			n.Checks[i].Paused = in.On
 			return nil
@@ -380,7 +380,7 @@ func (s *Server) pauseAgent(w http.ResponseWriter, r *http.Request, id string, u
 	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
 		i := slices.IndexFunc(n.Agents, func(a settings.Agent) bool { return a.ID == id })
 		if i < 0 {
-			return refuse(http.StatusNotFound, "That agent isn't there any more.")
+			return refuse(http.StatusNotFound, "This agent no longer exists.")
 		}
 		n.Agents[i].PausedUntil = until
 		return nil
@@ -430,7 +430,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) error {
 	q, now := r.URL.Query(), time.Now()
 	hours, err := strconv.Atoi(cmp.Or(q.Get("hours"), "168"))
 	if err != nil || hours < 1 || hours > mostHours {
-		return refuse(http.StatusBadRequest, "Ask for between 1 hour and a year.")
+		return refuse(http.StatusBadRequest, "The period must be between 1 hour and 1 year.")
 	}
 	points, err := s.file.Points(
 		r.Context(),

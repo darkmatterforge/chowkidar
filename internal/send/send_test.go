@@ -38,21 +38,21 @@ func server(t *testing.T, code int, answer string) (*httptest.Server, *[]got) {
 	return srv, &calls
 }
 
-var bad = Message{Title: "sonarr needs you", Text: "3 restarts didn't help <b>", Link: "https://c.example/apps/sonarr", Tone: Bad}
+var bad = Message{Title: "sonarr needs attention", Text: "3 restarts didn't help <b>", Link: "https://c.example/apps/sonarr", Tone: Bad}
 
 func TestTheRestartButton(t *testing.T) {
 	srv, calls := server(t, 200, `{"id":"77","result":{"message_id":42}}`)
 	m, hook := bad, secret.Text(srv.URL)
 	m.Restart, m.Press = bad.Link+"?do=restart", "restart abc"
 	for want, s := range map[string]Service{
-		`"callback_data":"restart abc"`:            telegram{details{"buttons": "true"}, srv.Client(), srv.URL},
-		`"text":"Restart it","url":"` + m.Restart:  telegram{details{}, srv.Client(), srv.URL},
-		`[Restart it](` + m.Restart + `)`:          discord{details{"webhookurl": hook}, srv.Client()},
-		`|Restart it>`:                             slack{noEdit{}, details{"webhookurl": hook}, srv.Client()},
-		`"label":"Restart it","url":"` + m.Restart: ntfy{noEdit{}, details{"host": hook}, srv.Client()},
-		`Restart it: ` + m.Restart:                 gotify{noEdit{}, details{"host": hook}, srv.Client()},
-		`"url_title":"Restart it"`:                 pushover{noEdit{}, details{}, srv.Client(), srv.URL},
-		`"restart":"` + m.Restart:                  webhook{noEdit{}, details{"url": hook}, srv.Client()},
+		`"callback_data":"restart abc"`:         telegram{details{"buttons": "true"}, srv.Client(), srv.URL},
+		`"text":"Restart","url":"` + m.Restart:  telegram{details{}, srv.Client(), srv.URL},
+		`[Restart](` + m.Restart + `)`:          discord{details{"webhookurl": hook}, srv.Client()},
+		`|Restart>`:                             slack{noEdit{}, details{"webhookurl": hook}, srv.Client()},
+		`"label":"Restart","url":"` + m.Restart: ntfy{noEdit{}, details{"host": hook}, srv.Client()},
+		`Restart: ` + m.Restart:                 gotify{noEdit{}, details{"host": hook}, srv.Client()},
+		`"url_title":"Restart"`:                 pushover{noEdit{}, details{}, srv.Client(), srv.URL},
+		`"restart":"` + m.Restart:               webhook{noEdit{}, details{"url": hook}, srv.Client()},
 	} {
 		if _, err := s.Post(t.Context(), m); err != nil {
 			t.Fatal(err)
@@ -75,10 +75,10 @@ func TestEachService(t *testing.T) {
 		fields map[string]string
 	}{
 		{"telegram", telegram{details{"bottoken": "T", "chatid": "-1", "threadid": "5", "silent": "true"}, srv.Client(), srv.URL}, "42", "/botT/sendMessage", "",
-			map[string]string{"chat_id": "-1", "message_thread_id": "5", "disable_notification": "true", "text": "<b>sonarr needs you</b>\n3 restarts didn&#39;t help &lt;b&gt;"}},
+			map[string]string{"chat_id": "-1", "message_thread_id": "5", "disable_notification": "true", "text": "<b>sonarr needs attention</b>\n3 restarts didn&#39;t help &lt;b&gt;"}},
 		{"discord", discord{details{"webhookurl": secret.Text(srv.URL + "/hook")}, srv.Client()}, "77", "/hook?wait=true", "", nil},
 		{"slack", slack{noEdit{}, details{"webhookurl": secret.Text(srv.URL + "/slack"), "channel": "#ops"}, srv.Client()}, "", "/slack", "",
-			map[string]string{"channel": "#ops", "text": "*sonarr needs you*\n3 restarts didn't help &lt;b&gt;\n<https://c.example/apps/sonarr|Open it>"}},
+			map[string]string{"channel": "#ops", "text": "*sonarr needs attention*\n3 restarts didn't help &lt;b&gt;\n<https://c.example/apps/sonarr|Open>"}},
 		{"ntfy with a token", ntfy{noEdit{}, details{"host": secret.Text(srv.URL), "topic": "home", "priority": "5", "authMethod": "token", "token": "K"}, srv.Client()}, "", "/", "Bearer K",
 			map[string]string{"topic": "home", "priority": "5", "click": bad.Link}},
 		{"ntfy with a password", ntfy{noEdit{}, details{"host": secret.Text(srv.URL), "topic": "home", "authMethod": "userpass", "username": "u", "password": "p"}, srv.Client()}, "", "/", "Basic dTpw", nil},

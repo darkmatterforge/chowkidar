@@ -101,7 +101,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	}
 	from := caller(r)
 	if s.guesses.tooMany(from, time.Now()) {
-		return refuse(http.StatusTooManyRequests, "Too many wrong passwords. Try again in a minute.")
+		return refuse(http.StatusTooManyRequests, "Too many failed sign-in attempts. Try again in a minute.")
 	}
 	set := s.settings.Get().SignIn
 	if len(set.People) == 0 {
@@ -115,11 +115,11 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !known {
 		s.guesses.wrong(from, time.Now())
-		return refuse(http.StatusUnauthorized, "That name and password don't go together.")
+		return refuse(http.StatusUnauthorized, "Incorrect username or password.")
 	}
 	s.guesses.right(from)
 	if set.May(p, nil) == "" {
-		return refuse(http.StatusForbidden, "Your account is turned off.")
+		return refuse(http.StatusForbidden, "Your account is disabled.")
 	}
 	return s.enter(w, r, in.Stay, p)
 }
@@ -134,7 +134,7 @@ var nobody = sync.OnceValue(func() string {
 func (s *Server) firstPerson(w http.ResponseWriter, r *http.Request, in login) error {
 	name := strings.TrimSpace(in.User)
 	if name == "" {
-		return refuse(http.StatusBadRequest, "Choose a name.")
+		return refuse(http.StatusBadRequest, "Enter a username.")
 	}
 	hash, err := hashOf(in.Password)
 	if err != nil {
@@ -143,7 +143,7 @@ func (s *Server) firstPerson(w http.ResponseWriter, r *http.Request, in login) e
 	p := settings.Owner(name, hash)
 	err = s.settings.Change(r.Context(), func(n *settings.Settings) error {
 		if len(n.SignIn.People) > 0 {
-			return refuse(http.StatusConflict, "Someone else made the first account just now.")
+			return refuse(http.StatusConflict, "The first account has already been created.")
 		}
 		n.SignIn.Off, n.SignIn.People = false, []settings.Person{p}
 		return nil
@@ -172,11 +172,11 @@ func (s *Server) setZone(r *http.Request, zone string) error {
 // hashOf turns a new password into what is kept of it.
 func hashOf(password string) (string, error) {
 	if len(password) < fewest {
-		return "", refuse(http.StatusBadRequest, "Choose a password of at least 8 characters.")
+		return "", refuse(http.StatusBadRequest, "The password must be at least 8 characters.")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
-		return "", refuse(http.StatusBadRequest, "That password is too long. Use at most 72 characters.")
+		return "", refuse(http.StatusBadRequest, "The password can't be longer than 72 characters.")
 	}
 	return string(hash), err
 }
@@ -247,15 +247,15 @@ func (s *Server) password(w http.ResponseWriter, r *http.Request) error {
 	}
 	me, ok := s.settings.Get().SignIn.Person(s.visitor(r).ID)
 	if !ok || me.Hash == "" {
-		return refuse(http.StatusBadRequest, "You sign in without a password here.")
+		return refuse(http.StatusBadRequest, "This account doesn't use a password.")
 	}
 	from := caller(r)
 	if s.guesses.tooMany(from, time.Now()) {
-		return refuse(http.StatusTooManyRequests, "Too many wrong passwords. Try again in a minute.")
+		return refuse(http.StatusTooManyRequests, "Too many failed sign-in attempts. Try again in a minute.")
 	}
 	if bcrypt.CompareHashAndPassword([]byte(me.Hash), []byte(in.Now)) != nil {
 		s.guesses.wrong(from, time.Now())
-		return refuse(http.StatusForbidden, "That isn't your current password.")
+		return refuse(http.StatusForbidden, "The current password is incorrect.")
 	}
 	hash, err := hashOf(in.Next)
 	if err != nil {

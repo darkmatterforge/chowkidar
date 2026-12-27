@@ -75,9 +75,9 @@ func (r *registries) check(ctx context.Context, address string, web *http.Client
 		case err != nil:
 			s.fail("the limit for the domain, %q, isn't a time", v)
 		case left < 0:
-			s.fail("%s has run out", name)
+			s.fail("%s has expired", name)
 		case left < least:
-			s.fail("%s runs out in %s", name, short(left))
+			s.fail("%s expires in %s", name, short(left))
 		}
 	}
 	return nil
@@ -119,7 +119,7 @@ func (r *registries) fetch(ctx context.Context, name string, web *http.Client) (
 	}
 	switch code, err := getJSON(ctx, web, strings.TrimRight(server, "/")+"/domain/"+name, &out); {
 	case code == http.StatusNotFound:
-		return registered{err: fmt.Errorf("nobody has registered %s", name)}
+		return registered{err: fmt.Errorf("%s isn't registered", name)}
 	case err != nil:
 		return registered{err: fmt.Errorf("the registry of %s: %w", name, err)}
 	}
@@ -129,7 +129,7 @@ func (r *registries) fetch(ctx context.Context, name string, web *http.Client) (
 		}
 	}
 	if got.until.IsZero() {
-		return registered{err: fmt.Errorf("the registry doesn't say when %s runs out", name)}
+		return registered{err: fmt.Errorf("the registry doesn't publish the expiry date of %s", name)}
 	}
 	for _, e := range out.Entities {
 		if strings.Contains(strings.Join(e.Roles, " "), "registrar") {
@@ -159,7 +159,7 @@ func (r *registries) server(ctx context.Context, name string, web *http.Client) 
 	if at := r.servers[ending]; at != "" {
 		return at, nil
 	}
-	return "", fmt.Errorf("the registry of .%s doesn't say when its names run out", ending)
+	return "", fmt.Errorf("the registry of .%s doesn't publish expiry dates", ending)
 }
 
 // cardName reads the full name out of a contact card, which is a list of lists.
@@ -189,10 +189,10 @@ func getJSON(ctx context.Context, web *http.Client, address string, out any) (co
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
-		return res.StatusCode, fmt.Errorf("it answered with status %d", res.StatusCode)
+		return res.StatusCode, fmt.Errorf("status code %d", res.StatusCode)
 	}
 	if json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out) != nil {
-		return res.StatusCode, errors.New("its answer can't be read")
+		return res.StatusCode, errors.New("the response can't be read")
 	}
 	return res.StatusCode, nil
 }

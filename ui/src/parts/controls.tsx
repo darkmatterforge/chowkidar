@@ -61,7 +61,7 @@ export function Length(p: { id?: string; label?: string; span: string; none?: st
       id={p.id}
       aria-label={p.label}
       aria-invalid={wrong}
-      title={wrong ? 'Write a time like 30 seconds, 5 minutes or 7 days' : undefined}
+      title={wrong ? 'Enter a duration, such as 30 seconds, 5 minutes or 7 days' : undefined}
       value={typed ?? said}
       onInput={(e) => setTyped(e.currentTarget.value)}
       onBlur={(e) => leave(e.currentTarget.value)}
@@ -153,7 +153,7 @@ export async function copy(text: string): Promise<void> {
     return ok;
   };
   const ok = navigator.clipboard ? await navigator.clipboard.writeText(text).then(() => true, byHand) : byHand();
-  say(ok ? 'Copied.' : 'The browser didn’t allow copying.');
+  say(ok ? 'Copied to clipboard.' : 'The browser blocked access to the clipboard.');
 }
 
 /** Runs something, and says what went wrong if it did. */
@@ -196,7 +196,7 @@ export function Confirm(): JSX.Element | null {
       <p>{q.text}</p>
       {q.type && (
         <label class="stack">
-          Type {q.type} to go on
+          Type {q.type} to confirm
           <input class="field" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} />
         </label>
       )}

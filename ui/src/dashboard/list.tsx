@@ -118,7 +118,7 @@ function groupNote(list: App[]): { text: string; tone: string } {
   if (red) return { text: `${red} ${back.value ? 'went down' : 'failing'}`, tone: 'bad' };
   if (orange) return { text: plural(orange, 'warning'), tone: 'warn' };
   if (updates) return { text: plural(updates, 'update'), tone: 'up' };
-  if (back.value) return { text: `${list.length} fine`, tone: 'quiet' };
+  if (back.value) return { text: `${list.length} healthy`, tone: 'quiet' };
   if (list.length === 1) return { text: stateWord(list[0]!), tone: 'quiet' };
   return { text: idle === list.length ? 'Not checked' : `${list.length - idle} healthy`, tone: 'quiet' };
 }
@@ -191,7 +191,7 @@ function view(a: App) {
       : stateWord(a)
     : down
       ? `Down for ${brief(down)}`
-      : 'Fine';
+      : 'Healthy';
   const count = activity.value.filter((h) => h.sort === 'problem' && h.host === a.host && h.app === a.name && h.at >= start).length;
   return {
     on: isPicked(a),
@@ -297,9 +297,9 @@ export function updateWord(a: App): string {
 /** Installs a version, after asking when that is more than people may expect of one press. */
 export async function install(a: App, image: string, sure = false): Promise<void> {
   const why = [
-    watchOnly.value && 'This copy only watches, but an update you ask for is still made, on the real app.',
+    watchOnly.value && 'Monitor-only mode is on, but updates started manually are still installed.',
     a.update?.database &&
-      'This is a database: everything that uses it stops while it’s replaced, and going back isn’t always safe. A copy of its data is taken first.',
+      'This is a database. Apps that use it are interrupted during the update, and rolling back isn’t always possible. Its data is backed up first.',
   ].filter(Boolean);
   if (
     why.length &&
@@ -307,18 +307,18 @@ export async function install(a: App, image: string, sure = false): Promise<void
     !(await confirm({
       title: `Update ${a.name} to ${shortImage(image)}?`,
       text: why.join(' '),
-      yes: 'Update it',
+      yes: 'Update',
       red: !!a.update?.database,
     }))
   )
     return;
-  await attempt(() => api.update(a.host, a.name, image), `${a.name} is next in line for ${shortImage(image)}.`);
+  await attempt(() => api.update(a.host, a.name, image), `Update of ${a.name} to ${shortImage(image)} queued.`);
   lookSoon();
 }
 
 function UpdateButton({ app }: { app: App }): JSX.Element | null {
   const u = app.update;
-  if (app.doing || u?.approved) return <span class="busy">{app.doing ? 'Updating…' : 'Waiting its turn'}</span>;
+  if (app.doing || u?.approved) return <span class="busy">{app.doing ? 'Updating…' : 'Queued'}</span>;
   if (u?.keeper || u?.fixed || !canAct.value) return null; // its page says who updates it
   if (u?.new && !isBad(app))
     return (
@@ -343,12 +343,12 @@ function CheckAll(): JSX.Element | null {
   return (
     <div class="bar blue">
       <div class="grow">
-        <strong>These have no check</strong>
-        <p>You see how they do, but nobody is told when one goes down. One check can cover them all, and any you add later.</p>
+        <strong>Apps without a check</strong>
+        <p>Their status is shown, but no notifications are sent. One check can cover all of them, including apps added later.</p>
       </div>
       {[...count].map(([host, n]) => (
         <a key={host} class="button" {...link(`/settings/checks/new?rest=${encodeURIComponent(host)}`)}>
-          Check all {n} on {hostName(host)}
+          Add check for all {n} on {hostName(host)}
         </a>
       ))}
     </div>
@@ -367,8 +367,8 @@ function UpdateAll(): JSX.Element | null {
     if (
       !(await confirm({
         title: `Update ${plural(small.length, 'app')}?`,
-        text: `${small.map((a) => a.name).join(', ')}. Each one restarts when its turn comes.`,
-        yes: 'Update them',
+        text: `${small.map((a) => a.name).join(', ')}. Apps are updated and restarted one at a time.`,
+        yes: 'Update all',
         red: false,
       }))
     )
@@ -377,7 +377,7 @@ function UpdateAll(): JSX.Element | null {
       async () => {
         for (const a of small) await api.update(a.host, a.name, a.update!.new);
       },
-      `${plural(small.length, 'app')} in line.`,
+      `${plural(small.length, 'app')} queued for update.`,
     );
     lookSoon();
   };
@@ -385,11 +385,11 @@ function UpdateAll(): JSX.Element | null {
   return (
     <div class="bar blue">
       <div class="grow">
-        <strong>{small.length ? `${plural(small.length, 'small update')} can go together` : 'The rest is for you to decide'}</strong>
+        <strong>{small.length ? `${plural(small.length, 'update')} available` : 'Updates that require approval'}</strong>
         <p>
-          {big.length > 0 && `${names} ${big.length > 1 ? 'are big versions, so they wait' : 'is a big version, so it waits'} for you. `}
-          {kept.length > 0 && `Databases are left out: ${kept.join(', ')}. `}
-          One at a time, and any that fails goes back by itself.
+          {big.length > 0 && `${names} ${big.length > 1 ? 'are major updates and require' : 'is a major update and requires'} approval. `}
+          {kept.length > 0 && `Databases aren’t included: ${kept.join(', ')}. `}
+          Installed one at a time, with automatic rollback on failure.
         </p>
       </div>
       {small.length > 0 && (

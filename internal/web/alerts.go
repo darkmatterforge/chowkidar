@@ -70,7 +70,7 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 					ID:     "paused " + a.ID + " " + by.Format(time.RFC3339),
 					Kind:   "paused",
 					Say:    a.Name + " is paused",
-					More:   "Nothing is sent to it until then.",
+					More:   "No notifications are sent until then.",
 					At:     by,
 					Page:   page,
 					Agent:  a.ID,
@@ -84,7 +84,7 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 					ID:     "agent " + a.ID + " " + trouble[a.ID],
 					Kind:   "trouble",
 					Bad:    true,
-					Say:    a.Name + " isn’t getting messages",
+					Say:    a.Name + " can’t deliver messages",
 					More:   trouble[a.ID],
 					Page:   page,
 					Agent:  a.ID,
@@ -97,7 +97,7 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 		v := new.Version
 		all = append(
 			all,
-			alert{ID: "release " + v, Kind: "release", Say: "Chowkidar " + v + " is out", More: "You’re on " + s.parts.Version + "."},
+			alert{ID: "release " + v, Kind: "release", Say: "Chowkidar " + v + " is available", More: "Current version: " + s.parts.Version + "."},
 		)
 	}
 	all = append(all, maintained(set, time.Now())...)
@@ -111,8 +111,8 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 				alert{
 					ID:   "login " + a.NoLogin,
 					Kind: "trouble",
-					Say:  "There’s no login for " + a.NoLogin,
-					More: "Chowkidar can’t look there for new versions.",
+					Say:  "No credentials for " + a.NoLogin,
+					More: "Its images can’t be checked for updates.",
 					Page: "/settings/registries/new",
 				},
 			)
@@ -130,7 +130,7 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 				ID:   "running " + at.Format(time.RFC3339),
 				Kind: "running",
 				Say:  "Monitoring active",
-				More: "Chowkidar is looking after your apps.",
+				More: "Your apps are being monitored.",
 				At:   &at,
 			},
 		)
@@ -179,7 +179,7 @@ func maintained(set settings.Settings, now time.Time) (out []alert) {
 				Page: page,
 			}
 			if open {
-				a.More = w.Title + " is on. What it covers is left alone."
+				a.More = w.Title + " is active. Monitoring and recovery actions are paused."
 			}
 			if known {
 				a.ID, a.At = "window "+w.ID+" began "+began.Format(time.RFC3339), &began
@@ -193,7 +193,7 @@ func maintained(set settings.Settings, now time.Time) (out []alert) {
 					ID:   "window " + w.ID + " ended " + end.Format(time.RFC3339),
 					Kind: "ended",
 					Say:  "Maintenance ended",
-					More: w.Title + " is over. What it covers is looked after again.",
+					More: w.Title + " has ended. Monitoring has resumed.",
 					At:   &end,
 					Page: page,
 				},
@@ -240,11 +240,11 @@ func needing(made []store.Entry, set settings.Settings) (out []alert) {
 		}
 		switch {
 		case e.Kind == rules.GaveUp:
-			a.Kind, a.Bad, a.Say = "failed", true, e.App.Name+" needs you"
+			a.Kind, a.Bad, a.Say = "failed", true, e.App.Name+" needs attention"
 		case e.Kind == rules.WentBack:
-			a.Say = e.App.Name + " stayed on its old version"
+			a.Say = e.App.Name + " update rolled back"
 		case e.Kind == rules.LostSight && e.App.Name == "":
-			a.Kind, a.Bad, a.Say = "failed", true, cmp.Or(names[e.App.Host], e.App.Host)+" can’t be reached"
+			a.Kind, a.Bad, a.Say = "failed", true, cmp.Or(names[e.App.Host], e.App.Host)+" is unreachable"
 		case e.Kind == rules.Recovered, e.Kind == rules.SeenAgain:
 			told[e.App] = true // whatever came before is over
 			continue

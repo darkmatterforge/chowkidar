@@ -141,10 +141,10 @@ func (u *Updater) Install(a rules.App, image, who string) error {
 	defer u.mu.Unlock()
 	k := u.state.Apps[key(a)]
 	if k == nil {
-		return errors.New("nothing is known about that app's image yet")
+		return errors.New("this image hasn't been checked yet")
 	}
 	if k.Fixed {
-		return errors.New("its host doesn't let Chowkidar change that app")
+		return errors.New("the host doesn't allow Chowkidar to change this app")
 	}
 	if d := u.state.Doing; image == k.Image && k.New != image || k.Approved == image || d != nil && d.App == a && d.To == image {
 		return nil // it runs that already, or someone pressed twice
@@ -170,7 +170,7 @@ func (u *Updater) Back(ctx context.Context, a rules.App, n int) error {
 	defer u.mu.Unlock()
 	k := u.state.Apps[key(a)]
 	if k == nil || n < 0 || n >= len(k.Past) {
-		return errors.New("that version isn't known any more")
+		return errors.New("that version is no longer available")
 	}
 	k.Approved, k.UseID = k.Past[n].From, ""
 	if k.Past[n].From == run.Name {
@@ -187,7 +187,7 @@ func (u *Updater) Skip(ctx context.Context, a rules.App) error {
 	defer u.mu.Unlock()
 	k := u.state.Apps[key(a)]
 	if k == nil {
-		return errors.New("nothing is known about that app's image yet")
+		return errors.New("this image hasn't been checked yet")
 	}
 	for _, v := range []string{k.Digest, k.Bigger} {
 		if v != "" {
@@ -225,10 +225,10 @@ func (u *Updater) Lines() (out []string) {
 	}
 	slices.Sort(out)
 	if ready > 0 {
-		out = append(out, fmt.Sprintf("%d updates are ready", ready))
+		out = append(out, fmt.Sprintf("%d updates available", ready))
 	}
 	if big > 0 {
-		out = append(out, fmt.Sprintf("%d big version jumps wait for your OK", big))
+		out = append(out, fmt.Sprintf("%d major updates require approval", big))
 	}
 	return out
 }
@@ -255,7 +255,7 @@ func (u *Updater) putRight(ctx context.Context) {
 	if d == nil {
 		return
 	}
-	u.finish(ctx, *d, errors.New("a restart of Chowkidar cut it short"))
+	u.finish(ctx, *d, errors.New("interrupted by a restart of Chowkidar"))
 }
 
 // turn does whatever is due: a look, and then the installs.
@@ -429,7 +429,7 @@ func (u *Updater) install(ctx context.Context, d Doing, s settings.Settings) {
 	}
 	d.OldID, d.Since = run.ID, time.Now()
 	if err := u.fetch(ctx, h, d, s); err != nil {
-		u.failed(ctx, d, fmt.Errorf("the new image couldn't be fetched: %w", err), true)
+		u.failed(ctx, d, fmt.Errorf("the new image couldn't be downloaded: %w", err), true)
 		return
 	}
 	u.setDoing(ctx, &d)
@@ -513,10 +513,10 @@ func (u *Updater) finish(ctx context.Context, d Doing, broke error) {
 		return
 	}
 	if err := h.Undo(ctx, d.App.Name); err != nil {
-		broke = fmt.Errorf("%w. Going back failed too: %w", broke, err)
+		broke = fmt.Errorf("%w. The rollback also failed: %w", broke, err)
 		u.say(
 			send.Message{
-				Title: d.App.Name + " needs you",
+				Title: d.App.Name + " needs attention",
 				Text:  "Its update to " + d.To + " failed: " + broke.Error() + ".",
 				Tone:  send.Bad,
 			},
@@ -529,8 +529,8 @@ func (u *Updater) finish(ctx context.Context, d Doing, broke error) {
 func (u *Updater) failed(ctx context.Context, d Doing, why error, again bool) {
 	u.say(
 		send.Message{
-			Title: d.App.Name + " stayed on its old version",
-			Text:  "The update to " + d.To + " didn't work: " + why.Error() + ".",
+			Title: d.App.Name + " update rolled back",
+			Text:  "The update to " + d.To + " failed: " + why.Error() + ".",
 			Tone:  send.Info,
 		},
 	)

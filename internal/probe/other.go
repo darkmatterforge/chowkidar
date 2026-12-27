@@ -68,7 +68,7 @@ func ping(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 	}
 	s.fact("Lost", "%d of %d", pings-back, pings)
 	if back == 0 {
-		s.fail("it doesn't answer")
+		s.fail("no response")
 		return nil
 	}
 	s.fact("Round trip", "%s", short(total/time.Duration(back)))
@@ -96,7 +96,7 @@ func ownScript(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		return err
 	}
 	s.fact("Exit code", "%d", r.Code)
-	s.fact("Printed", "%s", r.Last())
+	s.fact("Output", "%s", r.Last())
 	want := 0
 	if v, on := s.want("exit"); on {
 		if want, err = strconv.Atoi(v); err != nil {
@@ -104,10 +104,10 @@ func ownScript(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 		}
 	}
 	if r.Code != want {
-		s.fail("%s", cmp.Or(r.Last(), "it ended with code "+strconv.Itoa(r.Code)))
+		s.fail("%s", cmp.Or(r.Last(), "exit code "+strconv.Itoa(r.Code)))
 	}
 	if text, on := s.want("output"); on && !strings.Contains(r.Output, text) {
-		s.fail("it didn't print %q", text)
+		s.fail("the output doesn't contain %q", text)
 	}
 	return nil
 }
@@ -115,7 +115,7 @@ func ownScript(ctx context.Context, t Target, _ *http.Client, s *seen) error {
 // heartbeat waits for a job to report in. Rules: every, or by for a time of day; said.
 func heartbeat(_ context.Context, t Target, _ *http.Client, s *seen) error {
 	if t.Last.IsZero() {
-		s.fact("Last signal", "none yet")
+		s.fact("Last signal", "none")
 		return nil // it gets its first chance before it can be late
 	}
 	zone := t.Zone
@@ -146,7 +146,7 @@ func heartbeat(_ context.Context, t Target, _ *http.Client, s *seen) error {
 		}
 	}
 	if _, on := s.want("said"); on && !t.LastOK {
-		s.fail("the job said it failed")
+		s.fail("the job reported a failure")
 	}
 	return nil
 }

@@ -9,7 +9,7 @@ import { clock, now } from '../lib/live';
 import { change, loadSettings } from '../lib/settings';
 import { attempt, confirm, copy, options, Select } from '../parts/controls';
 
-const MAY: Record<Key['may'], string> = { look: 'Only look', act: 'Look, restart, pause and update' };
+const MAY: Record<Key['may'], string> = { look: 'View only', act: 'View, restart, pause and update' };
 
 export function Keys({ keys }: { keys: Key[] }): JSX.Element {
   const [name, setName] = useState(''),
@@ -24,8 +24,9 @@ export function Keys({ keys }: { keys: Key[] }): JSX.Element {
     });
   };
   const remove = async (k: Key) => {
-    if (!(await confirm({ title: `Remove ${k.name}?`, text: 'Whatever uses this key can’t get in any more.', yes: 'Remove' }))) return;
-    await attempt(() => change((s) => (s.signIn.keys = (s.signIn.keys ?? []).filter((x) => x.id !== k.id))), `${k.name} is removed.`);
+    if (!(await confirm({ title: `Delete ${k.name}?`, text: 'Applications that use this key lose access immediately.', yes: 'Delete' })))
+      return;
+    await attempt(() => change((s) => (s.signIn.keys = (s.signIn.keys ?? []).filter((x) => x.id !== k.id))), `${k.name} deleted.`);
   };
   return (
     <div class="keys">
@@ -34,36 +35,36 @@ export function Keys({ keys }: { keys: Key[] }): JSX.Element {
           <div class="grow">
             <strong>{k.name}</strong>
             <p class="mute small">
-              {MAY[k.may]}, made {clock.value.when(Date.parse(k.made), now.value)}
+              {MAY[k.may]}, created {clock.value.when(Date.parse(k.made), now.value)}
             </p>
           </div>
           <button type="button" class="button" onClick={() => remove(k)}>
-            Remove
+            Delete
           </button>
         </div>
       ))}
       <form onSubmit={make}>
         <label class="stack">
-          What is it for?
+          Name
           <input
             class="field"
             required
             value={name}
-            placeholder="For example Home Assistant"
+            placeholder="For example Reporting script"
             onInput={(e) => setName(e.currentTarget.value)}
           />
         </label>
         <label class="stack">
-          What may it do?
+          Access
           <Select value={may} options={options(MAY)} pick={(v) => setMay(v as Key['may'])} />
         </label>
         <button type="submit" class="button main">
-          Make a key
+          Create key
         </button>
       </form>
       {made && (
         <div class="new-key" role="status">
-          <strong>Copy it now. You can’t see it again.</strong>
+          <strong>Copy this key now. It won’t be shown again.</strong>
           <code>{made}</code>
           <button type="button" class="button" onClick={() => copy(made)}>
             Copy

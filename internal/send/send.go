@@ -30,10 +30,10 @@ const (
 type Message struct {
 	Title string
 	Text  string
-	Link  string // where "Open it" goes, or empty
+	Link  string // where "Open" goes, or empty
 	Tone  Tone
 
-	// For an app that needs a person: where "Restart it" goes, and what a button that
+	// For an app that needs a person: where "Restart" goes, and what a button that
 	// answers by itself says back. Either may be empty.
 	Restart string
 	Press   string
@@ -41,8 +41,8 @@ type Message struct {
 
 // The words on the buttons.
 const (
-	openIt    = "Open it"
-	restartIt = "Restart it"
+	openIt    = "Open"
+	restartIt = "Restart"
 )
 
 type link struct{ name, to string }
@@ -175,7 +175,9 @@ type StatusError struct {
 	Said string
 }
 
-func (e StatusError) Error() string { return fmt.Sprintf("it answered %d: %s", e.Code, e.Said) }
+func (e StatusError) Error() string {
+	return fmt.Sprintf("the service returned %d: %s", e.Code, e.Said)
+}
 
 // hide drops the address from a web error, because tokens are often part of it.
 func hide(err error) error {

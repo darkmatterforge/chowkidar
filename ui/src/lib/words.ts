@@ -22,8 +22,8 @@ const KINDS: Record<string, { many: string; one: string }> = {
   tcp: { many: 'Network', one: 'Open port' },
   ping: { many: 'Network', one: 'Ping' },
   dns: { many: 'Network', one: 'DNS record' },
-  script: { many: 'Your scripts', one: 'Script' },
-  heartbeat: { many: 'Your scripts', one: 'Heartbeat' },
+  script: { many: 'Scripts and jobs', one: 'Script' },
+  heartbeat: { many: 'Scripts and jobs', one: 'Heartbeat' },
 };
 
 export const kindOf = (app: App) => KINDS[app.kind] ?? { many: 'Other', one: app.kind };
@@ -52,22 +52,22 @@ export const isUnwatched = (a: App) => ['', 'paused', 'stopped'].includes(a.stat
 /** One or two words for a list. */
 export function stateWord(a: App): string {
   if (a.doing) return 'Updating';
-  if (isHost(a) && a.state !== 'paused') return a.state === 'failing' ? 'Can’t be reached' : 'Reachable';
+  if (isHost(a) && a.state !== 'paused') return a.state === 'failing' ? 'Unreachable' : 'Reachable';
   switch (a.state) {
     case 'healthy':
       return a.result === 'starting' ? 'Starting' : a.result === 'bad' ? 'Warning' : 'Healthy';
     case 'failing':
       return a.why.startsWith('crashed') ? 'Crashed' : a.kind ? 'Down' : 'Unhealthy';
     case 'fixing':
-      return 'Being fixed';
+      return 'Recovery in progress';
     case 'settling':
       return 'Recovering';
     case 'needs-you':
-      return 'Needs you';
+      return 'Action required';
     case 'paused':
       return 'Paused';
     case 'unknown':
-      return 'Can’t tell';
+      return 'Unknown';
     case 'stopped':
       return 'Stopped';
   }

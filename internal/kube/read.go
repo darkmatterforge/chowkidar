@@ -31,9 +31,9 @@ func reading(w *workload, pods []*pod, now time.Time) rules.Reading {
 	want, ready := w.want(), w.ready()
 	if want == 0 {
 		if w.kind == daemonSet {
-			return rules.Reading{Result: rules.Good, Why: "no node asks for a copy"}
+			return rules.Reading{Result: rules.Good, Why: "no matching nodes"}
 		}
-		return rules.Reading{Result: rules.StoppedClean, Why: "scaled down to no copies"}
+		return rules.Reading{Result: rules.StoppedClean, Why: "scaled to zero"}
 	}
 	var wrong *trouble
 	moving, grace := 0, leastGrace // copies that are starting, or making room for a new one
@@ -53,12 +53,12 @@ func reading(w *workload, pods []*pod, now time.Time) rules.Reading {
 			moving++
 		}
 	}
-	count := fmt.Sprintf("%d of %d copies ready", ready, want)
+	count := fmt.Sprintf("%d of %d replicas ready", ready, want)
 	switch {
 	case w.Status.Observed < w.Metadata.Generation: // these numbers are from before a change
-		return rules.Reading{Result: rules.Starting, Why: "taking in a change", Grace: grace}
+		return rules.Reading{Result: rules.Starting, Why: "rolling out", Grace: grace}
 	case ready >= want && stalled(w):
-		return rules.Reading{Result: rules.Bad, Why: "its new version doesn't start" + because(wrong)}
+		return rules.Reading{Result: rules.Bad, Why: "the new version doesn't start" + because(wrong)}
 	case ready >= want && (wrong == nil || !wrong.loop || !w.rolledOut()):
 		return rules.Reading{Result: rules.Good, Why: count}
 	case wrong != nil && wrong.loop:
@@ -108,19 +108,19 @@ func (p *pod) began() time.Time {
 // waits are the reasons a container can have for not running that don't go away by
 // themselves. Anything else, such as ContainerCreating, is a normal part of starting.
 var waits = map[string]string{
-	"ImagePullBackOff":           "its image can't be downloaded",
-	"ErrImagePull":               "its image can't be downloaded",
-	"InvalidImageName":           "the name of its image isn't right",
-	"ErrImageNeverPull":          "its image isn't on the node",
+	"ImagePullBackOff":           "the image can't be downloaded",
+	"ErrImagePull":               "the image can't be downloaded",
+	"InvalidImageName":           "the image name is invalid",
+	"ErrImageNeverPull":          "the image isn't on the node",
 	"CreateContainerConfigError": "a ConfigMap or Secret it needs is missing",
-	"CreateContainerError":       "its container can't be made",
-	"RunContainerError":          "its container can't be started",
+	"CreateContainerError":       "the container can't be created",
+	"RunContainerError":          "the container can't be started",
 }
 
 func (p *pod) trouble(now time.Time) *trouble {
 	for _, c := range p.Status.Conditions {
 		if c.Type == "PodScheduled" && c.Status == "False" && c.Reason == "Unschedulable" {
-			return &trouble{why: "no node can take it, " + c.Message}
+			return &trouble{why: "no node available, " + c.Message}
 		}
 	}
 	for i, s := range append(p.Status.First[:len(p.Status.First):len(p.Status.First)], p.Status.Containers...) {
@@ -131,7 +131,7 @@ func (p *pod) trouble(now time.Time) *trouble {
 			return &trouble{why: "it " + end.why() + ", " + times(s.Restarts+1), loop: true}
 		case w != nil && w.Reason == "CrashLoopBackOff":
 			if last == nil {
-				return &trouble{why: "it keeps crashing", loop: true}
+				return &trouble{why: "crash loop", loop: true}
 			}
 			return &trouble{why: "it " + last.why() + ", " + times(s.Restarts), loop: true}
 		case w != nil && waits[w.Reason] != "":

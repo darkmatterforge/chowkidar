@@ -157,18 +157,18 @@ func (l Listener) pressed(ctx context.Context, token string, p tapped) string {
 			p.Message.Chat.Name != "" && strings.EqualFold(chat, "@"+p.Message.Chat.Name)
 	}
 	if !known {
-		return "This chat can't do that."
+		return "This chat doesn't have permission to do this."
 	}
 	for _, a := range l.Needing() {
 		if Key(a) != p.Data {
 			continue
 		}
 		if err := l.Restart(ctx, a, p.From.Name+" on Telegram"); err != nil {
-			return "That didn't work: " + err.Error()
+			return "The action failed: " + err.Error()
 		}
 		return "Restarting " + a.Name + "."
 	}
-	return "It doesn't need that any more."
+	return "This action is no longer needed."
 }
 
 // call asks Telegram something. Its errors never show the address, which holds the token.
@@ -197,7 +197,7 @@ func (l Listener) call(ctx context.Context, token, method string, body, out any)
 	case err != nil:
 		return err
 	case res.StatusCode == http.StatusConflict:
-		return errors.New("something else listens to this bot already, so give Chowkidar a bot of its own")
+		return errors.New("another application already uses this bot, so create a separate bot for Chowkidar")
 	case res.StatusCode >= 300:
 		return fmt.Errorf("the answer from Telegram was %d", res.StatusCode)
 	case out == nil:

@@ -17,7 +17,7 @@ export type Situation =
 export function situation(app: App, worse: { last: Change; text: string } | null, looked: boolean): Situation {
   const u = app.update;
   if (app.doing) return { is: 'going', ...app.doing };
-  if (!u) return { is: 'unknown', why: looked ? 'Its image can’t be looked up' : 'It hasn’t been looked up yet', login: '' };
+  if (!u) return { is: 'unknown', why: looked ? 'This image can’t be checked for updates' : 'Not checked yet', login: '' };
   if (u.approved) return { is: 'queued', to: u.approved };
   if (worse) return { is: 'worse', ...worse };
   const to = u.new || u.bigger,
@@ -26,9 +26,9 @@ export function situation(app: App, worse: { last: Change; text: string } | null
   if (to && (u.keeper || u.fixed)) return { is: 'elsewhere', to, keeper: u.keeper, forced: !!u.keeper && !u.fixed };
   if (to && last?.back && last.to === to) return { is: 'undone', to, why: last.why, big };
   if (to) return { is: 'ready', to, big, database: u.database };
-  if (u.noLogin) return { is: 'unknown', why: `There’s no login for ${u.noLogin} yet`, login: u.noLogin };
-  if (u.trouble) return { is: 'unknown', why: `The last look failed: ${u.trouble}`, login: '' };
-  return looked ? { is: 'latest' } : { is: 'unknown', why: 'It hasn’t been looked up yet', login: '' };
+  if (u.noLogin) return { is: 'unknown', why: `No credentials for ${u.noLogin}`, login: u.noLogin };
+  if (u.trouble) return { is: 'unknown', why: `The last check failed: ${u.trouble}`, login: '' };
+  return looked ? { is: 'latest' } : { is: 'unknown', why: 'Not checked yet', login: '' };
 }
 
 /** Where the people who make an app say what is new, when its image tells where that is. */

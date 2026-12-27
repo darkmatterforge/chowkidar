@@ -25,13 +25,13 @@ function status(c: Check): { key: string; text: string; tone: string } {
   const mine = covered(c),
     red = mine.filter(isBad).length,
     orange = mine.filter(isWarning).length;
-  if (c.off) return { key: 'off', text: 'Turned off', tone: 'quiet' };
-  if (c.paused) return { key: 'paused', text: mine.length > 1 ? `Paused, all ${mine.length} apps wait` : 'Paused', tone: 'quiet' };
+  if (c.off) return { key: 'off', text: 'Disabled', tone: 'quiet' };
+  if (c.paused) return { key: 'paused', text: mine.length > 1 ? `Paused, ${mine.length} apps` : 'Paused', tone: 'quiet' };
   if (red) return { key: 'bad', text: mine.length > 1 ? `${red} of ${mine.length} need attention` : 'Failing', tone: 'bad' };
   if (orange) return { key: 'bad', text: plural(orange, 'warning'), tone: 'warn' };
   return mine.length
     ? { key: 'good', text: 'All healthy', tone: 'good' }
-    : { key: 'none', text: c.kind ? 'Not looked at yet' : 'Finds nothing now', tone: 'warn' };
+    : { key: 'none', text: c.kind ? 'Pending' : 'No matches', tone: 'warn' };
 }
 
 export function CheckList(): JSX.Element {
@@ -41,7 +41,7 @@ export function CheckList(): JSX.Element {
     (s.agents ?? [])
       .filter((a) => a.everyCheck || c.tell?.includes(a.id))
       .map((a) => a.name)
-      .join(', ') || 'No one';
+      .join(', ') || 'nobody';
   const find = words.value.trim().toLowerCase();
   const list = all.filter((c) => {
     const text = [
@@ -66,7 +66,7 @@ export function CheckList(): JSX.Element {
   if (!all.length)
     return (
       <div class="panel nothing">
-        <p>Nothing is watched yet. The first check can cover every container you have.</p>
+        <p>No checks yet. A single check can cover all of your containers.</p>
         <a class="button main" {...link('/settings/checks/new')}>
           Add check
         </a>
@@ -78,8 +78,8 @@ export function CheckList(): JSX.Element {
         <input
           class="field"
           type="search"
-          aria-label="Search your checks"
-          placeholder="Search your checks"
+          aria-label="Search checks"
+          placeholder="Search checks"
           value={words.value}
           onInput={(e) => (words.value = e.currentTarget.value)}
         />
@@ -91,8 +91,8 @@ export function CheckList(): JSX.Element {
             bad: 'Needs attention',
             good: 'Healthy',
             paused: 'Paused',
-            none: 'Finds nothing',
-            off: 'Turned off',
+            none: 'No matches',
+            off: 'Disabled',
           })}
           pick={(v) => (state.value = v)}
         />
@@ -104,8 +104,8 @@ export function CheckList(): JSX.Element {
             restart: 'Restart',
             start: 'Start',
             stop: 'Stop',
-            script: 'Run a script',
-            '': 'Only tell me',
+            script: 'Run script',
+            '': 'Notify only',
           })}
           pick={(v) => (action.value = v)}
         />
@@ -122,14 +122,14 @@ export function CheckList(): JSX.Element {
         <div class="check check-head" aria-hidden="true">
           <span />
           <span>Name</span>
-          <span>Watches</span>
-          <span>When it fails</span>
+          <span>Scope</span>
+          <span>On failure</span>
         </div>
       )}
       {list.map((c) => (
         <CheckRow key={c.id} check={c} tells={agents(c)} />
       ))}
-      {!list.length && <p class="nothing mute">No check matches.</p>}
+      {!list.length && <p class="nothing mute">No matching checks.</p>}
     </div>
   );
 }
@@ -148,7 +148,7 @@ function CheckRow({ check: c, tells }: { check: Check; tells: string }): JSX.Ele
               x.off = !x.off;
             }),
         ),
-      c.off ? `${c.name} is on.` : `${c.name} is off.`,
+      c.off ? `${c.name} enabled.` : `${c.name} disabled.`,
     ).then(lookSoon);
   const pause = () =>
     attempt(async () => {
@@ -173,11 +173,11 @@ function CheckRow({ check: c, tells }: { check: Check; tells: string }): JSX.Ele
             : `${plural(n, 'app')}${c.hosts?.length ? ` on ${c.hosts.map(hostName).join(', ')}` : ''}`}
         </span>
         <p class={`note ${st.tone}`}>{st.text}</p>
-        {c.paused && n > 1 && <p>Apps with a check of their own carry on{own.length > 0 && `: ${own.join(', ')}`}</p>}
+        {c.paused && n > 1 && <p>Apps with their own check stay active{own.length > 0 && `: ${own.join(', ')}`}</p>}
       </div>
       <div>
         <span>{actionWord(c)}</span>
-        <p>Tells {tells}</p>
+        <p>Notifies {tells}</p>
       </div>
       {!c.off && (
         <button type="button" class="button" onClick={pause}>

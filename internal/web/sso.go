@@ -46,7 +46,7 @@ func (s *Server) ssoServer(r *http.Request) sso.Server {
 func (s *Server) ssoSend(w http.ResponseWriter, r *http.Request) error {
 	set := s.settings.Get().SignIn
 	if !set.SSO.On || len(set.People) == 0 {
-		return refuse(http.StatusNotFound, "Single sign-on isn't set up.")
+		return refuse(http.StatusNotFound, "Single sign-on isn't configured.")
 	}
 	// The answer comes to the web address, so the cookie must be made there too.
 	if u, err := url.Parse(s.base(r)); err == nil && u.Host != r.Host && r.URL.Query().Get("moved") == "" {
@@ -58,7 +58,7 @@ func (s *Server) ssoSend(w http.ResponseWriter, r *http.Request) error {
 	ticket, address, err := s.sso.Send(r.Context(), s.ssoServer(r), local(r.URL.Query().Get("to")))
 	if err != nil {
 		s.parts.Log.Warn("SINGLE SIGN-ON failed", "why", err)
-		return s.ssoSorry(w, "The sign-in server doesn't answer. The log says why.")
+		return s.ssoSorry(w, "The identity provider isn't responding. See the log for details.")
 	}
 	http.SetCookie(
 		w,
@@ -81,14 +81,14 @@ func (s *Server) ssoWelcome(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	c, err := r.Cookie(ticketCookie)
 	if err != nil || !same(c.Value, q.Get("state")) {
-		return s.ssoSorry(w, "That sign-in wasn't started in this browser, so please try again.")
+		return s.ssoSorry(w, "This sign-in was started in another browser. Please try again.")
 	}
 	http.SetCookie(
 		w,
 		&http.Cookie{Name: ticketCookie, Path: ssoPath, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)},
 	)
 	if q.Get("error") != "" {
-		return s.ssoSorry(w, "The sign-in server said no.")
+		return s.ssoSorry(w, "The identity provider denied the sign-in.")
 	}
 	who, to, err := s.sso.Welcome(r.Context(), c.Value, q.Get("code"))
 	if err != nil {
@@ -96,7 +96,7 @@ func (s *Server) ssoWelcome(w http.ResponseWriter, r *http.Request) error {
 		if errors.Is(err, sso.ErrLost) {
 			return s.ssoSorry(w, sentence(err))
 		}
-		return s.ssoSorry(w, "That didn't work. The log says why.")
+		return s.ssoSorry(w, "Sign-in failed. See the log for details.")
 	}
 	p, err := s.newcomer(r, who)
 	if err != nil {
@@ -104,7 +104,7 @@ func (s *Server) ssoWelcome(w http.ResponseWriter, r *http.Request) error {
 	}
 	if p.ID == "" {
 		s.parts.Log.Warn("SINGLE SIGN-ON refused", "name", who.Name, "groups", strings.Join(who.Groups, ", "))
-		return s.ssoSorry(w, "You're signed in as "+who.Name+", but nobody has let you in to Chowkidar yet. Ask whoever looks after it.")
+		return s.ssoSorry(w, "You're signed in as "+who.Name+", but this account doesn't have access to Chowkidar. Contact your administrator.")
 	}
 	if err := s.admit(w, r, true, theirStay, session{Person: p.ID, Theirs: append([]string{}, who.Groups...)}); err != nil {
 		return err
@@ -131,7 +131,7 @@ func (s *Server) newcomer(r *http.Request, who sso.Person) (settings.Person, err
 	err := s.settings.Change(r.Context(), func(n *settings.Settings) error {
 		is, may = n.SignIn.Admit(p, who.Groups)
 		if may == "" {
-			return refuse(http.StatusForbidden, "You may not come in any more.")
+			return refuse(http.StatusForbidden, "Your access has been removed.")
 		}
 		return nil
 	})
@@ -156,7 +156,7 @@ func local(to string) string {
 }
 
 func (s *Server) ssoSorry(w http.ResponseWriter, why string) error {
-	return s.ssoPage(w, http.StatusForbidden, why, "Back to the sign-in", "/")
+	return s.ssoPage(w, http.StatusForbidden, why, "Back to sign-in", "/")
 }
 
 var ssoTemplate = template.Must(

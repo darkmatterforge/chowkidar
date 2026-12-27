@@ -11,7 +11,7 @@ export function Gallery(): JSX.Element {
   return (
     <section aria-labelledby="gallery">
       <h3 id="gallery" class="gallery-title">
-        What do you want to check?
+        Select a check type
       </h3>
       <div class="gallery">
         {CHECK_KINDS.flatMap((k) => {
@@ -25,7 +25,7 @@ export function Gallery(): JSX.Element {
                   to="/settings/hosts/new"
                   badge={['HO', '#4A5BC4']}
                   title="Host"
-                  about="Whether Docker or a Kubernetes cluster answers"
+                  about="Availability of a Docker host or cluster"
                 />,
               ];
         })}

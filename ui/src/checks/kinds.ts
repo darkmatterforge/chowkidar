@@ -15,7 +15,7 @@ export interface Field {
 
 export interface Rule {
   key: string;
-  label: string; // after "It's healthy when"
+  label: string; // under "Health criteria"
   value?: string; // what it starts with; without one the rule is only on or off
   on: boolean;
   /** Something else that must be typed with it. */
@@ -32,17 +32,17 @@ export interface Kind {
   fields: Field[];
   rules: Rule[];
   login?: boolean;
-  what: (t: Target) => string; // "Every minute, look at …"
+  what: (t: Target) => string; // "Checks … every minute"
 }
 
-const TLS = options({ '': 'Use TLS if offered', require: 'Require TLS', off: 'None' });
-const at = (t: Target) => t.address || 'it';
+const TLS = options({ '': 'TLS if available', require: 'Require TLS', off: 'No encryption' });
+const at = (t: Target) => t.address || 'the address';
 const database = (port: string, hint: string): Field[] => [
   { key: 'address', label: 'Address', placeholder: '192.0.2.10' },
   { key: 'port', label: 'Port', placeholder: port },
   { key: 'tls', label: 'Encryption', options: TLS, hint },
 ];
-const fast = (value: string, on = true): Rule => ({ key: 'faster', label: 'It answers in less than', value, on });
+const fast = (value: string, on = true): Rule => ({ key: 'faster', label: 'Response time below', value, on });
 
 export const CHECK_KINDS: Kind[] = [
   {
@@ -50,7 +50,7 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['CO', '#2478C7'],
     group: 'Apps',
     title: 'Container',
-    about: 'One, or every one that matches, on Docker or Kubernetes',
+    about: 'One or more containers on Docker or Kubernetes',
     name: 'Media stack',
     fields: [],
     rules: [],
@@ -61,7 +61,7 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['WE', '#1F7F72'],
     group: 'Websites',
     title: 'Website or API',
-    about: 'A page or an address, on Docker or not',
+    about: 'Any HTTP or HTTPS address',
     name: 'myshop.example',
     login: true,
     fields: [
@@ -69,11 +69,11 @@ export const CHECK_KINDS: Kind[] = [
       { key: 'method', label: 'Method', options: options({ '': 'GET', POST: 'POST', HEAD: 'HEAD' }) },
     ],
     rules: [
-      { key: 'status', label: 'The status code is', value: '200-299', on: true },
+      { key: 'status', label: 'Status code is', value: '200-299', on: true },
       fast('1500 ms'),
-      { key: 'contains', label: 'The page contains', value: 'Sign in', on: false },
-      { key: 'json', label: 'A JSON value matches', value: '$.status = ok', on: false },
-      { key: 'cert', label: 'Its certificate is good for at least', value: '14 days', on: false },
+      { key: 'contains', label: 'Page contains', value: 'Sign in', on: false },
+      { key: 'json', label: 'JSON value matches', value: '$.status = ok', on: false },
+      { key: 'cert', label: 'Certificate valid for at least', value: '14 days', on: false },
     ],
     what: at,
   },
@@ -82,12 +82,12 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['CE', '#2F7D45'],
     group: 'Websites',
     title: 'Certificate',
-    about: 'Warns you before it runs out',
+    about: 'TLS certificate expiry and host name',
     name: 'myshop certificate',
     fields: [{ key: 'address', label: 'Address', placeholder: 'myshop.example:443', wide: true }],
     rules: [
-      { key: 'cert', label: 'It’s good for at least', value: '14 days', on: true },
-      { key: 'name', label: 'The name matches', on: true },
+      { key: 'cert', label: 'Certificate valid for at least', value: '14 days', on: true },
+      { key: 'name', label: 'Host name matches', on: true },
     ],
     what: (t) => `the certificate of ${at(t)}`,
   },
@@ -96,36 +96,36 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['DN', '#5A6C80'],
     group: 'Websites',
     title: 'Domain name',
-    about: 'Warns you before it runs out',
+    about: 'Domain registration expiry',
     name: 'myshop.example name',
     fields: [
       {
         key: 'address',
         label: 'Domain',
         placeholder: 'myshop.example',
-        hint: 'Asks its registry. A few endings, such as .nz and .de, don’t say',
+        hint: 'Read from the domain registry. Some, such as .nz and .de, don’t publish an expiry date',
         wide: true,
       },
     ],
-    rules: [{ key: 'registered', label: 'It’s registered for at least', value: '30 days', on: true }],
-    what: (t) => `how long ${at(t)} is registered`,
+    rules: [{ key: 'registered', label: 'Registered for at least', value: '30 days', on: true }],
+    what: (t) => `the registration of ${at(t)}`,
   },
   {
     key: 'postgres',
     badge: ['PG', '#336791'],
     group: 'Databases',
     title: 'PostgreSQL',
-    about: 'Also standby lag and connections',
+    about: 'Availability, connections and standby lag',
     name: 'orders',
     login: true,
     fields: [...database('5432', ''), { key: 'database', label: 'Database', placeholder: 'postgres' }],
     rules: [
       fast('200 ms'),
-      { key: 'connections', label: 'Connections used stay below', value: '80%', on: true },
-      { key: 'lag', label: 'The standby is behind by less than', value: '30 seconds', on: false },
+      { key: 'connections', label: 'Connections used below', value: '80%', on: true },
+      { key: 'lag', label: 'Standby lag below', value: '30 seconds', on: false },
       {
         key: 'query',
-        label: 'My own query returns',
+        label: 'Custom query returns',
         value: '1',
         on: false,
         ask: { key: 'query', label: 'Query', placeholder: 'SELECT count(*) FROM jobs' },
@@ -138,17 +138,17 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['MY', '#A35A00'],
     group: 'Databases',
     title: 'MySQL or MariaDB',
-    about: 'Also replica lag',
+    about: 'Availability, connections and replica lag',
     name: 'reports',
     login: true,
     fields: [...database('3306', ''), { key: 'database', label: 'Database', placeholder: 'Optional' }],
     rules: [
       fast('200 ms'),
-      { key: 'connections', label: 'Connections used stay below', value: '80%', on: true },
-      { key: 'lag', label: 'The replica is behind by less than', value: '30 seconds', on: false },
+      { key: 'connections', label: 'Connections used below', value: '80%', on: true },
+      { key: 'lag', label: 'Replica lag below', value: '30 seconds', on: false },
       {
         key: 'query',
-        label: 'My own query returns',
+        label: 'Custom query returns',
         value: '1',
         on: false,
         ask: { key: 'query', label: 'Query', placeholder: 'SELECT 1' },
@@ -161,14 +161,14 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['RE', '#C0392B'],
     group: 'Databases',
     title: 'Redis',
-    about: 'Also memory and evictions',
+    about: 'Availability, memory and evictions',
     name: 'cache',
     login: true,
     fields: database('6379', ''),
     rules: [
       fast('200 ms'),
-      { key: 'memory', label: 'Memory used stays below', value: '80%', on: true },
-      { key: 'evicted', label: 'Keys pushed out per minute stay below', value: '100', on: false },
+      { key: 'memory', label: 'Memory used below', value: '80%', on: true },
+      { key: 'evicted', label: 'Evictions per minute below', value: '100', on: false },
     ],
     what: at,
   },
@@ -177,11 +177,11 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['MO', '#2F7D45'],
     group: 'Databases',
     title: 'MongoDB',
-    about: 'Also the replica set',
+    about: 'Availability and replica set status',
     name: 'events',
     login: true,
     fields: database('27017', ''),
-    rules: [fast('200 ms'), { key: 'primary', label: 'The replica set has a primary', on: false }],
+    rules: [fast('200 ms'), { key: 'primary', label: 'Replica set has a primary', on: false }],
     what: at,
   },
   {
@@ -189,26 +189,26 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['TC', '#5A6C80'],
     group: 'Network',
     title: 'Open port',
-    about: 'Any TCP service, such as SSH or mail',
+    about: 'Any TCP service, such as SSH or SMTP',
     name: 'ssh on edge',
     fields: [
       { key: 'address', label: 'Address', placeholder: 'edge.example' },
       { key: 'port', label: 'Port', placeholder: '22' },
     ],
-    rules: [{ ...fast('500 ms'), label: 'It connects in less than' }],
-    what: (t) => `port ${t.port || '…'} on ${at(t)}`,
+    rules: [{ ...fast('500 ms'), label: 'Connection time below' }],
+    what: (t) => (t.port ? `port ${t.port} on ${at(t)}` : 'the port'),
   },
   {
     key: 'ping',
     badge: ['PI', '#7A4FB5'],
     group: 'Network',
     title: 'Ping',
-    about: 'Routers, printers, anything with an address',
+    about: 'Any device with an IP address',
     name: 'router',
     fields: [{ key: 'address', label: 'Address', placeholder: '192.0.2.1' }],
     rules: [
-      { key: 'roundtrip', label: 'It answers in less than', value: '100 ms', on: true },
-      { key: 'loss', label: 'Lost packets stay below', value: '20%', on: false },
+      { key: 'roundtrip', label: 'Response time below', value: '100 ms', on: true },
+      { key: 'loss', label: 'Packet loss below', value: '20%', on: false },
     ],
     what: at,
   },
@@ -217,45 +217,45 @@ export const CHECK_KINDS: Kind[] = [
     badge: ['NS', '#2478C7'],
     group: 'Network',
     title: 'DNS record',
-    about: 'A name still points where it should',
+    about: 'Resolution to the expected value',
     name: 'example.com DNS',
     fields: [
       { key: 'address', label: 'Domain', placeholder: 'example.com' },
       { key: 'record', label: 'Record', options: options({ '': 'A', AAAA: 'AAAA', CNAME: 'CNAME', MX: 'MX', TXT: 'TXT' }) },
-      { key: 'server', label: 'Ask', placeholder: '1.1.1.1', hint: 'Empty: the server’s own' },
+      { key: 'server', label: 'DNS server', placeholder: '1.1.1.1', hint: 'Leave empty to use the system resolver' },
     ],
-    rules: [{ key: 'gives', label: 'It gives', value: '192.0.2.10', on: true }, fast('300 ms', false)],
+    rules: [{ key: 'gives', label: 'Resolves to', value: '192.0.2.10', on: true }, fast('300 ms', false)],
     what: (t) => `the DNS record of ${at(t)}`,
   },
   {
     key: 'script',
     badge: ['SH', '#4A4F78'],
-    group: 'Anything else',
-    title: 'Your own script',
-    about: 'Shell script: exit 0 is healthy',
+    group: 'Other',
+    title: 'Custom script',
+    about: 'Exit code 0 means healthy',
     name: 'disk space',
     fields: [],
     rules: [
-      { key: 'exit', label: 'It exits with', value: '0', on: true },
-      { ...fast('20 seconds'), label: 'It finishes within' },
-      { key: 'output', label: 'Its output contains', value: 'OK', on: false },
+      { key: 'exit', label: 'Exit code is', value: '0', on: true },
+      { ...fast('20 seconds'), label: 'Run time below' },
+      { key: 'output', label: 'Output contains', value: 'OK', on: false },
     ],
-    what: () => 'what your script says',
+    what: () => 'the script result',
   },
   {
     key: 'heartbeat',
     badge: ['HB', '#B8336A'],
-    group: 'Anything else',
+    group: 'Other',
     title: 'Heartbeat',
-    about: 'Backups and cron jobs report in',
+    about: 'Backups and scheduled jobs that report in',
     name: 'nightly backup',
     fields: [],
     rules: [
-      { key: 'by', label: 'A signal arrives each day by', value: '04:00', on: true },
-      { key: 'every', label: 'The last signal is no older than', value: '25 hours', on: false },
-      { key: 'said', label: 'The job says it succeeded', on: true },
+      { key: 'by', label: 'Daily signal received by', value: '04:00', on: true },
+      { key: 'every', label: 'Last signal within', value: '25 hours', on: false },
+      { key: 'said', label: 'Job reported success', on: true },
     ],
-    what: () => 'the last signal of the job',
+    what: () => 'the latest job signal',
   },
 ];
 
@@ -270,7 +270,7 @@ export const ACTIONS: Record<string, string> = {
   restart: 'Restart',
   start: 'Start',
   stop: 'Stop',
-  script: 'Run a script',
-  '': 'Only tell me',
+  script: 'Run script',
+  '': 'Notify only',
 };
-export const ACTIONS_OUTSIDE: Record<string, string> = { '': 'Only tell me', restart: 'Restart a container', script: 'Run a script' };
+export const ACTIONS_OUTSIDE: Record<string, string> = { '': 'Notify only', restart: 'Restart container', script: 'Run script' };

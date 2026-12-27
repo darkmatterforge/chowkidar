@@ -129,7 +129,7 @@ func (d *Planner) thread(a settings.Agent, t *Thread, s settings.Settings, now t
 	case t.Sent.IsZero():
 		return j, true
 	case remind:
-		j.Message.Title = "Still: " + j.Message.Title
+		j.Message.Title = "Reminder: " + j.Message.Title
 		return j, true
 	case j.text == t.Shown:
 		return j, false
@@ -186,7 +186,7 @@ func (d *Planner) allowed(j Job, s settings.Settings, now time.Time) bool {
 		d.drop(j)
 		return false
 	}
-	m.PausedUntil, m.Why = until, "it reached its limit"
+	m.PausedUntil, m.Why = until, "message limit reached"
 	return false
 }
 
@@ -240,7 +240,7 @@ func (d *Planner) failed(j Job, err error, m *Agent, s settings.Settings, now ti
 	if errors.As(err, &busy) {
 		pause = max(pause, busy.After)
 		if j.Agent.PauseOnFull && !j.forced {
-			m.PausedUntil, m.Why = startOfDay(s, now).AddDate(0, 0, 1), "the service said it had too many messages"
+			m.PausedUntil, m.Why = startOfDay(s, now).AddDate(0, 0, 1), "the service reported a rate limit"
 		}
 	}
 	*next = now.Add(pause)

@@ -24,7 +24,7 @@ const query = signal('');
 const NEW = 'new';
 // the two halves of the Notifications page
 const AGENTS = 'Notification agents';
-const WHEN = 'When to message';
+const WHEN = 'Notification rules';
 // and those of Users
 const USERS = 'Users';
 const GROUPS = 'Groups';
@@ -42,7 +42,7 @@ export function SettingsPage(): JSX.Element {
     window.addEventListener('beforeunload', stay);
     return () => window.removeEventListener('beforeunload', stay);
   }, []);
-  if (!draft.value || !saved.value) return <main class="silent">{problem.value || 'Opening the settings…'}</main>;
+  if (!draft.value || !saved.value) return <main class="silent">{problem.value || 'Loading settings…'}</main>;
   const words = query.value.trim().toLowerCase();
   const side = canChange.value && (!narrow.value || !page);
   return (
@@ -114,7 +114,7 @@ function Version(): JSX.Element {
         >
           <strong>Update available</strong>
           <span>{v(newer.version)}</span>
-          <span class="mute">Released {clock.value.day(Date.parse(newer.at), now.value)}. See what’s new</span>
+          <span class="mute">Released {clock.value.day(Date.parse(newer.at), now.value)}. View release notes</span>
         </a>
       )}
     </div>
@@ -181,7 +181,7 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
 function Cards({ list, base }: { list: List<{ id: string }>; base: string }): JSX.Element | null {
   const s = saved.value!.settings,
     items = list.of(s);
-  if (!items.length) return <p class="panel nothing mute">{list.empty ?? 'None yet.'}</p>;
+  if (!items.length) return <p class="panel nothing mute">{list.empty ?? 'No entries yet.'}</p>;
   return (
     <table class="panel list-table">
       <thead>
@@ -190,7 +190,7 @@ function Cards({ list, base }: { list: List<{ id: string }>; base: string }): JS
             <th key={h}>{h}</th>
           ))}
           <th>
-            <span class="unseen">What you can do</span>
+            <span class="unseen">Actions</span>
           </th>
         </tr>
       </thead>
@@ -251,7 +251,7 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
           </button>
         )}
         <span role="status" class={`tried note ${note?.ok ? 'good' : 'bad'}`}>
-          {busy ? 'Trying…' : note?.text}
+          {busy ? 'Testing…' : note?.text}
         </span>
       </td>
       <td class="acts">
@@ -262,7 +262,7 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
         )}
         {list.flip && (
           <button type="button" class="button" onClick={flip}>
-            {c.status.tone === 'good' ? 'Turn off' : 'Turn on'}
+            {c.status.tone === 'good' ? 'Disable' : 'Enable'}
           </button>
         )}
         <a class="button" {...link(`${base}/${item.id}`)}>
@@ -279,7 +279,7 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
 /** Asks, and then takes one thing out of a list. Says whether it is gone. */
 async function removeFrom(list: List<{ id: string }>, item: { id: string }, s: Settings): Promise<boolean> {
   const name = list.card(item, s).title;
-  if (!(await confirm({ title: `Remove ${name}?`, text: list.removeText(item), yes: 'Remove' }))) return false;
+  if (!(await confirm({ title: `Delete ${name}?`, text: list.removeText(item), yes: 'Delete' }))) return false;
   return attempt(
     () =>
       change((x) =>
@@ -288,7 +288,7 @@ async function removeFrom(list: List<{ id: string }>, item: { id: string }, s: S
           list.of(x).filter((y) => y.id !== item.id),
         ),
       ),
-    `${name} is removed.`,
+    `${name} deleted.`,
   );
 }
 
@@ -302,7 +302,7 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
     [wrong, setWrong] = useState('');
   const newest = () => (id ? list.of(draft.value!).find((x) => x.id === id) : form.get());
   const item = fresh ?? list.of(s).find((x) => x.id === id);
-  if (!item) return <p class="mute">That isn’t here any more.</p>;
+  if (!item) return <p class="mute">This entry no longer exists.</p>;
   const set = (f: (x: { id: string }) => void) => {
     setNote(null);
     if (id)
@@ -349,7 +349,7 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
         )}
         {list.test && (
           <button type="button" class="button" disabled={busy} onClick={test}>
-            {busy ? 'Trying…' : list.test.label}
+            {busy ? 'Testing…' : list.test.label}
           </button>
         )}
         {fresh && (
@@ -385,7 +385,7 @@ function Results({ words }: { words: string }): JSX.Element {
       <div class="section-head">
         <h2>Search results</h2>
       </div>
-      {!hits.length && <p class="mute">No setting matches “{query.value}”. Try another word.</p>}
+      {!hits.length && <p class="mute">No settings match “{query.value}”.</p>}
       {hits.map(({ page, rows }) => (
         <div key={page.slug} class="panel">
           <h3>
@@ -415,7 +415,7 @@ function SaveBar(): JSX.Element | null {
   return (
     <div class="save-bar" role="status">
       <div class="grow">
-        <strong>Not saved yet</strong>
+        <strong>Unsaved changes</strong>
         {problems.value.map((p) => (
           <p key={p} class="wrong">
             {p}
@@ -423,7 +423,7 @@ function SaveBar(): JSX.Element | null {
         ))}
       </div>
       <button type="button" class="button" onClick={undo}>
-        Undo
+        Discard
       </button>
       <button type="button" class="button main" disabled={saving.value} onClick={async () => (await save()) && say('Saved')}>
         Save changes

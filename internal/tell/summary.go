@@ -61,7 +61,7 @@ func (d *Planner) Recap(made []store.Entry, spans []store.Span, from, to time.Ti
 			up += until.Sub(since)
 		}
 	}
-	m := send.Message{Title: "A quiet day, nothing went wrong", Link: s.Server.WebAddress, Tone: send.Good}
+	m := send.Message{Title: "Daily summary: no problems", Link: s.Server.WebAddress, Tone: send.Good}
 	var lines []string
 	if len(broke) > 0 {
 		total := 0
@@ -71,7 +71,7 @@ func (d *Planner) Recap(made []store.Entry, spans []store.Span, from, to time.Ti
 			names = append(names, n)
 		}
 		slices.SortFunc(names, func(a, b string) int { return broke[b]*1000 - broke[a]*1000 + strings.Compare(a, b) })
-		m.Title = fmt.Sprintf("%s, %d fixed", count(total, "problem"), fixed)
+		m.Title = fmt.Sprintf("Daily summary: %s, %d resolved", count(total, "problem"), fixed)
 		for _, n := range names[:min(len(names), 5)] {
 			lines = append(lines, n+": "+count(broke[n], "problem"))
 		}
@@ -79,7 +79,7 @@ func (d *Planner) Recap(made []store.Entry, spans []store.Span, from, to time.Ti
 	for _, p := range d.Problems {
 		if p.Phase == Needs {
 			t, _ := one(p, s)
-			lines, m.Tone = append(lines, "Still open: "+t), send.Bad
+			lines, m.Tone = append(lines, "Open: "+t), send.Bad
 		}
 	}
 	if all > 0 {

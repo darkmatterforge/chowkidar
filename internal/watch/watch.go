@@ -232,7 +232,7 @@ func (w *Watcher) Pass(ctx context.Context, h Host, timeout time.Duration) {
 		for a, st := range w.apps {
 			if a.Host == h.ID() {
 				seen[a.Name] = Seen{
-					rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " can't be reached: " + err.Error()},
+					rules.Reading{Result: rules.CantTell, Why: setup.hostName(a.Host) + " is unreachable: " + err.Error()},
 					st.facts,
 					Current,
 				}
@@ -304,7 +304,7 @@ func weigh(ctx context.Context, h Host, in Seen, below int) rules.Reading {
 		return in.Reading
 	}
 	if percent, err := s.Memory(ctx, in.Facts); err == nil && percent >= float64(below) {
-		return rules.Reading{Result: rules.Bad, Why: fmt.Sprintf("it uses %.0f%% of its memory, over %d%%", percent, below)}
+		return rules.Reading{Result: rules.Bad, Why: fmt.Sprintf("memory usage is %.0f%%, above %d%%", percent, below)}
 	}
 	return in.Reading
 }

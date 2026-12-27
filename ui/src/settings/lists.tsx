@@ -51,8 +51,8 @@ export interface List<T extends { id: string }> {
   more?: (item: T) => { label: string; press: () => void } | null;
 }
 
-const ON: Status = { text: 'On', tone: 'good' },
-  OFF: Status = { text: 'Off', tone: 'quiet' };
+const ON: Status = { text: 'Enabled', tone: 'good' },
+  OFF: Status = { text: 'Disabled', tone: 'quiet' };
 
 const facts = (t: Trial) =>
   (t.facts ?? []).map((f) => (f.name === 'Apps' ? plural(Number(f.value), 'app') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
@@ -66,13 +66,13 @@ const Marked = (p: { badge: JSX.Element; children: string }) => (
 );
 
 const KIND = [
-  { value: '', title: 'Docker', text: 'One server and its containers', badge: <Letters text="DO" colour="#2478C7" /> },
+  { value: '', title: 'Docker', text: 'A single host and its containers', badge: <Letters text="DO" colour="#2478C7" /> },
   { value: 'kubernetes', title: 'Kubernetes', text: 'A cluster and its apps', badge: <Letters text="K8" colour="#4A5BC4" /> },
 ];
 const BY = [
-  { value: 'socket', title: 'Socket', text: 'Docker on the same server', badge: <Letters text="SK" colour="#2478C7" /> },
-  { value: 'tls', title: 'TCP with TLS', text: 'Another server, with certificates', badge: <Letters text="TL" colour="#3A7D44" /> },
-  { value: 'tcp', title: 'TCP without TLS', text: 'A socket proxy', badge: <Letters text="TC" colour="#5A6C80" /> },
+  { value: 'socket', title: 'Socket', text: 'Docker on the local machine', badge: <Letters text="SK" colour="#2478C7" /> },
+  { value: 'tls', title: 'TCP with TLS', text: 'Remote host, secured with certificates', badge: <Letters text="TL" colour="#3A7D44" /> },
+  { value: 'tcp', title: 'TCP without TLS', text: 'Socket proxy, unencrypted', badge: <Letters text="TC" colour="#5A6C80" /> },
 ];
 const bySocket = (h: Host) => h.address.startsWith('/') || h.address.startsWith('unix:') || h.address.startsWith('npipe:');
 const connectBy = (h: Host) => (bySocket(h) ? 'socket' : h.ca || h.cert || h.address.startsWith('https:') || h.skipVerify ? 'tls' : 'tcp');
@@ -91,7 +91,7 @@ function cluster(h: HostForm, set: SetHost): Row[] {
     {
       kind: 'text',
       label: 'Address',
-      hint: 'Leave it empty when Chowkidar runs inside this cluster',
+      hint: 'Leave empty if Chowkidar runs inside this cluster',
       value: h.address,
       placeholder: 'https://192.168.1.10:6443',
       set: (v) => set((x) => (x.address = v.trim())),
@@ -101,7 +101,7 @@ function cluster(h: HostForm, set: SetHost): Row[] {
       : ([
           {
             kind: 'pick',
-            label: 'Sign in with',
+            label: 'Authentication',
             value: by,
             options: CLUSTER_BY,
             set: (v) =>
@@ -116,7 +116,7 @@ function cluster(h: HostForm, set: SetHost): Row[] {
                   kind: 'text',
                   type: 'password',
                   label: 'Token',
-                  hint: 'The README has two ready-made ones: one that only looks, and one that can also restart and update',
+                  hint: 'The README includes two roles: read-only, and one that can also restart and update',
                   value: h.token,
                   placeholder: PLACE_SECRET,
                   set: (v: string) => set((x) => (x.token = v.trim())),
@@ -126,31 +126,31 @@ function cluster(h: HostForm, set: SetHost): Row[] {
           ...pasted(h, set, ['ca']),
           {
             kind: 'switch',
-            label: 'Skip the certificate check',
-            hint: 'Only for testing',
+            label: 'Skip certificate verification',
+            hint: 'For testing only',
             value: h.skipVerify,
             set: (v) => set((x) => (x.skipVerify = v)),
           },
         ] as Row[])),
     {
       kind: 'text',
-      label: 'Only these namespaces',
-      hint: 'Separated by commas. Empty means all of them',
+      label: 'Namespaces',
+      hint: 'Comma-separated. Leave empty for all namespaces',
       value: (h.namespaces ?? []).join(', '),
       placeholder: 'media, web',
       set: (v) => set((x) => (x.namespaces = list(v))),
     },
     {
       kind: 'switch',
-      label: 'Let checks fix things here',
-      hint: 'Kubernetes restarts a crashed app by itself, so most people leave this off and are only told',
+      label: 'Allow recovery actions',
+      hint: 'Kubernetes already restarts crashed apps. When off, checks only notify',
       value: !h.handsOff,
       set: (v) => set((x) => (x.handsOff = !v)),
     },
     {
       kind: 'switch',
-      label: 'Update apps that another tool looks after',
-      hint: 'Argo CD, Flux or Helm may put the old version back',
+      label: 'Update apps managed by other tools',
+      hint: 'Argo CD, Flux or Helm may revert the update',
       value: h.takeOver,
       set: (v) => set((x) => (x.takeOver = v)),
     },
@@ -162,7 +162,7 @@ const pasted = (h: HostForm, set: SetHost, which: ('ca' | 'cert' | 'key')[]): Ro
   which.map((k, i) => ({
     kind: 'long',
     label: { ca: 'CA certificate', cert: 'Client certificate', key: 'Client key' }[k],
-    hint: i ? '' : 'Paste it here. It is kept encrypted',
+    hint: i ? '' : 'Paste in PEM format. Stored encrypted',
     value: h[k],
     placeholder: k === 'key' ? '-----BEGIN PRIVATE KEY-----' : '-----BEGIN CERTIFICATE-----',
     set: (v) => set((x) => (x[k] = v)),
@@ -171,8 +171,8 @@ const pasted = (h: HostForm, set: SetHost, which: ('ca' | 'cert' | 'key')[]): Ro
 const hosts: List<HostForm> = {
   add: 'Add host',
   heads: ['Type', 'Address', 'Apps'],
-  remove: 'Remove this host',
-  removeText: (h) => `Chowkidar stops watching ${h.name}. Nothing on it changes.`,
+  remove: 'Delete host',
+  removeText: (h) => `${h.name} is no longer monitored. The host itself isn’t changed.`,
   of: (s) => s.hosts,
   put: (s, l) => (s.hosts = l),
   fresh: () => ({
@@ -205,10 +205,10 @@ const hosts: List<HostForm> = {
       title: h.name,
       cells: [
         <Marked badge={kind.badge}>{kind.title}</Marked>,
-        h.kind ? h.address || 'The cluster Chowkidar runs in' : `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`,
+        h.kind ? h.address || 'Local cluster' : `${h.address}${connectBy(h) === 'tls' ? ', with TLS' : ''}`,
         plural(n, 'app'),
       ],
-      status: h.off ? OFF : lost.value[h.id] ? { text: 'Can’t be reached', tone: 'bad' } : { text: 'Reachable', tone: 'good' },
+      status: h.off ? OFF : lost.value[h.id] ? { text: 'Unreachable', tone: 'bad' } : { text: 'Reachable', tone: 'good' },
     };
   },
   form: (h, set, s) => {
@@ -216,13 +216,13 @@ const hosts: List<HostForm> = {
     return [
       {
         rows: [
-          { kind: 'text', label: 'Name', value: h.name, placeholder: 'For example Tower', set: (v) => set((x) => (x.name = v)) },
+          { kind: 'text', label: 'Name', value: h.name, placeholder: 'For example Server 1', set: (v) => set((x) => (x.name = v)) },
           {
             kind: 'wide',
-            label: 'What it is',
+            label: 'Type',
             body: () => (
               <Cards
-                label="What it is"
+                label="Type"
                 value={h.kind}
                 options={KIND}
                 pick={(v) =>
@@ -252,10 +252,10 @@ const hosts: List<HostForm> = {
             : ([
                 {
                   kind: 'wide',
-                  label: 'Connect by',
+                  label: 'Connection',
                   body: () => (
                     <Cards
-                      label="Connect by"
+                      label="Connection"
                       value={by}
                       options={BY}
                       pick={(v) =>
@@ -280,8 +280,8 @@ const hosts: List<HostForm> = {
                   ? [
                       {
                         kind: 'switch',
-                        label: 'Skip the certificate check',
-                        hint: 'Only for testing',
+                        label: 'Skip certificate verification',
+                        hint: 'For testing only',
                         value: h.skipVerify,
                         set: (v) => set((x) => (x.skipVerify = v)),
                       } as Row,
@@ -290,54 +290,54 @@ const hosts: List<HostForm> = {
               ] as Row[])),
           {
             kind: 'many',
-            label: 'Tell these agents',
-            hint: 'When it goes offline, and when it’s back',
-            none: 'Whoever its checks tell',
+            label: 'Notification agents',
+            hint: 'Notified when the host goes offline and recovers',
+            none: 'Same as its checks',
             value: h.tell ?? [],
             options: agentOptions(s),
             set: (v) => set((x) => (x.tell = v)),
           },
-          { kind: 'switch', label: 'Watch this host', value: !h.off, set: (v) => set((x) => (x.off = !v)) },
+          { kind: 'switch', label: 'Enabled', value: !h.off, set: (v) => set((x) => (x.off = !v)) },
         ],
       },
       {
-        title: 'How often it looks',
+        title: 'Polling',
         folded: true,
         rows: [
-          { kind: 'length', label: 'Look at its apps every', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
-          { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, set: (v) => set((x) => (x.lookTimeout = v)) },
+          { kind: 'length', label: 'Polling interval', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
+          { kind: 'length', label: 'Response timeout', value: h.lookTimeout, set: (v) => set((x) => (x.lookTimeout = v)) },
         ],
       },
       {
-        title: 'Messages when it can’t be reached',
+        title: 'Offline notifications',
         folded: true,
         rows: [
           {
             kind: 'length',
-            label: 'Call it offline after',
-            hint: 'Avoids a message for a short blip',
+            label: 'Offline threshold',
+            hint: 'Prevents notifications for brief interruptions',
             value: h.offlineAfter,
             set: (v) => set((x) => (x.offlineAfter = v)),
           },
           {
             kind: 'text',
-            label: 'Message when it goes offline',
+            label: 'Offline message',
             value: h.downText,
             placeholder: '{{.HostName}} has gone offline',
             set: (v) => set((x) => (x.downText = v)),
           },
           {
             kind: 'text',
-            label: 'Message when it’s back',
+            label: 'Recovery message',
             value: h.backText,
-            placeholder: '{{.HostName}} is back',
+            placeholder: '{{.HostName}} is back online',
             set: (v) => set((x) => (x.backText = v)),
           },
         ],
       },
     ];
   },
-  test: { label: 'Test', run: ({ by: _, ...h }) => api.tryHost(h), good: (t) => `It works: ${facts(t)}` },
+  test: { label: 'Test', run: ({ by: _, ...h }) => api.tryHost(h), good: (t) => `Connection successful: ${facts(t)}` },
 };
 
 const day = (at: string | null) => (at ? Date.parse(at) : 0);
@@ -359,13 +359,13 @@ const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
 
 const agents: List<Agent> = {
   add: 'Add agent',
-  heads: ['Service', 'Used by', 'Messages in a day'],
-  empty: `Nobody is told yet. Add an agent for ${Object.values(SERVICES)
+  heads: ['Service', 'Used by', 'Messages today'],
+  empty: `No notification agents yet. Add one for ${Object.values(SERVICES)
     .map((x) => x.name)
     .slice(0, -1)
-    .join(', ')} or a webhook, then send it a test.`,
-  remove: 'Remove this agent',
-  removeText: (a) => `Checks that tell ${a.name} no longer do.`,
+    .join(', ')} or a webhook.`,
+  remove: 'Delete agent',
+  removeText: (a) => `Checks no longer notify ${a.name}.`,
   of: (s) => s.agents ?? [],
   put: (s, l) => {
     s.agents = l;
@@ -398,7 +398,7 @@ const agents: List<Agent> = {
             attempt(async () => {
               alerts.value = await api.pauseAgent(a.id, null);
               await loadSettings();
-            }, `${a.name} can send again.`).then(lookSoon),
+            }, `${a.name} resumed.`).then(lookSoon),
         }
       : null,
   card: (a, s) => {
@@ -448,7 +448,7 @@ const agents: List<Agent> = {
                 {
                   kind: 'wide',
                   label: 'Service',
-                  hint: service ? '' : 'The one it had is no longer there, so pick another',
+                  hint: service ? '' : 'The previous service is no longer available. Select another',
                   body: () => (
                     <Cards
                       label="Service"
@@ -474,28 +474,28 @@ const agents: List<Agent> = {
             kind: 'text',
             label: 'Name',
             value: a.name,
-            placeholder: `For example ${service?.name ?? 'Telegram'} – me`,
+            placeholder: `For example ${service?.name ?? 'Telegram'} alerts`,
             set: (v) => set((x) => (x.name = v)),
           },
           ...fields,
-          { kind: 'switch', label: 'Turned on', value: !a.off, set: (v) => set((x) => (x.off = !v)) },
+          { kind: 'switch', label: 'Enabled', value: !a.off, set: (v) => set((x) => (x.off = !v)) },
           {
             kind: 'switch',
-            label: 'Use it for every check',
-            hint: 'You can still pick others for a single check',
+            label: 'Use for all checks',
+            hint: 'Individual checks can use additional agents',
             value: a.everyCheck,
             set: (v) => set((x) => (x.everyCheck = v)),
           },
           {
             kind: 'pick',
-            label: 'Pause it',
+            label: 'Pause',
             value: until,
             options: [
               { value: '', label: 'Not paused' },
               ...(until ? [{ value: 'kept', label: `Until ${clock.value.when(day(a.pausedUntil), now.value)}` }] : []),
               { value: 'hour', label: 'For 1 hour' },
               { value: 'day', label: 'For 24 hours' },
-              { value: 'week', label: 'For a week' },
+              { value: 'week', label: 'For 7 days' },
               { value: 'midnight', label: 'Until midnight' },
               { value: 'month', label: 'Until the end of the month' },
             ],
@@ -507,7 +507,7 @@ const agents: List<Agent> = {
                   kind: 'text',
                   type: 'datetime-local',
                   label: 'Paused until',
-                  hint: 'In your own time',
+                  hint: 'In your local time',
                   value: toBox(a.pausedUntil),
                   set: (v) => v && set((x) => (x.pausedUntil = fromBox(v))),
                 } as Row,
@@ -516,43 +516,43 @@ const agents: List<Agent> = {
         ],
       },
       {
-        tab: 'What it gets',
+        tab: 'Delivery',
         rows: [
           {
             kind: 'pick',
-            label: 'What it gets',
+            label: 'Notification level',
             value: a.level,
             options: options({
-              '': 'Same as for all',
-              needed: 'Only when I’m needed',
-              problems: 'Every problem',
-              everything: 'Everything',
+              '': 'Default',
+              needed: 'Action required only',
+              problems: 'All problems',
+              everything: 'All activity',
               summary: 'Daily summary only',
             }),
             set: (v) => set((x) => (x.level = v)),
           },
           {
             kind: 'count',
-            label: 'Most at once',
-            hint: 'Messages that need you are always sent',
+            label: 'Burst limit',
+            hint: 'Messages that require action are always sent',
             value: a.burstLimit,
             none: 'No limit',
             set: (v) => set((x) => (x.burstLimit = v)),
           },
           ...(a.burstLimit
-            ? [{ kind: 'length', label: 'Counted over', value: a.burstWindow, set: (v) => set((x) => (x.burstWindow = v)) } as Row]
+            ? [{ kind: 'length', label: 'Burst period', value: a.burstWindow, set: (v) => set((x) => (x.burstWindow = v)) } as Row]
             : []),
-          { kind: 'count', label: 'Most in a day', value: a.dailyLimit, none: 'No limit', set: (v) => set((x) => (x.dailyLimit = v)) },
+          { kind: 'count', label: 'Daily limit', value: a.dailyLimit, none: 'No limit', set: (v) => set((x) => (x.dailyLimit = v)) },
           {
             kind: 'pick',
-            label: 'When it hits a limit',
+            label: 'When a limit is reached',
             value: a.dropQuietly ? 'drop' : 'pause',
-            options: options({ pause: 'Pause it and show it on the bell', drop: 'Drop the rest quietly' }),
+            options: options({ pause: 'Pause the agent and raise an alert', drop: 'Discard further messages' }),
             set: (v) => set((x) => (x.dropQuietly = v === 'drop')),
           },
           {
             kind: 'switch',
-            label: 'Pause it if the service says it’s had too many',
+            label: 'Pause when the service reports a rate limit',
             value: a.pauseOnFull,
             set: (v) => set((x) => (x.pauseOnFull = v)),
           },
@@ -563,15 +563,15 @@ const agents: List<Agent> = {
         rows: [
           {
             kind: 'wide',
-            label: 'Your own words',
-            hint: 'For each kind of message. What you leave empty keeps Chowkidar’s words',
+            label: 'Custom messages',
+            hint: 'Fields left empty use the default text',
             body: () => <Templates agent={a} set={set} />,
           },
         ],
       },
     ];
   },
-  test: { label: 'Send a test', run: api.tryAgent, good: () => 'Sent. Did it arrive?' },
+  test: { label: 'Send test', run: api.tryAgent, good: () => 'Test message sent.' },
 };
 
 const uses = (address: string) => {
@@ -583,9 +583,9 @@ const uses = (address: string) => {
 
 const registries: List<Registry> = {
   add: 'Add registry',
-  heads: ['Address', 'Signed in as'],
-  remove: 'Remove this registry',
-  removeText: (r) => `Apps from ${r.address} can then be checked only if their images are public.`,
+  heads: ['Address', 'Account'],
+  remove: 'Delete registry',
+  removeText: (r) => `Only public images from ${r.address} can be checked for updates.`,
   of: (s) => s.registries ?? [],
   put: (s, l) => (s.registries = l),
   fresh: () => ({
@@ -599,22 +599,22 @@ const registries: List<Registry> = {
   card: (r) => ({
     id: r.id,
     title: r.name || r.address,
-    cells: [r.address, r.user || (r.password ? 'A token' : 'Nobody, it’s public')],
+    cells: [r.address, r.user || (r.password ? 'Token' : 'Anonymous')],
     status: { text: plural(uses(r.address), 'app'), tone: 'quiet' },
   }),
   form: (r, set) => [
     {
       rows: [
-        { kind: 'text', label: 'Name', value: r.name, placeholder: 'For example Harbor', set: (v) => set((x) => (x.name = v)) },
+        { kind: 'text', label: 'Name', value: r.name, placeholder: 'For example Company registry', set: (v) => set((x) => (x.name = v)) },
         {
           kind: 'text',
           label: 'Address',
-          hint: 'The first part of the image’s name. It’s how an app is matched to its login',
+          hint: 'The host part of the image name, used to match apps to this registry',
           value: r.address,
           placeholder: 'registry.example.com',
           set: (v) => set((x) => (x.address = v.trim())),
         },
-        { kind: 'text', label: 'Username', hint: 'A read-only account is enough', value: r.user, set: (v) => set((x) => (x.user = v)) },
+        { kind: 'text', label: 'Username', hint: 'A read-only account is sufficient', value: r.user, set: (v) => set((x) => (x.user = v)) },
         {
           kind: 'text',
           type: 'password',
@@ -625,22 +625,22 @@ const registries: List<Registry> = {
         },
         {
           kind: 'switch',
-          label: 'Skip the certificate check',
-          hint: 'Only for testing',
+          label: 'Skip certificate verification',
+          hint: 'For testing only',
           value: r.skipVerify,
           set: (v) => set((x) => (x.skipVerify = v)),
         },
       ],
     },
   ],
-  test: { label: 'Test', run: api.tryRegistry, good: () => 'It accepted the login.' },
+  test: { label: 'Test', run: api.tryRegistry, good: () => 'Sign-in successful.' },
 };
 
 const windows: List<Window> = {
   add: 'Add window',
-  heads: ['When', 'Leaves alone'],
-  remove: 'Remove this window',
-  removeText: (w) => `Chowkidar no longer holds back during ${w.title}.`,
+  heads: ['Schedule', 'Scope'],
+  remove: 'Delete window',
+  removeText: (w) => `Monitoring is no longer paused during ${w.title}.`,
   of: (s) => s.windows ?? [],
   put: (s, l) => (s.windows = l),
   fresh: (s) => ({
@@ -657,7 +657,7 @@ const windows: List<Window> = {
   }),
   card: (w, s) => {
     const names = w.everything
-      ? ['Everything']
+      ? ['All apps']
       : [
           ...(w.dockerHostIDs ?? []).map((id) => s.hosts.find((h) => h.id === id)?.name ?? '?'),
           ...(w.jobIDs ?? []).map((id) => s.checks?.find((c) => c.id === id)?.name ?? '?'),
@@ -672,17 +672,17 @@ const windows: List<Window> = {
 };
 
 const logins: List<Login> = {
-  add: 'Add login',
+  add: 'Add credentials',
   heads: ['Username'],
-  remove: 'Remove this login',
-  removeText: (l) => `Checks that sign in with ${l.name} must be given another first.`,
+  remove: 'Delete credentials',
+  removeText: (l) => `Assign other credentials to the checks that use ${l.name} first.`,
   of: (s) => s.logins ?? [],
   put: (s, l) => (s.logins = l),
   fresh: () => ({ id: newID(), name: '', user: '', password: '' }),
   card: (l, s) => ({
     id: l.id,
     title: l.name,
-    cells: [l.user || 'A token'],
+    cells: [l.user || 'Token'],
     status: { text: `Used by ${plural((s.checks ?? []).filter((c) => c.target.login === l.id).length, 'check')}`, tone: 'quiet' },
   }),
   form: (l, set) => [
@@ -691,12 +691,12 @@ const logins: List<Login> = {
         {
           kind: 'text',
           label: 'Name',
-          hint: 'How you’ll find it in a check',
+          hint: 'Shown when selecting credentials in a check',
           value: l.name,
           placeholder: 'For example orders, read-only',
           set: (v) => set((x) => (x.name = v)),
         },
-        { kind: 'text', label: 'Username', hint: 'Leave it empty for a token', value: l.user, set: (v) => set((x) => (x.user = v)) },
+        { kind: 'text', label: 'Username', hint: 'Leave empty when using a token', value: l.user, set: (v) => set((x) => (x.user = v)) },
         {
           kind: 'text',
           type: 'password',
@@ -712,9 +712,9 @@ const logins: List<Login> = {
 
 const scripts: List<Script> = {
   add: 'Add script',
-  heads: ['File'],
-  remove: 'Remove this script',
-  removeText: (x) => `${x.name} is no longer offered in checks. The file itself stays.`,
+  heads: ['File path'],
+  remove: 'Delete script',
+  removeText: (x) => `${x.name} is no longer available in checks. The file isn’t deleted.`,
   of: (s) => s.scripts ?? [],
   put: (s, l) => (s.scripts = l),
   fresh: () => ({ id: newID(), name: '', path: '/config/scripts/', off: false }),
@@ -726,17 +726,17 @@ const scripts: List<Script> = {
           kind: 'text',
           label: 'Name',
           value: x.name,
-          placeholder: 'For example Heal the download client',
+          placeholder: 'For example Restart the VPN',
           set: (v) => set((y) => (y.name = v)),
         },
         {
           kind: 'text',
-          label: 'File',
-          hint: 'Where it is inside Chowkidar’s own container',
+          label: 'File path',
+          hint: 'Path inside the Chowkidar container',
           value: x.path,
           set: (v) => set((y) => (y.path = v.trim())),
         },
-        { kind: 'switch', label: 'Offer it in checks', value: !x.off, set: (v) => set((y) => (y.off = !v)) },
+        { kind: 'switch', label: 'Available in checks', value: !x.off, set: (v) => set((y) => (y.off = !v)) },
       ],
     },
   ],

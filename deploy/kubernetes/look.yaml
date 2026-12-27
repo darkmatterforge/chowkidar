@@ -2,7 +2,7 @@
 #   kubectl apply -f look.yaml
 #   kubectl -n chowkidar get secret chowkidar-look -o jsonpath='{.data.token}' | base64 -d
 #   kubectl -n chowkidar get secret chowkidar-look -o jsonpath='{.data.ca\.crt}' | base64 -d
-# Paste both under Settings, Hosts, Add a host.
+# Paste both under Settings, Hosts, Add host.
 apiVersion: v1
 kind: Namespace
 metadata:

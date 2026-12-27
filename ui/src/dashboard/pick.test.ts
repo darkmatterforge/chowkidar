@@ -27,7 +27,7 @@ const app = (name: string, more: Partial<App> = {}): App => ({
   cannot: null,
   ...more,
 });
-const facets = facetsOf({ host: (id) => ({ local: 'Tower' })[id] ?? id, check: () => 'Media stack', action: () => 'Restart it' });
+const facets = facetsOf({ host: (id) => ({ local: 'Tower' })[id] ?? id, check: () => 'Media stack', action: () => 'Restart' });
 const list = [
   app('plex'),
   app('sonarr', { state: 'failing', labels: { team: 'tv', 'org.opencontainers.image.title': 'x' } }),

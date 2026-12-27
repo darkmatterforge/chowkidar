@@ -43,7 +43,7 @@ func (s *Server) finds(c settings.Check) trial {
 	list, _ := s.parts.Watcher.Snapshot()
 	found := c.Finds(list)
 	if len(found) == 0 {
-		return trial{Why: "It finds no containers now."}
+		return trial{Why: "No matching containers found."}
 	}
 	facts := []probe.Fact{{Name: "Containers found", Value: strconv.Itoa(len(found))}}
 	for _, a := range found[:min(len(found), 20)] {
@@ -67,7 +67,7 @@ func (s *Server) tryScript(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return answer(w, trial{Why: err.Error(), Output: got.Output})
 	}
-	return answer(w, trial{OK: got.Code == 0, Why: "It ended with code " + strconv.Itoa(got.Code) + ".", Output: got.Output})
+	return answer(w, trial{OK: got.Code == 0, Why: "Exit code " + strconv.Itoa(got.Code) + ".", Output: got.Output})
 }
 
 func (s *Server) tryAgent(w http.ResponseWriter, r *http.Request) error {

@@ -38,7 +38,7 @@ func TestEveryoneDoesOnlyWhatTheirGroupMay(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	r.addPerson(400, "at least 8", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers, "password": "short"})
 	r.addPerson(400, "Guest needs a password", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers})
-	r.addPerson(400, "both called", map[string]any{"id": "p2", "name": "ASHISH", "group": settings.Readers, "password": "long enough"})
+	r.addPerson(400, "already in use", map[string]any{"id": "p2", "name": "ASHISH", "group": settings.Readers, "password": "long enough"})
 	r.addPerson(200, "Guest", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers, "password": "long enough"})
 	admin := r.client.Jar
 
@@ -56,7 +56,7 @@ func TestEveryoneDoesOnlyWhatTheirGroupMay(t *testing.T) {
 		}
 	}
 	for _, not := range [][2]string{{"POST", "/api/act"}, {"POST", "/api/pause"}, {"POST", "/api/update"}, {"PUT", "/api/settings"}, {"POST", "/api/keys"}, {"GET", "/api/backup"}, {"DELETE", "/api/history"}, {"POST", "/api/try/script"}} {
-		r.want(403, "may not", not[0], not[1], `{}`)
+		r.want(403, "have permission", not[0], not[1], `{}`)
 	}
 	r.want(200, "ok", "POST", "/api/password", `{"now":"long enough","next":"even longer"}`)
 

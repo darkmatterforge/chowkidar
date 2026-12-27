@@ -11,22 +11,27 @@ interface Kind {
   text: string;
 }
 
-/** The kinds, with what Chowkidar says by itself. The keys are those internal/tell reads. */
+/** The kinds, with Chowkidar's own words. The keys are those internal/tell reads. */
 const KINDS: Kind[] = [
-  { key: 'unhealthyDetected', name: 'Something breaks', title: '{{.ContainerName}} is unhealthy', text: 'Trying to fix it.' },
-  { key: 'retrying', name: 'It is being fixed', title: '{{.ContainerName}} is unhealthy', text: 'Trying to fix it, try {{.Cycle}}.' },
-  { key: 'containerRecovered', name: 'It is fine again', title: '{{.ContainerName}} is fine again', text: '' },
-  { key: 'retryLimit', name: 'It couldn’t be fixed', title: '{{.ContainerName}} needs you', text: '{{.Reason}}' },
+  { key: 'unhealthyDetected', name: 'Problem detected', title: '{{.ContainerName}} is unhealthy', text: 'Recovery in progress.' },
+  {
+    key: 'retrying',
+    name: 'Recovery in progress',
+    title: '{{.ContainerName}} is unhealthy',
+    text: 'Recovery in progress, attempt {{.Cycle}}.',
+  },
+  { key: 'containerRecovered', name: 'Recovered', title: '{{.ContainerName}} recovered', text: '' },
+  { key: 'retryLimit', name: 'Recovery failed', title: '{{.ContainerName}} needs attention', text: '{{.Reason}}' },
 ];
 
 const FACTS: [string, string, string][] = [
   ['ContainerName', 'App', 'photos'],
-  ['Reason', 'What is wrong', 'unhealthy, and every try was used'],
+  ['Reason', 'Reason', 'unhealthy, all recovery attempts used'],
   ['RuleName', 'Check', 'Media stack'],
   ['Action', 'Action', 'restart'],
-  ['Cycle', 'Tries so far', '3'],
-  ['MaxRetries', 'Most tries', '3'],
-  ['Cooldown', 'Seconds between tries', '60'],
+  ['Cycle', 'Attempts', '3'],
+  ['MaxRetries', 'Maximum attempts', '3'],
+  ['Cooldown', 'Delay in seconds', '60'],
   ['ExternalHostname', 'Server', 'tower'],
   ['BaseURL', 'Web address', 'https://chowkidar.example.com'],
 ];
@@ -50,7 +55,7 @@ export function Templates({ agent, set }: { agent: Agent; set: (f: (a: Agent) =>
         {KINDS.map((k) => (
           <button key={k.key} type="button" aria-pressed={k === at} onClick={() => setAt(k)}>
             {k.name}
-            {all[k.key] ? ' (yours)' : ''}
+            {all[k.key] ? ' (custom)' : ''}
           </button>
         ))}
       </div>
@@ -64,24 +69,24 @@ export function Templates({ agent, set }: { agent: Agent; set: (f: (a: Agent) =>
           class="field"
           rows={3}
           value={mine?.text ?? ''}
-          placeholder={at.text || 'How long it took'}
+          placeholder={at.text || 'Duration'}
           onInput={(e) => put({ text: e.currentTarget.value })}
         />
       </label>
-      <div class="pills" role="group" aria-label="Add a fact to the text">
+      <div class="pills" role="group" aria-label="Insert a value">
         {FACTS.map(([k, label]) => (
           <button key={k} type="button" onClick={() => put({ text: `${mine?.text ?? ''}{{.${k}}}` })}>
             + {label}
           </button>
         ))}
       </div>
-      <p class="mute small">What it will look like</p>
+      <p class="mute small">Preview</p>
       <div class="bubble" aria-live="polite">
         <strong>{example(mine?.title || at.title)}</strong>
         <p>{example(mine?.text || at.text)}</p>
       </div>
       <button type="button" class="button" disabled={!mine} onClick={() => put({ title: '', text: '' })}>
-        Back to Chowkidar’s words
+        Restore default
       </button>
     </div>
   );

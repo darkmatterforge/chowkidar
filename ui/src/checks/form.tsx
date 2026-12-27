@@ -93,7 +93,7 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
         x.target = { ...x.target, expect: startRules(asked), script: asked.key === 'script' ? OWN[0]!.text : '' };
       });
   }, [asked]);
-  if (id && !old) return <p class="mute">That check isn’t here any more.</p>;
+  if (id && !old) return <p class="mute">This check no longer exists.</p>;
   if (!old && !asked && !prefilled()) return <Gallery />;
   const test = async () => {
     setBusy(true);
@@ -108,7 +108,7 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
     const mine = form.get();
     try {
       await change((x) => (x.checks = old ? (x.checks ?? []).map((y) => (y.id === mine.id ? mine : y)) : [...(x.checks ?? []), mine]));
-      say(old ? 'Saved.' : 'Added. It’s on your dashboard.');
+      say(old ? 'Check saved.' : 'Check added.');
       lookSoon();
       go(kind.key === 'heartbeat' && !old ? `/settings/checks/${c.id}` : '/settings/checks');
     } catch (e) {
@@ -118,13 +118,13 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
   const remove = async () => {
     if (
       !(await confirm({
-        title: `Remove ${c.name}?`,
-        text: 'What it covers is no longer watched, unless another check covers it. Its history stays.',
-        yes: 'Remove',
+        title: `Delete ${c.name}?`,
+        text: 'The apps it covers are no longer monitored, unless another check covers them. Their history is kept.',
+        yes: 'Delete',
       }))
     )
       return;
-    if (await attempt(() => change((x) => (x.checks = (x.checks ?? []).filter((y) => y.id !== c.id))), `${c.name} is removed.`)) {
+    if (await attempt(() => change((x) => (x.checks = (x.checks ?? []).filter((y) => y.id !== c.id))), `${c.name} deleted.`)) {
       lookSoon();
       go('/settings/checks');
     }
@@ -132,20 +132,20 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
   return (
     <div class="check-form">
       {!old && <Chosen kind={kind} />}
-      <section class="panel body" aria-label="Set it up">
+      <section class="panel body" aria-label="Configuration">
         {old && <h3 class="title">{kind.title}</h3>}
         {kind.key ? <Outside c={c} kind={kind} set={set} s={s} beat={saved.value!.beats[c.id]} /> : <Containers c={c} set={set} s={s} />}
         <Fix c={c} set={set} />
         <Timing c={c} set={set} />
         <Tell c={c} set={set} s={s} />
       </section>
-      <aside aria-label="Try it">
+      <aside aria-label="Summary and test">
         <div class="panel pad">
-          <h3>In plain words</h3>
+          <h3>Summary</h3>
           <p>{plain(c, kind, s)}</p>
         </div>
         <div class="panel pad" aria-live="polite">
-          <h3>{busy ? 'Trying it now' : !tried ? 'Not tried yet' : tried.ok ? 'It works' : 'It isn’t healthy now'}</h3>
+          <h3>{busy ? 'Testing' : !tried ? 'Test' : tried.ok ? 'Test passed' : 'Test failed'}</h3>
           {tried && !tried.ok && <p class="note bad">{tried.why}</p>}
           {(tried?.facts ?? []).map((f) => (
             <div key={f.name} class="fact">
@@ -153,9 +153,9 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
               <b>{f.value}</b>
             </div>
           ))}
-          {!tried && <p class="mute">{busy ? 'This takes a few seconds.' : 'Try it to see what comes back before you save.'}</p>}
+          {!tried && <p class="mute">{busy ? 'This takes a few seconds.' : 'Run a test to see the current result before you save.'}</p>}
           <button type="button" class="button full" disabled={busy} onClick={test}>
-            {tried ? 'Try again' : 'Try it now'}
+            {tried ? 'Run again' : 'Run test'}
           </button>
         </div>
         {wrong.length > 0 && (
@@ -166,11 +166,11 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
           </div>
         )}
         <button type="button" class="button main full" onClick={keep}>
-          {old ? 'Save this check' : 'Add this check'}
+          {old ? 'Save check' : 'Add check'}
         </button>
         {old && (
           <button type="button" class="button red full" onClick={remove}>
-            Remove this check
+            Delete check
           </button>
         )}
       </aside>
@@ -238,13 +238,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
     <>
       <div class="fields">
         <Text label="Name" value={c.name} placeholder="Media stack" set={(v) => set((x) => (x.name = v))} />
-        <Text
-          label="Group on the dashboard"
-          value={c.group}
-          placeholder="As in Settings, Groups"
-          list={groupNames()}
-          set={(v) => set((x) => (x.group = v))}
-        />
+        <Text label="Dashboard group" value={c.group} placeholder="Automatic" list={groupNames()} set={(v) => set((x) => (x.group = v))} />
         <Labelled label="Match by">
           {(id) => (
             <Select
@@ -254,8 +248,8 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
                 names: 'Container name',
                 label: 'Label',
                 env: 'Environment variable',
-                all: 'All of these together',
-                rest: 'Whatever no other check covers',
+                all: 'All of the above',
+                rest: 'Apps not covered by another check',
               })}
               pick={(v) => {
                 setBy(v);
@@ -276,7 +270,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
           )}
         </Labelled>
         {s.hosts.length > 1 && (
-          <Labelled label="Where">
+          <Labelled label="Host">
             {(id) => (
               <Select
                 id={id}
@@ -294,8 +288,8 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
         {boxes.includes('names') && (
           <Text
             wide
-            label="Names, separated by commas"
-            hint="Part of a name is enough. Any you add later that match are covered too. On Kubernetes a name has its namespace in front, as in media/photos"
+            label="Container names"
+            hint="Comma-separated. Partial names match, including containers added later. On Kubernetes, include the namespace, as in media/photos"
             value={typed}
             placeholder="photos, music, backup"
             list={apps.value.filter((a) => !a.kind).map((a) => a.name)}
@@ -315,7 +309,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
           <Text
             wide
             label="Label"
-            hint="Part of name=value"
+            hint="Matches any part of name=value"
             value={m.label}
             placeholder="com.docker.compose.project=media"
             set={(v) => set((x) => (x.match.label = v.trim()))}
@@ -325,7 +319,7 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
           <Text
             wide
             label="Environment variable"
-            hint="Part of NAME=value"
+            hint="Matches any part of NAME=value"
             value={m.env}
             placeholder="WATCH=yes"
             set={(v) => set((x) => (x.match.env = v.trim()))}
@@ -333,25 +327,21 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
         )}
       </div>
       <div>
-        <h4>It’s healthy when</h4>
-        <Tick on fixed label="It’s running and hasn’t crashed" />
+        <h4>Health criteria</h4>
+        <Tick on fixed label="Running and not crashed" />
         <Tick
           on={!c.healthScript}
-          label="Its host says it’s healthy. On Docker, that needs a health check in the image"
+          label="Reported healthy by the host. On Docker, this requires a health check in the image"
           flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))}
         />
-        <Tick
-          on={c.startStopped}
-          label="It hasn’t been stopped, even on purpose"
-          flip={() => set((x) => (x.startStopped = !x.startStopped))}
-        />
+        <Tick on={c.startStopped} label="Not stopped, even intentionally" flip={() => set((x) => (x.startStopped = !x.startStopped))} />
         <Tick
           on={c.memoryBelow > 0}
-          label="Its memory stays below, in percent of its limit"
+          label="Memory usage below, as a percentage of its limit"
           flip={() => set((x) => (x.memoryBelow = x.memoryBelow ? 0 : 90))}
         >
           <Count
-            label="Percent of its memory limit"
+            label="Memory limit, percent"
             value={c.memoryBelow || 90}
             min={1}
             disabled={!c.memoryBelow}
@@ -360,13 +350,13 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
         </Tick>
         <Tick
           on={!!c.healthScript}
-          label="My own script says so, instead of its host"
+          label="Custom health script, instead of the host’s status"
           flip={() => set((x) => (x.healthScript = x.healthScript ? '' : HEALTH[0]!.text))}
         />
         {c.healthScript && (
           <ScriptBox
             label="Health script"
-            hint="Exit code 0 is healthy. The last line it prints is shown on the dashboard."
+            hint="Exit code 0 means healthy. The last line of output is shown on the dashboard."
             value={c.healthScript}
             templates={HEALTH}
             on={firstMatch(c)}
@@ -407,13 +397,7 @@ function Outside({ c, kind, set, s, beat }: { c: Check; kind: Kind; set: Set; s:
     <>
       <div class="fields">
         <Text label="Name" value={c.name} placeholder={kind.name} set={(v) => set((x) => (x.name = v))} />
-        <Text
-          label="Group on the dashboard"
-          value={c.group}
-          placeholder={kind.group}
-          list={groupNames()}
-          set={(v) => set((x) => (x.group = v))}
-        />
+        <Text label="Dashboard group" value={c.group} placeholder={kind.group} list={groupNames()} set={(v) => set((x) => (x.group = v))} />
         {kind.fields.map((f) =>
           f.options ? (
             <Labelled key={f.key} label={f.label} hint={f.hint}>
@@ -432,15 +416,15 @@ function Outside({ c, kind, set, s, beat }: { c: Check; kind: Kind; set: Set; s:
           ),
         )}
         {kind.login && (
-          <Labelled label="Sign in with" hint="Kept encrypted. A read-only user is enough">
+          <Labelled label="Credentials" hint="Stored encrypted. A read-only account is sufficient">
             {(id) => (
               <Select
                 id={id}
                 value={t.login}
                 options={[
-                  { value: '', label: 'Nothing' },
-                  ...(s.logins ?? []).map((l) => ({ value: l.id, label: `${l.name} (saved login)` })),
-                  { value: 'new', label: 'Add a login…' },
+                  { value: '', label: 'None' },
+                  ...(s.logins ?? []).map((l) => ({ value: l.id, label: l.name })),
+                  { value: 'new', label: 'Add credentials…' },
                 ]}
                 pick={(v) => (v === 'new' ? go('/settings/logins/new') : set((x) => (x.target.login = v)))}
               />
@@ -451,7 +435,7 @@ function Outside({ c, kind, set, s, beat }: { c: Check; kind: Kind; set: Set; s:
       {kind.key === 'script' && (
         <ScriptBox
           label="Script"
-          hint="It runs inside Chowkidar’s own container. The last line it prints shows on the dashboard."
+          hint="Runs inside the Chowkidar container. The last line of output is shown on the dashboard."
           value={t.script}
           templates={OWN}
           set={(v) => set((x) => (x.target.script = v))}
@@ -459,19 +443,19 @@ function Outside({ c, kind, set, s, beat }: { c: Check; kind: Kind; set: Set; s:
       )}
       {kind.key === 'heartbeat' && (
         <div class="beat">
-          <h4>Address to call when the job finishes</h4>
+          <h4>Heartbeat URL</h4>
           {beat ? (
             <>
               <code>curl -fsS {beat}</code>
-              <p class="mute small">Add this line to the end of your job. Add ?ok=0 to the address when the job failed.</p>
+              <p class="mute small">Run this command when the job finishes. Append ?ok=0 to the URL to report a failure.</p>
             </>
           ) : (
-            <p class="mute">You get it as soon as this check is added.</p>
+            <p class="mute">Generated when the check is added.</p>
           )}
         </div>
       )}
       <div>
-        <h4>It’s healthy when</h4>
+        <h4>Health criteria</h4>
         {kind.rules.map((r) => {
           const on = r.key in expect;
           return (
@@ -502,7 +486,7 @@ function Outside({ c, kind, set, s, beat }: { c: Check; kind: Kind; set: Set; s:
         {(kind.key === 'http' || t.tls === 'require') && (
           <Tick
             on={t.skipVerify}
-            label="Take any certificate, only for testing"
+            label="Skip certificate verification. For testing only"
             flip={() => set((x) => (x.target.skipVerify = !x.target.skipVerify))}
           />
         )}
@@ -521,7 +505,7 @@ function Fix({ c, set }: { c: Check; set: Set }): JSX.Element {
   const boxes = apps.value.filter((a) => a.host !== OUTSIDE && !a.kind);
   return (
     <div>
-      <h4>When it isn’t</h4>
+      <h4>On failure</h4>
       <Choice
         label="Action"
         value={c.action}
@@ -535,17 +519,17 @@ function Fix({ c, set }: { c: Check; set: Set }): JSX.Element {
       />
       {!c.kind && !!c.action && handsOff(c).length > 0 && (
         <p class="mute small">
-          On {handsOff(c).join(' and ')} it only tells you. You can let checks fix things there in the host’s own settings.
+          On {handsOff(c).join(' and ')}, checks only notify. Recovery actions can be enabled in the host’s settings.
         </p>
       )}
       {!!c.kind && c.action === 'restart' && (
-        <Labelled label="Which container">
+        <Labelled label="Container">
           {(id) => (
             <Select
               id={id}
               value={c.fixApp.name && keyOf(c.fixApp.host, c.fixApp.name)}
               options={[
-                { value: '', label: 'Pick one' },
+                { value: '', label: 'Select a container' },
                 ...boxes.map((a) => ({ value: keyOf(a.host, a.name), label: `${a.name} on ${hostName(a.host)}` })),
               ]}
               pick={(v) =>
@@ -560,8 +544,8 @@ function Fix({ c, set }: { c: Check; set: Set }): JSX.Element {
       )}
       {c.action === 'script' && (
         <ScriptBox
-          label="Script to run"
-          hint="$1 is the container’s ID and $2 its name. Exit code 0 means it worked."
+          label="Recovery script"
+          hint="$1 is the container ID and $2 is its name. Exit code 0 means success."
           value={c.script}
           templates={FIX}
           on={firstMatch(c)}
@@ -584,17 +568,17 @@ function Timing({ c, set }: { c: Check; set: Set }): JSX.Element {
   );
   return (
     <div>
-      <h4>How often, and when to give up</h4>
+      <h4>Schedule and thresholds</h4>
       <div class="fields small">
-        {length('Check every', 'every')}
-        {count('Fails after, bad checks', 'badChecks')}
-        {count('Fixed after, good checks', 'goodChecks')}
-        {fixes && count('Give up after, tries', 'maxTries', 'Never')}
-        {fixes && length('Or give up after this long', 'giveUpAfter', 'No limit')}
-        {fixes && length('Forget tries after being healthy for', 'forgetAfter')}
-        {fixes && length('Wait after each try', 'wait', 'No wait')}
-        {length(c.kind ? 'Give up on an answer after' : 'Time limit for a fix or script', 'timeout')}
-        {!c.kind && length('Tell me if its host keeps restarting it for', 'stuckAfter')}
+        {length('Check interval', 'every')}
+        {count('Failure threshold', 'badChecks')}
+        {count('Recovery threshold', 'goodChecks')}
+        {fixes && count('Maximum attempts', 'maxTries', 'Unlimited')}
+        {fixes && length('Maximum duration', 'giveUpAfter', 'No limit')}
+        {fixes && length('Reset attempts after', 'forgetAfter')}
+        {fixes && length('Delay between attempts', 'wait', 'No delay')}
+        {length(c.kind ? 'Response timeout' : 'Action timeout', 'timeout')}
+        {!c.kind && length('Restart loop alert after', 'stuckAfter')}
       </div>
     </div>
   );
@@ -604,17 +588,17 @@ function Tell({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Element {
   const agents = s.agents ?? [];
   return (
     <div>
-      <h4>Tell</h4>
+      <h4>Notify</h4>
       {!agents.length && (
         <p class="mute">
-          No one can be told yet. <a {...link('/settings/notifications/new')}>Add an agent</a>
+          No notification agents yet. <a {...link('/settings/notifications/new')}>Add agent</a>
         </p>
       )}
       <div class="many">
         {agents.map((a) => {
           const on = a.everyCheck || !!c.tell?.includes(a.id);
           return (
-            <label key={a.id} class="tick" title={a.everyCheck ? 'It is set to hear about every check' : undefined}>
+            <label key={a.id} class="tick" title={a.everyCheck ? 'This agent receives alerts for every check' : undefined}>
               <input
                 type="checkbox"
                 checked={on}
@@ -633,25 +617,26 @@ function Tell({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Element {
 /** The whole check as one sentence or two. */
 function plain(c: Check, kind: Kind, s: Settings): string {
   const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? ''));
-  const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  const low = (t: string) => (/^[A-Z]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
   const names = c.match.names ?? [],
     what = kind.key
       ? kind.what(c.target)
       : c.match.rest
-        ? 'every app no other check covers'
+        ? 'every app not covered by another check'
         : names.length
-          ? `every container with ${names.length > 1 ? and(names).replace(/ and ([^ ]+)$/, ' or $1') : names[0]} in its name`
+          ? `containers with ${names.length > 1 ? and(names).replace(/ and ([^ ]+)$/, ' or $1') : names[0]} in the name`
           : c.match.label || c.match.env
-            ? `every container with ${c.match.label || c.match.env}`
-            : 'nothing yet';
+            ? `containers with ${c.match.label || c.match.env}`
+            : '';
+  if (!what) return 'Enter what to match to see a summary of this check.';
   const good = kind.key
     ? kind.rules
         .filter((r) => r.key in (c.target.expect ?? {}))
         .map((r) => low(r.label) + (r.value === undefined ? '' : ` ${c.target.expect![r.key]}`))
     : [
-        c.healthScript ? 'your script says so' : 'Docker says so',
-        ...(c.startStopped ? ['it is running'] : []),
-        ...(c.memoryBelow ? [`it uses less than ${c.memoryBelow}% of its memory`] : []),
+        c.healthScript ? 'the health script succeeds' : 'the host reports it healthy',
+        ...(c.startStopped ? ['running'] : []),
+        ...(c.memoryBelow ? [`memory usage below ${c.memoryBelow}%`] : []),
       ];
   const told = (s.agents ?? []).filter((a) => a.everyCheck || c.tell?.includes(a.id)).map((a) => a.name);
   const act =
@@ -660,8 +645,10 @@ function plain(c: Check, kind: Kind, s: Settings): string {
       restart: `restart ${kind.key ? c.fixApp.name || 'a container' : 'it'}`,
       start: 'start it',
       stop: 'stop it',
-      script: 'run your script',
+      script: 'run the recovery script',
     }[c.action] ?? '';
-  const tell = told.length ? `tell ${and(told)}` : 'show it here, but tell no one';
-  return `Every ${sayEvery(fromSpan(c.every))}, look at ${what}. It’s healthy when ${and(good) || 'it answers'}. If that fails ${c.badChecks > 1 ? `${c.badChecks} times in a row` : 'once'}, ${act ? `${act}${c.maxTries ? `, up to ${plural(c.maxTries, 'time')}` : ''}. If that doesn’t help, ${tell}` : tell}.`;
+  const tell = told.length ? `notify ${and(told)}` : 'show it on the dashboard only';
+  const failed = `After ${plural(c.badChecks, 'failed check')}${c.badChecks > 1 ? ' in a row' : ''}`;
+  const then = act ? `${act}${c.maxTries ? `, up to ${plural(c.maxTries, 'time')}` : ''}. If that fails, ${tell}` : tell;
+  return `Checks ${what} every ${sayEvery(fromSpan(c.every))}. Healthy when: ${good.join(', ') || 'it responds'}. ${failed}, ${then}.`;
 }

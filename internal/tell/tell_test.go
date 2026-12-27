@@ -79,7 +79,7 @@ func (c *scene) stubborn() {
 		c.hear("local", "sonarr", rules.Fix, "unhealthy", i)
 		c.wait(time.Minute)
 	}
-	c.hear("local", "sonarr", rules.GaveUp, "unhealthy, and every try was used", 3)
+	c.hear("local", "sonarr", rules.GaveUp, "unhealthy, all recovery attempts used", 3)
 	c.wait(10 * time.Minute)
 	c.hear("local", "sonarr", rules.Recovered, "", 3)
 	c.wait(time.Minute)
@@ -88,7 +88,7 @@ func (c *scene) stubborn() {
 func TestOnlyWhenNeeded(t *testing.T) {
 	c := newScene(t, settings.OnlyWhenNeeded, true)
 	c.stubborn()
-	c.want("new: sonarr needs you", "change: sonarr is fine again")
+	c.want("new: sonarr needs attention", "change: sonarr recovered")
 	if len(c.d.Threads)+len(c.d.Problems) != 0 {
 		t.Errorf("nothing should be left: %+v", c.d)
 	}
@@ -107,14 +107,14 @@ func TestEveryProblem(t *testing.T) {
 	c.stubborn()
 	c.want(
 		"new: sonarr is unhealthy", "change: sonarr is unhealthy", "change: sonarr is unhealthy",
-		"change: sonarr needs you", // the first message keeps telling the truth
-		"new: sonarr needs you",    // and a new one makes the phone ring
-		"change: sonarr is fine again", "change: sonarr is fine again",
+		"change: sonarr needs attention", // the first message keeps telling the truth
+		"new: sonarr needs attention",    // and a new one makes the phone ring
+		"change: sonarr recovered", "change: sonarr recovered",
 	)
 
 	c = newScene(t, settings.EveryProblem, false) // such as email: one at the start, one at the end
 	c.stubborn()
-	c.want("new: sonarr is unhealthy", "new: sonarr needs you", "new: sonarr is fine again")
+	c.want("new: sonarr is unhealthy", "new: sonarr needs attention", "new: sonarr recovered")
 
 	c = newScene(t, settings.EveryProblem, true)
 	c.hear("local", "sonarr", rules.SawFailing, "unhealthy", 0)
@@ -131,8 +131,8 @@ func TestEverythingWithoutChanges(t *testing.T) {
 		"new: sonarr is unhealthy",
 		"new: sonarr is unhealthy",
 		"new: sonarr is unhealthy",
-		"new: sonarr needs you",
-		"new: sonarr is fine again",
+		"new: sonarr needs attention",
+		"new: sonarr recovered",
 	)
 }
 
@@ -148,14 +148,14 @@ func TestTogetherIsOneMessage(t *testing.T) {
 	c.hear("local", "radarr", rules.Recovered, "", 3)
 	c.hear("local", "sonarr", rules.Recovered, "", 3)
 	c.wait(time.Minute)
-	c.want("new: 3 apps need you", "change: 2 of 3 apps need you", "change: All 3 are fine again")
+	c.want("new: 3 apps need attention", "change: 2 of 3 apps need attention", "change: All 3 apps recovered")
 
 	c = newScene(t, "", true)
 	c.s.Messages.Separate = true
 	c.hear("local", "plex", rules.GaveUp, "x", 3)
 	c.hear("local", "sonarr", rules.GaveUp, "x", 3)
 	c.wait(time.Minute)
-	c.want("new: plex needs you", "new: sonarr needs you")
+	c.want("new: plex needs attention", "new: sonarr needs attention")
 }
 
 func TestHostDown(t *testing.T) {
@@ -170,7 +170,7 @@ func TestHostDown(t *testing.T) {
 	c.wait(5 * time.Minute)
 	c.hear("edge", "", rules.SeenAgain, "", 0)
 	c.wait(time.Minute)
-	c.want("new: Edge can't be reached", "change: Edge is back")
+	c.want("new: Edge is unreachable", "change: Edge is back online")
 }
 
 func TestNight(t *testing.T) {
@@ -181,22 +181,22 @@ func TestNight(t *testing.T) {
 	c.want() // it can wait
 	c.hear("local", "plex", rules.GaveUp, "unhealthy", 3)
 	c.wait(time.Hour)
-	c.want("new: plex needs you") // this can't
+	c.want("new: plex needs attention") // this can't
 	c.hear("local", "plex", rules.Recovered, "", 3)
 	c.wait(4 * time.Hour)
-	c.want("new: plex needs you") // good news keeps until morning
+	c.want("new: plex needs attention") // good news keeps until morning
 	c.wait(2*time.Hour + time.Minute)
-	c.want("new: plex needs you", "new: plex is fine again")
+	c.want("new: plex needs attention", "new: plex recovered")
 }
 
 func TestReminders(t *testing.T) {
 	c := newScene(t, "", true)
 	c.hear("local", "plex", rules.GaveUp, "unhealthy", 3)
 	c.wait(9 * time.Hour) // noon to nine
-	c.want("new: plex needs you", "new: Still: plex needs you", "new: Still: plex needs you")
-	c.hear("local", "plex", rules.Held, "paused by hand", 3)
+	c.want("new: plex needs attention", "new: Reminder: plex needs attention", "new: Reminder: plex needs attention")
+	c.hear("local", "plex", rules.Held, "paused manually", 3)
 	c.wait(9 * time.Hour)
-	if len(c.out) != 4 || c.out[3] != "change: plex is no longer watched for now" {
+	if len(c.out) != 4 || c.out[3] != "change: plex is no longer monitored" {
 		t.Errorf("pausing the app must end the reminders: %q", c.out)
 	}
 }
@@ -215,7 +215,7 @@ func TestLimitsNeverHoldBackWhatNeedsYou(t *testing.T) {
 	}
 	for _, drop := range []bool{true, false} {
 		c := burst(drop)
-		c.want("new: app0 is unhealthy", "new: app1 is unhealthy", "new: app3 needs you")
+		c.want("new: app0 is unhealthy", "new: app1 is unhealthy", "new: app3 needs attention")
 		if paused := !c.d.agent("tg").PausedUntil.IsZero(); paused == drop {
 			t.Errorf("drop=%v paused=%v", drop, paused)
 		}
@@ -232,7 +232,7 @@ func TestSendingIsTriedAgain(t *testing.T) {
 	}
 	c.fail = nil
 	c.wait(15 * time.Minute)
-	c.want("new: plex needs you")
+	c.want("new: plex needs attention")
 	if c.d.agent("tg").Trouble != "" {
 		t.Error("and go away again")
 	}
@@ -253,7 +253,7 @@ func TestAProblemThatComesBackIsANewMessage(t *testing.T) {
 	c.hear("local", "plex", rules.Recovered, "", 3)
 	c.hear("local", "plex", rules.GaveUp, "unhealthy", 3)
 	c.wait(time.Minute)
-	c.want("new: plex needs you", "new: plex is fine again", "new: plex needs you")
+	c.want("new: plex needs attention", "new: plex recovered", "new: plex needs attention")
 }
 
 func TestWhoHears(t *testing.T) {
@@ -285,7 +285,7 @@ func TestWords(t *testing.T) {
 	c.hear("local", "my app", rules.GaveUp, "crashed with code 2", 3)
 	th := &Thread{Agent: "tg", Problems: []string{"local/my app"}}
 	m := c.d.write(c.s.Agents[0], th, c.s, c.now)
-	if m.Title != "my app needs you" || m.Text != "{{.Broken\nFrom tower." || m.Link != "https://c.example/apps/local/my%20app" ||
+	if m.Title != "my app needs attention" || m.Text != "{{.Broken\nFrom tower." || m.Link != "https://c.example/apps/local/my%20app" ||
 		m.Restart != m.Link+"?do=restart" ||
 		m.Press == "" ||
 		m.Tone != send.Bad {
@@ -300,7 +300,7 @@ func TestWords(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 	c.s.Agents[0].Wording = nil
-	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Text != "It took 3 tries and 6 minutes. On Local Docker.\nFrom tower." {
+	if m = c.d.write(c.s.Agents[0], th, c.s, c.now); m.Text != "Recovered after 3 attempts in 6 minutes. On Local Docker.\nFrom tower." {
 		t.Errorf("%+v", m)
 	}
 }
@@ -326,17 +326,17 @@ func TestSummary(t *testing.T) {
 		{App: web, Since: noon.Add(-6 * time.Hour), Until: noon, Mood: rules.Down},
 	}
 	m := c.d.Recap(made, spans, from, noon, nil, c.s)
-	if m.Title != "1 problem, 1 fixed" || m.Text != "web: 1 problem\n75.00% uptime over the last 24 hours" {
+	if m.Title != "Daily summary: 1 problem, 1 resolved" || m.Text != "web: 1 problem\n75.00% uptime over the last 24 hours" {
 		t.Errorf("%+v", m)
 	}
-	if m = c.d.Recap(nil, nil, from, noon, nil, c.s); m.Title != "A quiet day, nothing went wrong" {
+	if m = c.d.Recap(nil, nil, from, noon, nil, c.s); m.Title != "Daily summary: no problems" {
 		t.Errorf("%+v", m)
 	}
 	c.now = noon
 	c.hear("local", "web", rules.GaveUp, "unhealthy", 3)
 	c.d.Announce(m, nil, c.s)
 	c.wait(time.Minute)
-	c.want("new: A quiet day, nothing went wrong") // and nothing else for this agent
+	c.want("new: Daily summary: no problems") // and nothing else for this agent
 }
 
 // recorder is a service that remembers what it was given.
@@ -379,7 +379,7 @@ func TestRunnerCarriesOnAfterARestart(t *testing.T) {
 	second.round(t.Context(), start.Add(2*time.Minute))
 	second.Hear(store.Entry{At: start.Add(3 * time.Minute), App: plex, Event: rules.Event{Kind: rules.Recovered}}, "")
 	second.round(t.Context(), start.Add(3*time.Minute))
-	if want := "new: plex needs you|new: Chowkidar has started|change: plex is fine again"; strings.Join(svc.got, "|") != want {
+	if want := "new: plex needs attention|new: Chowkidar has started|change: plex recovered"; strings.Join(svc.got, "|") != want {
 		t.Errorf("%q", svc.got)
 	}
 	if err := second.Test(t.Context(), c.s.Agents[0]); err != nil || svc.got[3] != "new: Test from Chowkidar" {

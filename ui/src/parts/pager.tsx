@@ -29,7 +29,7 @@ export function usePages<T>(all: T[], what: string): Pages<T> {
     [wanted, setPage] = useState(0);
   const { from, pages, page } = cut(all.length, size, wanted),
     list = size ? all.slice(from, from + size) : all;
-  const sizes = [...SIZES.map((n) => ({ value: `${n}`, label: `${n} on a page` })), { value: ALL, label: 'All on one page' }];
+  const sizes = [...SIZES.map((n) => ({ value: `${n}`, label: `${n} per page` })), { value: ALL, label: 'Show all' }];
   return {
     list,
     from,
@@ -38,7 +38,7 @@ export function usePages<T>(all: T[], what: string): Pages<T> {
       all.length <= SIZES[0]! ? null : (
         <nav class="pager" aria-label={`Pages of ${what}`}>
           <Select
-            label="How many on a page"
+            label="Items per page"
             value={`${size}`}
             options={sizes}
             pick={(v) => {

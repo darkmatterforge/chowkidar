@@ -37,11 +37,11 @@ export const hurt = (a: App) => (back.value ? downThen(a) > 0 : isBad(a));
 export const flagged = (a: App) => (back.value ? downThen(a) > 0 : isFlagged(a));
 
 const ACTION: Record<string, string> = {
-  restart: 'Restart it',
-  start: 'Start it',
-  stop: 'Stop it',
-  script: 'Run a script',
-  '': 'Only tell me',
+  restart: 'Restart',
+  start: 'Start',
+  stop: 'Stop',
+  script: 'Run script',
+  '': 'Notify only',
 };
 export const facets = computed(() =>
   facetsOf({

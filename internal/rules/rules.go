@@ -231,11 +231,11 @@ func bad(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
 func try(r Record, in Reading, p Policy, now time.Time) (Record, []Event) {
 	switch {
 	case p.Action == "":
-		return giveUp(r, in.Why+", and nothing is set to fix it")
+		return giveUp(r, in.Why+", no recovery action set")
 	case p.MaxTries > 0 && r.Tries >= p.MaxTries:
-		return giveUp(r, in.Why+", and every try was used")
+		return giveUp(r, in.Why+", all recovery attempts used")
 	case p.GiveUpAfter > 0 && now.Sub(r.FailingSince) >= p.GiveUpAfter:
-		return giveUp(r, in.Why+", and the time for fixing it ran out")
+		return giveUp(r, in.Why+", maximum recovery time reached")
 	}
 	r.State = Fixing
 	r.Tries++
@@ -259,7 +259,7 @@ func hostRestarting(r Record, in Reading, p Policy, now time.Time) (Record, []Ev
 	if r.FailingSince.IsZero() {
 		r.FailingSince = r.StuckSince
 	}
-	return giveUp(r, "it keeps being restarted: "+in.Why)
+	return giveUp(r, "restart loop: "+in.Why)
 }
 
 func stopped(r Record, in Reading) (Record, []Event) {

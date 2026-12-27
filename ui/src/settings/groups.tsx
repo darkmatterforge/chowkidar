@@ -110,9 +110,9 @@ export function Groups(): JSX.Element {
           Add group
         </button>
       </div>
-      <p class="mute">Drag a group, or use its arrows, to change the order. Tap apps to pick them, then choose where they go.</p>
+      <p class="mute">Drag groups or use the arrows to reorder them. Select apps to move them to another group.</p>
       <div class="panel" data-rows ref={list}>
-        {!page.length && !loose.length && <p class="nothing mute">No group or app matches.</p>}
+        {!page.length && !loose.length && <p class="nothing mute">No matching groups or apps.</p>}
         {page.map((n, row) => {
           const mine = all.filter((a) => a.group === n),
             i = names.indexOf(n);
@@ -130,14 +130,14 @@ export function Groups(): JSX.Element {
               <input class="field" aria-label={`Name of the group ${n}`} value={n} onChange={(e) => rename(n, e.currentTarget.value)} />
               <div class="chips">
                 {chips(mine)}
-                {!mine.length && <span class="mute small">Empty. It won’t show on the dashboard.</span>}
+                {!mine.length && <span class="mute small">Empty groups are hidden on the dashboard.</span>}
               </div>
               <div class="shift">
                 {!mine.length && (
                   <button
                     type="button"
                     class="tool"
-                    aria-label={`Remove the empty group ${n}`}
+                    aria-label={`Delete the empty group ${n}`}
                     onClick={() => arrange(names.filter((x) => x !== n))}
                   >
                     <Cross />
@@ -173,12 +173,12 @@ export function Groups(): JSX.Element {
             rows: [
               {
                 kind: 'pick',
-                label: 'New apps join a group by',
+                label: 'Assign new apps by',
                 value: g.by,
                 options: options({
                   label: 'Docker Compose project or label',
-                  word: 'The first word of their name',
-                  none: 'I’ll sort them myself',
+                  word: 'First word of the name',
+                  none: 'Manual assignment',
                 }),
                 set: (v) => edit((s) => (s.groups.by = v)),
               },
@@ -189,7 +189,7 @@ export function Groups(): JSX.Element {
       {picked.length > 0 && (
         <div class="move">
           <strong class="grow">
-            {picked.length === 1 ? `${all.find((a) => a.key === picked[0])?.name} picked` : `${plural(picked.length, 'app')} picked`}
+            {picked.length === 1 ? `${all.find((a) => a.key === picked[0])?.name} selected` : `${plural(picked.length, 'app')} selected`}
           </strong>
           <select
             class="field"

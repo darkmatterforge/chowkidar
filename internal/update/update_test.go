@@ -179,7 +179,7 @@ func TestASickVersionGoesBackAndIsNotTriedAgain(t *testing.T) {
 	r.at("12:00", 0)
 	r.at("03:01", 1)
 	r.did("pull web:1.1; replace web; undo web")
-	if r.h.runs["web"] != "web:1.0" || len(r.said) != 1 || r.said[0] != "web stayed on its old version" {
+	if r.h.runs["web"] != "web:1.0" || len(r.said) != 1 || r.said[0] != "web update rolled back" {
 		t.Errorf("%v %v", r.h.runs, r.said)
 	}
 	r.at("03:01", 2)

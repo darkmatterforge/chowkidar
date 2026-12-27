@@ -53,12 +53,12 @@ func TestNobodyComesInWhenSignOnIsOffOrMoved(t *testing.T) {
 
 func TestSignInProblems(t *testing.T) {
 	for want, spoil := range map[string]func(*SignIn){
-		"Someone with a password must": func(s *SignIn) { s.People[0].Group = Readers },
-		"must be able to do everyth":   func(s *SignIn) { s.People[0].Off = true },
-		"isn't there any more":         func(s *SignIn) { s.Groups = s.Groups[1:] },
-		"for new users":                func(s *SignIn) { s.SSO.Newcomer = "gone" },
-		"both called":                  func(s *SignIn) { s.People = append(s.People, Owner("ME", "h")) },
-		"can be look":                  func(s *SignIn) { s.Groups[1].May = "fly" },
+		"with a password needs full access": func(s *SignIn) { s.People[0].Group = Readers },
+		"needs full access, so that":        func(s *SignIn) { s.People[0].Off = true },
+		"no longer exists":                  func(s *SignIn) { s.Groups = s.Groups[1:] },
+		"for new users":                     func(s *SignIn) { s.SSO.Newcomer = "gone" },
+		"already in use":                    func(s *SignIn) { s.People = append(s.People, Owner("ME", "h")) },
+		"can be look":                       func(s *SignIn) { s.Groups[1].May = "fly" },
 	} {
 		s := full()
 		s.SignIn = signIn()
