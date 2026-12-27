@@ -6,7 +6,7 @@ import { api } from '../api/client';
 import type { App } from '../api/types';
 import { activity, checkNames, hostName, look, lookSoon, watchOnly } from '../lib/live';
 import { brief, plural } from '../lib/time';
-import { percentUp, sayPercent, strip, together } from '../lib/uptime';
+import { type Bars, percentUp, sayPercent, strip, together } from '../lib/uptime';
 import { isBad, isHost, isUnwatched, kindOf, nameIn, OUTSIDE, shortImage, shortIn, stateWord, toneOf } from '../lib/words';
 import { attempt, confirm, Select, Strip } from '../parts/controls';
 import { Turn } from '../parts/icons';
@@ -72,9 +72,11 @@ export function List(): JSX.Element {
           {closed ? 'Open all groups' : 'Close all groups'}
         </button>
       )}
-      {groups.map((g) => (
-        <Group key={g.name} name={g.name} apps={g.apps} />
-      ))}
+      <div class={`groups as-${look.value.graph}`}>
+        {groups.map((g) => (
+          <Group key={g.name} name={g.name} apps={g.apps} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -101,13 +103,14 @@ function Group(p: { name: string; apps: App[] }): JSX.Element {
   const busy = p.apps.filter((a) => flagged(a) || (!back.value && (!!a.update?.new || a.state === 'paused' || a.state === 'stopped')) || isPicked(a));
   const hide = open && red && !narrowed.value && (graph !== 'grid' || many()) && !look.value.openHealthy && busy.length < p.apps.length;
   const list = hide && !rest.value[p.name] ? busy : p.apps;
-  const bars = together(p.apps.map(stretches), slots.value);
+  const bars = together(p.apps.map(stretches), slots.value), show = () => (opened.value = { ...opened.value, [p.name]: !open });
+  if (!open && graph === 'grid') return p.apps.length === 1 ? <Tile app={p.apps[0]!} group={p.name} /> : <GroupTile name={p.name} count={p.apps.length} note={note} bars={bars} open={show} />;
   return (
-    <div class="group">
-      <button type="button" class="group-head" aria-expanded={open} onClick={() => (opened.value = { ...opened.value, [p.name]: !open })}>
+    <div class={open ? 'group open' : 'group'}>
+      <button type="button" class="group-head" aria-expanded={open} onClick={show}>
         <Turn />
         <span class="name">{p.name}</span>
-        {open ? <span class="grow" /> : <Strip bars={bars} slots={slots.value.count} height={12} class="grow" />}
+        {open ? <span class="grow" /> : <Strip bars={bars} slots={slots.value.count} height={graph === 'cards' ? 24 : 12} class="grow" />}
         <span class={`note ${note.tone}`}>{note.text}</span>
       </button>
       {open && (
@@ -179,13 +182,30 @@ function Row({ app, group }: Shown): JSX.Element {
 function Tile({ app, group }: Shown): JSX.Element {
   const v = view(app);
   return (
-    <button type="button" class={`${v.on ? 'on' : ''} ${v.tone}`} aria-pressed={v.on} onClick={v.open}>
+    <button type="button" class={`tile ${v.on ? 'on' : ''} ${v.tone}`} aria-pressed={v.on} onClick={v.open}>
       <strong>{called(app, group)}</strong>
       <span class="foot">
         <span class={`note ${v.tone}`}>{v.word}</span>
         <span class="big">{v.up}</span>
       </span>
       <Strip bars={v.bars} slots={slots.value.count} height={8} />
+    </button>
+  );
+}
+
+/** A closed group among the tiles. */
+function GroupTile(p: { name: string; count: number; note: { text: string; tone: string }; bars: Bars; open: () => void }): JSX.Element {
+  return (
+    <button type="button" class="tile" aria-expanded={false} onClick={p.open}>
+      <strong>
+        <Turn />
+        {p.name}
+      </strong>
+      <span class="foot">
+        <span class={`note ${p.note.tone}`}>{p.note.text}</span>
+        <span class="mute">{plural(p.count, 'app')}</span>
+      </span>
+      <Strip bars={p.bars} slots={slots.value.count} height={8} />
     </button>
   );
 }

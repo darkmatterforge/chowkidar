@@ -71,7 +71,8 @@ type Look struct {
 	GroupBy      string `json:"groupBy"`
 	OpenHealthy  bool   `json:"openHealthy"`
 	RefreshEvery Span   `json:"refreshEvery"`
-	Zone         string `json:"zone"` // empty: the viewer's own
+	Zone         string `json:"zone"`  // empty: the viewer's own
+	Plain        bool   `json:"plain"` // no picture behind the pages
 }
 
 // SignIn guards the web page.

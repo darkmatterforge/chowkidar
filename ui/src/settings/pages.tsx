@@ -132,6 +132,7 @@ function appearance(s: Settings): Block[] {
           ),
         },
         { kind: 'pick', label: 'Theme', value: l.theme, options: options({ auto: 'Match my device', light: 'Light', dark: 'Dark' }), set: (v) => set((x) => (x.theme = v as Look['theme'])) },
+        { kind: 'switch', label: 'Moving background', hint: 'A container port with your apps on it, and a torch that looks along them', value: !l.plain, set: (v) => set((x) => (x.plain = !v)) },
         { kind: 'pick', label: 'Period', value: l.period, options: PERIODS.map((p) => ({ value: p.key, label: p.label })), set: (v) => set((x) => (x.period = v)) },
         { kind: 'pick', label: 'Group by', value: l.groupBy, options: options({ app: 'Group', host: 'Host', type: 'Type' }), set: (v) => set((x) => (x.groupBy = v as Look['groupBy'])) },
         { kind: 'switch', label: 'Open healthy groups too', value: l.openHealthy, set: (v) => set((x) => (x.openHealthy = v)) },

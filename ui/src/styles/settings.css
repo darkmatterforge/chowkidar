@@ -13,8 +13,12 @@ main.settings {
 .nav {
   position: sticky;
   top: 20px;
-  flex: 0 0 230px;
+  flex: 0 0 262px;
   min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 
 .nav h1 {

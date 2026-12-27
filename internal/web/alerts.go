@@ -6,10 +6,10 @@ import (
 	"slices"
 	"time"
 
-	"chowkidar/internal/maintenance"
 	"chowkidar/internal/rules"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
+	"chowkidar/internal/tell"
 )
 
 const (
@@ -20,7 +20,8 @@ const (
 // alert is one thing about Chowkidar itself, or about an app that needs a person, for
 // the bell on every page.
 type alert struct {
-	ID   string     `json:"id"` // the same thing happening again later gets another
+	ID   string     `json:"id"`   // the same thing happening again later gets another
+	Kind string     `json:"kind"` // which picture it gets
 	Bad  bool       `json:"bad"`
 	Say  string     `json:"title"`
 	More string     `json:"text"`
@@ -60,14 +61,14 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 		switch by := a.PausedUntil; {
 		case a.Off:
 		case by != nil && time.Now().Before(*by):
-			all = append(all, alert{ID: "paused " + a.ID + " " + by.Format(time.RFC3339), Say: a.Name + " is paused", More: "Nothing is sent to it until then.", At: by, Page: page, Agent: a.ID, Paused: true})
+			all = append(all, alert{ID: "paused " + a.ID + " " + by.Format(time.RFC3339), Kind: "paused", Say: a.Name + " is paused", More: "Nothing is sent to it until then.", At: by, Page: page, Agent: a.ID, Paused: true})
 		case trouble[a.ID] != "":
-			all = append(all, alert{ID: "agent " + a.ID + " " + trouble[a.ID], Bad: true, Say: a.Name + " isn’t getting messages", More: trouble[a.ID], Page: page, Agent: a.ID, Paused: held[a.ID]})
+			all = append(all, alert{ID: "agent " + a.ID + " " + trouble[a.ID], Kind: "trouble", Bad: true, Say: a.Name + " isn’t getting messages", More: trouble[a.ID], Page: page, Agent: a.ID, Paused: held[a.ID]})
 		}
 	}
 	if new := s.parts.Newer(); new != nil {
 		v := new.Version
-		all = append(all, alert{ID: "release " + v, Say: "Chowkidar " + v + " is out", More: "You’re on " + s.parts.Version + "."})
+		all = append(all, alert{ID: "release " + v, Kind: "release", Say: "Chowkidar " + v + " is out", More: "You’re on " + s.parts.Version + "."})
 	}
 	all = append(all, maintained(set, time.Now())...)
 	apps, _, _ := s.parts.Updates.Apps()
@@ -75,7 +76,7 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 	for _, a := range apps {
 		if a.NoLogin != "" && !private[a.NoLogin] {
 			private[a.NoLogin] = true
-			all = append(all, alert{ID: "login " + a.NoLogin, Say: "There’s no login for " + a.NoLogin, More: "Chowkidar can’t look there for new versions.", Page: "/settings/registries/new"})
+			all = append(all, alert{ID: "login " + a.NoLogin, Kind: "trouble", Say: "There’s no login for " + a.NoLogin, More: "Chowkidar can’t look there for new versions.", Page: "/settings/registries/new"})
 		}
 	}
 	made, err := s.file.History(r.Context(), store.Page{Limit: bellRows})
@@ -83,6 +84,9 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 		return nil, err
 	}
 	all = append(all, needing(made, set)...)
+	if at := s.parts.Begins; !at.IsZero() && time.Now().After(at) {
+		all = append(all, alert{ID: "running " + at.Format(time.RFC3339), Kind: "running", Say: "Monitoring active", More: "Chowkidar is looking after your apps.", At: &at})
+	}
 	shown := []alert{}
 	for _, a := range all {
 		if _, gone := did.Gone[a.ID]; !gone {
@@ -90,22 +94,47 @@ func (s *Server) findAlerts(r *http.Request) ([]alert, error) {
 			shown = append(shown, a)
 		}
 	}
-	slices.SortStableFunc(shown, func(a, b alert) int { return cmp.Compare(age(b), age(a)) })
+	slices.SortStableFunc(shown, func(a, b alert) int {
+		return cmp.Or(last(a)-last(b), cmp.Compare(age(b), age(a)))
+	})
 	return shown, nil
 }
 
-// maintained tells about windows that are open, or open within a day.
+// maintained tells about windows that open within a day, and that opened or ended in the last two.
 func maintained(set settings.Settings, now time.Time) (out []alert) {
 	const page = "/settings/maintenance"
-	for _, w := range maintenance.Open(set.Windows, now) {
-		out = append(out, alert{ID: "window " + w.ID + " " + now.Format(time.DateOnly), Say: w.Title + " is on", More: "Maintenance: what it covers is left alone.", Page: page})
-	}
+	recent := func(at time.Time, ok bool) bool { return ok && now.Sub(at) < 48*time.Hour }
 	for _, w := range set.Windows {
+		if !w.Active {
+			continue
+		}
 		if at, ok := w.NextOccurrence(now); ok && at.Sub(now) < 24*time.Hour {
-			out = append(out, alert{ID: "window " + w.ID + " next " + at.Format(time.RFC3339), Say: w.Title + " starts soon", More: "What it covers is left alone from then on.", At: &at, Page: page})
+			out = append(out, alert{ID: "window " + w.ID + " next " + at.Format(time.RFC3339), Kind: "upcoming", Say: "Upcoming maintenance", More: w.Title + " starts in about " + tell.Long(at.Sub(now)) + ".", At: &at, Page: page})
+		}
+		began, known := w.LastOccurrence(now)
+		if open := w.IsActive(now); open || recent(began, known) {
+			a := alert{ID: "window " + w.ID + " " + now.Format(time.DateOnly), Kind: "started", Say: "Maintenance started", More: w.Title + " began.", Page: page}
+			if open {
+				a.More = w.Title + " is on. What it covers is left alone."
+			}
+			if known {
+				a.ID, a.At = "window "+w.ID+" began "+began.Format(time.RFC3339), &began
+			}
+			out = append(out, a)
+		}
+		if end, over := w.LastEnd(now); recent(end, over) {
+			out = append(out, alert{ID: "window " + w.ID + " ended " + end.Format(time.RFC3339), Kind: "ended", Say: "Maintenance ended", More: w.Title + " is over. What it covers is looked after again.", At: &end, Page: page})
 		}
 	}
 	return out
+}
+
+// last keeps the good news under everything else.
+func last(a alert) int {
+	if a.Kind == "running" {
+		return 1
+	}
+	return 0
 }
 
 func age(a alert) int64 {
@@ -127,14 +156,14 @@ func needing(made []store.Entry, set settings.Settings) (out []alert) {
 		if e.At.Before(since) || told[e.App] {
 			continue
 		}
-		a := alert{ID: string(e.Kind) + " " + e.App.Host + "/" + e.App.Name + " " + e.At.Format(time.RFC3339), More: e.Why, At: &e.At, Host: e.App.Host, App: e.App.Name}
+		a := alert{ID: string(e.Kind) + " " + e.App.Host + "/" + e.App.Name + " " + e.At.Format(time.RFC3339), Kind: "trouble", More: e.Why, At: &e.At, Host: e.App.Host, App: e.App.Name}
 		switch {
 		case e.Kind == rules.GaveUp:
-			a.Bad, a.Say = true, e.App.Name+" needs you"
+			a.Kind, a.Bad, a.Say = "failed", true, e.App.Name+" needs you"
 		case e.Kind == rules.WentBack:
 			a.Say = e.App.Name + " stayed on its old version"
 		case e.Kind == rules.LostSight && e.App.Name == "":
-			a.Bad, a.Say = true, or(names[e.App.Host], e.App.Host)+" can’t be reached"
+			a.Kind, a.Bad, a.Say = "failed", true, or(names[e.App.Host], e.App.Host)+" can’t be reached"
 		case e.Kind == rules.Recovered, e.Kind == rules.SeenAgain:
 			told[e.App] = true // whatever came before is over
 			continue

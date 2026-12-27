@@ -1,0 +1,320 @@
+/* The container port behind every page. Only `transform` and `opacity` are animated. */
+
+.backdrop {
+  --torch: 215px;
+  --orb: 40px;
+  --quay: #0e1a30;
+  --crane: #242a52;
+  --stay: #2e3568;
+  --ribs: rgba(255, 255, 255, 0.04);
+  --cloud-top: #3a4378;
+  --cloud-under: #20264f;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop.faint {
+  --orb: 17px;
+  opacity: 0.7;
+}
+
+:root[data-theme='light'] .backdrop {
+  --quay: #cfd4ea;
+  --crane: #dce0f1;
+  --stay: #e3e6f5;
+  --ribs: rgba(127, 134, 173, 0.1);
+  --cloud-top: #ffffff;
+  --cloud-under: #b4bfe2;
+}
+
+/* The sky */
+.stars,
+.orb,
+.clouds,
+.port,
+.torch {
+  position: absolute;
+}
+
+.stars {
+  inset: 0 0 auto;
+  height: 420px;
+  background-image:
+    radial-gradient(1px 1px at 23px 41px, #c9d2ff 90%, transparent), radial-gradient(1.4px 1.4px at 131px 97px, #c9d2ff 90%, transparent),
+    radial-gradient(1px 1px at 211px 17px, #c9d2ff 90%, transparent), radial-gradient(1.6px 1.6px at 307px 203px, #c9d2ff 90%, transparent),
+    radial-gradient(1px 1px at 89px 251px, #c9d2ff 90%, transparent), radial-gradient(1px 1px at 269px 139px, #c9d2ff 90%, transparent);
+  background-size: 347px 283px;
+  opacity: 0.8;
+}
+
+:root[data-theme='light'] .stars {
+  display: none;
+}
+
+.orb {
+  top: 122px;
+  left: 85%;
+  width: calc(var(--orb) * 2);
+  height: calc(var(--orb) * 2);
+  margin: calc(var(--orb) * -1);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 40%, #b9c4ea 10%, transparent 11%), radial-gradient(circle at 65% 64%, #b9c4ea 7%, transparent 8%), #dfe6ff;
+  box-shadow: 0 0 0 calc(var(--orb) * 0.85) rgba(156, 192, 255, 0.07);
+  opacity: 0.9;
+}
+
+:root[data-theme='light'] .orb {
+  background: radial-gradient(#fff4d6, #ffdc92);
+  box-shadow: 0 0 calc(var(--orb) * 2.4) calc(var(--orb) * 0.8) rgba(255, 220, 150, 0.55);
+}
+
+/* Between the buttons of the header, where no card covers it */
+.faint .orb {
+  top: 31px;
+  left: 60%;
+}
+
+.clouds {
+  top: 0;
+  left: 0;
+  filter: blur(5px);
+  animation: drift 130s linear infinite;
+  will-change: transform;
+}
+
+.clouds.far {
+  animation-duration: 230s;
+}
+
+.clouds .top {
+  stop-color: var(--cloud-top);
+}
+
+.clouds .under {
+  stop-color: var(--cloud-under);
+}
+
+.faint .clouds {
+  margin-top: -80px;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-1600px);
+  }
+}
+
+/* The port */
+.port {
+  --plate: #161a36;
+  --ink: #505892;
+  --good: #3d8f88;
+  --bad: #ff3d6e;
+  --tint-0: #22325c;
+  --tint-1: #3a2348;
+  --tint-2: #1f3a4a;
+  --tint-3: #3c3140;
+  --tint-4: #292d5e;
+  bottom: 0;
+  left: 0;
+  max-width: none;
+}
+
+.port.lit {
+  --quay: #54604f;
+  --ribs: rgba(0, 0, 0, 0.14);
+  --plate: #fff3dc;
+  --ink: #2b2230;
+  --good: #c4fff5;
+  --tint-0: #3f82c9;
+  --tint-1: #d0506d;
+  --tint-2: #3fa595;
+  --tint-3: #e0a13d;
+  --tint-4: #7a78d6;
+}
+
+:root[data-theme='light'] .port {
+  --plate: #eceefa;
+  --ink: #aab0d0;
+  --good: #a5cbc8;
+  --bad: #e58aa6;
+  --tint-0: #dde1f1;
+  --tint-1: #d7dbee;
+  --tint-2: #e2e5f4;
+  --tint-3: #d9deef;
+  --tint-4: #dfe2f3;
+}
+
+:root[data-theme='light'] .port.lit {
+  --quay: #e6dcc0;
+  --ribs: rgba(168, 120, 42, 0.12);
+  --plate: #fffaf0;
+  --ink: #2f3452;
+  --good: #1f8f7f;
+  --bad: #ea1f58;
+  --tint-0: #f8e5b4;
+  --tint-1: #f5dfa6;
+  --tint-2: #fbeac0;
+  --tint-3: #f6e2ad;
+  --tint-4: #f9e7b9;
+}
+
+.port .tint-0 {
+  fill: var(--tint-0);
+}
+
+.port .tint-1 {
+  fill: var(--tint-1);
+}
+
+.port .tint-2 {
+  fill: var(--tint-2);
+}
+
+.port .tint-3 {
+  fill: var(--tint-3);
+}
+
+.port .tint-4 {
+  fill: var(--tint-4);
+}
+
+.port .ribs {
+  fill: var(--ribs);
+}
+
+.port .plate {
+  fill: var(--plate);
+}
+
+.port text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.port .good {
+  fill: var(--good);
+}
+
+.port .bad {
+  fill: var(--bad);
+}
+
+.port .quay {
+  fill: var(--quay);
+}
+
+.crane path {
+  fill: none;
+  stroke: var(--crane);
+  stroke-width: 8;
+}
+
+.crane .arm {
+  stroke-width: 5;
+}
+
+.crane .stay {
+  stroke: var(--stay);
+  stroke-width: 3;
+}
+
+.crane .box {
+  fill: var(--crane);
+  stroke: none;
+}
+
+.crane .load {
+  animation: load 14s ease-in-out infinite alternate;
+}
+
+@keyframes load {
+  to {
+    transform: translateX(150px);
+  }
+}
+
+/* The torch goes along the containers; the lit port inside goes back by as much, and so stands still */
+.torch {
+  bottom: 0;
+  left: 0;
+  width: calc(var(--torch) * 2);
+  height: calc(var(--torch) * 2);
+  mask-image: radial-gradient(closest-side, #000 45%, rgba(0, 0, 0, 0.35) 75%, transparent);
+  animation: roam 40s ease-in-out infinite;
+  will-change: transform;
+}
+
+.torch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, rgba(255, 223, 158, 0.3), rgba(255, 223, 158, 0.08) 60%, transparent);
+}
+
+.torch .port {
+  animation: roam-back 40s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes roam {
+  0%,
+  100% {
+    transform: translate(calc(16vw - 215px), 75px);
+  }
+  17% {
+    transform: translate(calc(36vw - 215px), 125px);
+  }
+  34% {
+    transform: translate(calc(58vw - 215px), 80px);
+  }
+  50% {
+    transform: translate(calc(78vw - 215px), 35px);
+  }
+  66% {
+    transform: translate(calc(90vw - 215px), 120px);
+  }
+  83% {
+    transform: translate(calc(52vw - 215px), 130px);
+  }
+}
+
+@keyframes roam-back {
+  0%,
+  100% {
+    transform: translate(calc(215px - 16vw), -75px);
+  }
+  17% {
+    transform: translate(calc(215px - 36vw), -125px);
+  }
+  34% {
+    transform: translate(calc(215px - 58vw), -80px);
+  }
+  50% {
+    transform: translate(calc(215px - 78vw), -35px);
+  }
+  66% {
+    transform: translate(calc(215px - 90vw), -120px);
+  }
+  83% {
+    transform: translate(calc(215px - 52vw), -130px);
+  }
+}
+
+@media (max-width: 699px) {
+  .faint .orb {
+    left: 47%;
+  }
+}
+
+/* A still picture, with the torch resting on the containers, for whoever asked their device for less movement */
+@media (prefers-reduced-motion: reduce) {
+  .backdrop * {
+    animation-play-state: paused !important;
+  }
+}

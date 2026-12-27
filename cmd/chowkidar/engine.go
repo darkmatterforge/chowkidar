@@ -44,7 +44,7 @@ type engine struct {
 	front  *web.Front
 	first  bool
 	only   bool      // WATCH_ONLY: nothing is done or sent by itself
-	begins time.Time // when it starts looking; only the first engine waits
+	begins time.Time // when Chowkidar starts looking; every later engine goes on at once
 
 	log     *slog.Logger
 	client  *http.Client
@@ -168,9 +168,6 @@ func builtFrom(s settings.Settings) any {
 }
 
 func (e *engine) build(ctx context.Context, s settings.Settings) (err error) {
-	if e.first && s.Server.StartDelay > 0 {
-		e.begins = time.Now().Add(time.Duration(s.Server.StartDelay))
-	}
 	e.client = client(s.Server)
 	e.hosts = connect(s, e.log)
 	e.releases = &releases{client: e.client, address: latestRelease}

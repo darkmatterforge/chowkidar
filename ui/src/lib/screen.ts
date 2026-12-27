@@ -2,7 +2,7 @@
 
 import { computed, effect, signal } from '@preact/signals';
 
-const width = signal(innerWidth);
+export const width = signal(innerWidth);
 window.addEventListener('resize', () => (width.value = innerWidth));
 
 /** Under this the two halves of the dashboard don't fit side by side. */

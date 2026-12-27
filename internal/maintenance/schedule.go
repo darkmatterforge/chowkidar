@@ -124,6 +124,37 @@ func (w Window) LastOccurrence(t time.Time) (time.Time, bool) {
 	}
 }
 
+// LastEnd returns when the most recent occurrence ended, and whether it has: not while
+// it is still going on, and not for one that ends by hand.
+func (w Window) LastEnd(t time.Time) (time.Time, bool) {
+	var end time.Time
+	switch w.Strategy {
+	case WhenManual:
+		if w.EffectiveTo == nil {
+			return time.Time{}, false
+		}
+		end = *w.EffectiveTo
+
+	case WhenSingle:
+		if w.Single == nil {
+			return time.Time{}, false
+		}
+		end = w.Single.End
+
+	default:
+		loc, err := time.LoadLocation(w.Timezone)
+		if err != nil {
+			loc = time.UTC
+		}
+		start, length, ok := w.mostRecentOccurrence(t.In(loc), loc)
+		if !ok || !withinEffectiveRange(w.EffectiveFrom, w.EffectiveTo, start) {
+			return time.Time{}, false
+		}
+		end = start.Add(length)
+	}
+	return end, !end.After(t)
+}
+
 // isRecurringActive funnels the cron + 3 recurring strategies through one
 // "find the most recent occurrence, check now falls within [start, start+duration)"
 // predicate, after first checking the optional effective date range.

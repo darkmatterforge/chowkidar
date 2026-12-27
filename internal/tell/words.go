@@ -72,14 +72,14 @@ func one(p *Problem, s settings.Settings) (title, text string) {
 	case Halted:
 		return name + " is no longer watched for now", sentence(p.Why) + where
 	}
-	return name + " is fine again", fmt.Sprintf("It took %s and %s.%s", tries(p.Tries), long(p.Ended.Sub(p.Since)), where)
+	return name + " is fine again", fmt.Sprintf("It took %s and %s.%s", tries(p.Tries), Long(p.Ended.Sub(p.Since)), where)
 }
 
 func host(p *Problem, s settings.Settings) (title, text string) {
 	name := hostName(p.App.Host, s)
 	title, text = name+" can't be reached", "Nothing on it is being judged until it answers. Since "+clock(p.Since, s)+"."
 	if p.over() {
-		title, text = name+" is back", "It was away for "+long(p.Ended.Sub(p.Since))+"."
+		title, text = name+" is back", "It was away for "+Long(p.Ended.Sub(p.Since))+"."
 	}
 	for _, h := range s.Hosts {
 		if h.ID == p.App.Host {
@@ -199,7 +199,8 @@ func tries(n int) string {
 	return fmt.Sprintf("%d tries", n)
 }
 
-func long(d time.Duration) string {
+// Long says how long something took, in the one unit that fits.
+func Long(d time.Duration) string {
 	plural := func(n int, unit string) string {
 		if n == 1 {
 			return "1 " + unit

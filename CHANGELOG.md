@@ -23,6 +23,7 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - Every page has its own address
 - Uptime for apps without a check too, and one check for whatever no other check covers
 - Groups are dragged into order, searched, and shown a page at a time
+- A moving background: a container port with your apps on it and a torch that looks along them, in both themes. It can be turned off under Settings, Appearance
 
 ### Changed
 

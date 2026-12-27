@@ -10,7 +10,7 @@ import { flipTheme } from '../lib/screen';
 import { loadSettings } from '../lib/settings';
 import { DAY } from '../lib/time';
 import { attempt } from './controls';
-import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Theme } from './icons';
+import { Back, Bell, Cog, Cross, Leave, Mark, Pause, Play, Theme, Tick, Tools, Warn } from './icons';
 
 export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentChildren }): JSX.Element {
   const [open, setOpen] = useState(false);
@@ -87,9 +87,9 @@ function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
         </button>
       ) : (
         <>
-          <button type="button" class="button" onClick={() => until(new Date(t.getTime() + DAY), 'Paused for 24 hours.')}>
+          <button type="button" class="button yellow" onClick={() => until(new Date(t.getTime() + DAY), 'Paused for 24 hours.')}>
             <Pause />
-            24 hours
+            Pause for 24 hours
           </button>
           <button type="button" class="button" onClick={() => until(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1), 'Paused until midnight.')}>
             <Pause />
@@ -101,6 +101,18 @@ function AgentPause({ alert: a }: { alert: Alert }): JSX.Element {
   );
 }
 
+/** The picture in front of each kind of alert, and its colour. */
+const PICTURES: Record<Alert['kind'], [icon: (p: { size?: number }) => JSX.Element, colour: string]> = {
+  upcoming: [Tools, 'none'],
+  started: [Pause, 'up'],
+  paused: [Pause, 'up'],
+  ended: [Play, 'up'],
+  running: [Tick, 'ok'],
+  release: [Bell, 'warn'],
+  trouble: [Warn, 'warn'],
+  failed: [Cross, 'down'],
+};
+
 function Alerts(p: { close: () => void }): JSX.Element {
   const list = alerts.value;
   const did = (what: { gone?: string[]; read?: string[] }) => attempt(async () => (alerts.value = await api.bell(what)));
@@ -109,11 +121,15 @@ function Alerts(p: { close: () => void }): JSX.Element {
     void did({ read: [a.id] });
     go(a.page || appPath(a.host, a.app));
   };
+  const parts = [
+    { title: 'System', list: list.filter((a) => !a.agent) },
+    { title: 'Notification agents', list: list.filter((a) => a.agent) },
+  ];
   return (
     <section class="alerts" aria-label="Alerts">
-      <div class="row">
+      <div class="alerts-head">
         <h2>Alerts</h2>
-        {list.length > 0 && (
+        {list.some((a) => !a.read) && (
           <button type="button" class="text-button" onClick={() => did({ read: list.map((a) => a.id) })}>
             Mark all as read
           </button>
@@ -122,21 +138,37 @@ function Alerts(p: { close: () => void }): JSX.Element {
           <Cross />
         </button>
       </div>
-      {!list.length && <p class="mute">Nothing needs you.</p>}
-      {list.map((a) => (
-        <div key={a.id} class="alert">
-          <span class={`dot ${a.bad ? 'down' : 'warn'}`} aria-hidden="true" />
-          <button type="button" onClick={() => open(a)}>
-            <strong>{a.title}</strong>
-            <span>{a.text}</span>
-            {a.at && <span>{clock.value.when(Date.parse(a.at), now.value)}</span>}
-          </button>
-          <button type="button" class="tool" aria-label={`Dismiss: ${a.title}`} onClick={() => did({ gone: [a.id] })}>
-            <Cross />
-          </button>
-          {a.agent && <AgentPause alert={a} />}
-        </div>
-      ))}
+      <div class="alerts-list">
+        {!list.length && <p class="mute">Nothing needs you.</p>}
+        {parts.map((part) => part.list.length > 0 && (
+          <section key={part.title} aria-label={part.title}>
+            <h3>{part.title}</h3>
+            {part.list.map((a) => (
+              <AlertRow key={a.id} alert={a} open={() => open(a)} dismiss={() => did({ gone: [a.id] })} />
+            ))}
+          </section>
+        ))}
+      </div>
     </section>
+  );
+}
+
+function AlertRow({ alert: a, open, dismiss }: { alert: Alert; open: () => void; dismiss: () => void }): JSX.Element {
+  const [Picture, colour] = PICTURES[a.kind];
+  return (
+    <div class={`alert ${a.read ? 'read' : ''}`}>
+      <span class={`alert-picture ${colour}`}>
+        <Picture />
+      </span>
+      <button type="button" class="alert-words" onClick={open}>
+        <strong>{a.title}</strong>
+        <span>{a.text}</span>
+        {a.at && <span>{clock.value.when(Date.parse(a.at), now.value)}</span>}
+      </button>
+      <button type="button" class="tool" aria-label={`Dismiss: ${a.title}`} title="Dismiss" onClick={dismiss}>
+        <Cross />
+      </button>
+      {a.agent && <AgentPause alert={a} />}
+    </div>
   );
 }

@@ -75,6 +75,22 @@ test('changes wait for Save, and can be undone', async ({ page }) => {
   await toast(page, 'Saved');
   await page.goto('/');
   await expect(page.locator('.grid').first()).toBeVisible();
+  // a closed group follows the choice as well
+  await page.getByRole('button', { name: 'Close all groups' }).click();
+  await expect(page.locator('.as-grid > .tile').first()).toBeVisible();
+  await expect(page.locator('.group-head')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open all groups' }).click();
+});
+
+test('the moving background can be turned off', async ({ page }) => {
+  const picture = page.locator('.backdrop');
+  await page.goto('/settings/appearance');
+  await expect(picture).toBeVisible();
+  for (const shown of [0, 1]) {
+    await page.getByRole('switch', { name: /Moving background/ }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(picture).toHaveCount(shown);
+  }
 });
 
 test('a mistake is explained and nothing is saved', async ({ page }) => {

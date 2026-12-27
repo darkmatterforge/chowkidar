@@ -4,20 +4,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { api } from './api/client';
 import { hello } from './lib/live';
-import { bar } from './lib/uptime';
 import { Mark } from './parts/icons';
-
-/** The quiet picture at the bottom: ninety days with two bad spells. */
-const picture = (() => {
-  const bad: Record<number, number> = { 21: 60, 22: 78, 57: 50, 71: 50, 72: 90, 73: 64 };
-  let ok = '', down = '';
-  for (let i = 0; i < 90; i++) {
-    const h = bad[i] ?? 22;
-    if (bad[i]) down += bar(i, 100 - h, h);
-    else ok += bar(i, 100 - h, h);
-  }
-  return { ok, down };
-})();
 
 export function SignIn(p: { first: boolean }): JSX.Element {
   const [user, setUser] = useState(''), [password, setPassword] = useState(''), [again, setAgain] = useState('');
@@ -76,10 +63,6 @@ export function SignIn(p: { first: boolean }): JSX.Element {
           )}
         </form>
       </main>
-      <svg viewBox="0 0 90 100" height="90" preserveAspectRatio="none" aria-hidden="true">
-        <path d={picture.ok} fill="var(--ok)" />
-        <path d={picture.down} fill="var(--down)" />
-      </svg>
     </div>
   );
 }

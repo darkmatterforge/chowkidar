@@ -639,3 +639,23 @@ func TestLastOccurrence(t *testing.T) {
 		}
 	})
 }
+
+func TestLastEndTellsOnlyAboutWhatIsOver(t *testing.T) {
+	at := func(hour, minute int) time.Time { return time.Date(2026, 6, 2, hour, minute, 0, 0, time.UTC) }
+	from, to := at(2, 0), at(3, 0)
+	for _, w := range []Window{
+		{Strategy: WhenCron, Timezone: "UTC", Cron: &Cron{Expression: "0 2 * * *", DurationMinutes: 60}},
+		{Strategy: WhenSingle, Single: &Single{Start: from, End: to}},
+		{Strategy: WhenManual, Timezone: "UTC", EffectiveFrom: &from, EffectiveTo: &to},
+	} {
+		if _, over := w.LastEnd(at(2, 30)); over {
+			t.Errorf("%s: it is still going on", w.Strategy)
+		}
+		if end, over := w.LastEnd(at(5, 0)); !over || !end.Equal(to) {
+			t.Errorf("%s: ended %v, %v; want %v", w.Strategy, end, over, to)
+		}
+	}
+	if _, over := (Window{Strategy: WhenManual}).LastEnd(at(5, 0)); over {
+		t.Error("a window that is ended by hand has no end")
+	}
+}

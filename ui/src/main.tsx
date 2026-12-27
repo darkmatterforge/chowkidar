@@ -3,19 +3,22 @@
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/manrope';
 import './styles/base.css';
+import './styles/backdrop.css';
 import './styles/shell.css';
 import './styles/dashboard.css';
 import './styles/settings.css';
 
 import { render, type JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { api, session } from './api/client';
 import { Dashboard } from './dashboard/dashboard';
-import { forget, hello, look, watch } from './lib/live';
+import { apps, forget, hello, look, watch } from './lib/live';
 import { parts } from './lib/router';
 import { wantedTheme } from './lib/screen';
 import { loadSettings, saved } from './lib/settings';
+import { isBad, isHost } from './lib/words';
+import { Backdrop } from './parts/backdrop';
 import { Confirm, say, Toast } from './parts/controls';
 import { Shell } from './parts/shell';
 import { SettingsPage } from './settings/settings';
@@ -44,6 +47,9 @@ session.lost = () => {
 
 document.addEventListener('visibilitychange', () => watch(!!hello.value?.signedIn));
 
+/** What the containers behind the pages are called: the apps, and which of them are down. */
+const labels = computed(() => apps.value.filter((a) => !isHost(a)).map((a) => ({ name: a.name.slice(a.name.indexOf('/') + 1), light: isBad(a) ? 'bad' : a.state === 'healthy' ? 'good' : '' } as const)));
+
 function App(): JSX.Element {
   const inside = !!hello.value?.signedIn;
   useEffect(() => {
@@ -52,10 +58,17 @@ function App(): JSX.Element {
   }, [inside]);
   if (silent.value) return <p class="silent">{silent.value} Trying again…</p>;
   if (!hello.value) return <></>;
-  if (!inside) return <SignIn first={hello.value.first} />;
+  if (!inside)
+    return (
+      <>
+        {!look.value.plain && <Backdrop />}
+        <SignIn first={hello.value.first} />
+      </>
+    );
   const [page] = parts();
   return (
     <>
+      {!look.value.plain && <Backdrop labels={labels.value} faint />}
       <Shell page={page === 'settings' ? 'settings' : 'dashboard'}>{page === 'settings' ? <SettingsPage /> : <Dashboard />}</Shell>
       <Toast />
       <Confirm />

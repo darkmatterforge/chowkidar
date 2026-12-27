@@ -3,9 +3,7 @@
 .dash-top,
 .looking-back,
 .maintenance,
-.latest,
 .offline,
-.timeline,
 .halves {
   padding-right: 28px;
   padding-left: 28px;
@@ -136,12 +134,11 @@
 .timeline {
   --names: 216px;
   --lane: 46px;
-  margin-top: 18px;
-  padding-top: 12px;
-  padding-bottom: 10px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: var(--well);
+  margin: 18px 28px 0;
+  padding: 12px 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 
 .time-row {
@@ -399,11 +396,13 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  width: 100%;
+  width: calc(100% - 56px);
+  padding: 0 14px;
   min-height: 52px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
+  margin: 14px 28px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
   text-align: left;
 }
 
@@ -411,7 +410,7 @@
 .halves {
   display: flex;
   align-items: flex-start;
-  gap: 22px 28px;
+  gap: 22px;
   padding-top: 22px;
   padding-bottom: 30px;
 }
@@ -419,6 +418,10 @@
 .list {
   flex: 9 1 380px;
   min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 
 .side {
@@ -427,7 +430,8 @@
   flex: 13 1 520px;
   min-width: 0;
   overflow: hidden;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--panel);
 }
 
@@ -437,6 +441,7 @@
   z-index: 20;
   width: min(100%, 640px);
   overflow: hidden auto;
+  border: 0;
   border-radius: 0;
   overscroll-behavior: contain;
 }
@@ -702,7 +707,34 @@ p.nothing {
   margin: 0;
 }
 
-/* The apps */
+/* The apps. As tiles, closed groups are tiles too, and an open one takes the whole width */
+.groups.as-grid > .group {
+  grid-column: 1 / -1;
+}
+
+.groups.as-grid {
+  padding-bottom: 0;
+}
+
+.tile strong svg {
+  margin-right: 6px;
+}
+
+/* As cards, a closed group gets a full bar like an app does */
+.as-cards > .group:not(.open) .group-head {
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+}
+
+.as-cards > .group:not(.open) .name {
+  flex: 1;
+}
+
+.as-cards > .group:not(.open) .strip {
+  flex: 1 0 100%;
+  order: 1;
+}
+
 .group {
   padding-bottom: 2px;
   border-top: 1px solid var(--line);
@@ -855,14 +887,15 @@ p.nothing {
   text-align: right;
 }
 
-.grid {
+.grid,
+.groups.as-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px;
   padding-bottom: 14px;
 }
 
-.grid button {
+.tile {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -873,20 +906,20 @@ p.nothing {
   text-align: left;
 }
 
-.grid button.bad {
+.tile.bad {
   background: var(--down-back);
 }
 
-.grid button.on {
+.tile.on {
   border-color: var(--text);
 }
 
-.grid strong {
+.tile strong {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
-.grid .foot {
+.tile .foot {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -894,7 +927,7 @@ p.nothing {
   margin-top: auto;
 }
 
-.grid .big {
+.tile .big {
   font-size: 15px;
   font-weight: 700;
 }
@@ -1308,9 +1341,7 @@ tbody th {
 @media (max-width: 699px) {
   .dash-top,
   .looking-back,
-  .latest,
   .offline,
-  .timeline,
   .halves {
     padding-right: 14px;
     padding-left: 14px;
@@ -1319,10 +1350,24 @@ tbody th {
   .timeline {
     --names: 116px;
     --lane: 44px;
+    margin-right: 14px;
+    margin-left: 14px;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .latest {
+    width: calc(100% - 28px);
+    margin-right: 14px;
+    margin-left: 14px;
   }
 
   .first-check {
     margin: 14px 14px 0;
+  }
+
+  .list {
+    padding: 12px;
   }
 
   .legend {

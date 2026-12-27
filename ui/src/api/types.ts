@@ -97,6 +97,7 @@ export interface Entry {
 
 export interface Alert {
   id: string;
+  kind: 'upcoming' | 'started' | 'ended' | 'running' | 'release' | 'trouble' | 'failed' | 'paused';
   bad: boolean;
   title: string;
   text: string;
@@ -134,6 +135,7 @@ export interface Look {
   openHealthy: boolean;
   refreshEvery: Span;
   zone: string;
+  plain: boolean; // no picture behind the pages
 }
 
 export interface SSO {
