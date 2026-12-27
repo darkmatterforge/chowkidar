@@ -175,7 +175,7 @@ const pasted = (h: HostForm, set: SetHost, which: ('ca' | 'cert' | 'key')[]): Ro
   }));
 
 const hosts: List<HostForm> = {
-  add: 'Add a host',
+  add: 'Add host',
   heads: ['Type', 'Address', 'Apps'],
   remove: 'Remove this host',
   removeText: (h) => `Chowkidar stops watching ${h.name}. Nothing on it changes.`,
@@ -364,7 +364,7 @@ const Badge = ({ service }: { service: string }) => {
 const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
 
 const agents: List<Agent> = {
-  add: 'Add an agent',
+  add: 'Add agent',
   heads: ['Service', 'Used by', 'Messages in a day'],
   empty: `Nobody is told yet. Add an agent for ${Object.values(SERVICES)
     .map((x) => x.name)
@@ -588,7 +588,7 @@ const uses = (address: string) => {
 };
 
 const registries: List<Registry> = {
-  add: 'Add a registry',
+  add: 'Add registry',
   heads: ['Address', 'Signed in as'],
   remove: 'Remove this registry',
   removeText: (r) => `Apps from ${r.address} can then be checked only if their images are public.`,
@@ -643,7 +643,7 @@ const registries: List<Registry> = {
 };
 
 const windows: List<Window> = {
-  add: 'Add a window',
+  add: 'Add window',
   heads: ['When', 'Leaves alone'],
   remove: 'Remove this window',
   removeText: (w) => `Chowkidar no longer holds back during ${w.title}.`,
@@ -678,7 +678,7 @@ const windows: List<Window> = {
 };
 
 const logins: List<Login> = {
-  add: 'Add a login',
+  add: 'Add login',
   heads: ['Username'],
   remove: 'Remove this login',
   removeText: (l) => `Checks that sign in with ${l.name} must be given another first.`,
@@ -717,7 +717,7 @@ const logins: List<Login> = {
 };
 
 const scripts: List<Script> = {
-  add: 'Add a script',
+  add: 'Add script',
   heads: ['File'],
   remove: 'Remove this script',
   removeText: (x) => `${x.name} is no longer offered in checks. The file itself stays.`,

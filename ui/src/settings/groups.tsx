@@ -107,7 +107,7 @@ export function Groups(): JSX.Element {
         />
         <span class="grow" />
         <button type="button" class="button" onClick={add}>
-          Add a group
+          Add group
         </button>
       </div>
       <p class="mute">Drag a group, or use its arrows, to change the order. Tap apps to pick them, then choose where they go.</p>

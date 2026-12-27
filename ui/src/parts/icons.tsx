@@ -55,6 +55,7 @@ export const Tools = line(
 );
 export const Tick = line(17, 'M5 12.5l4.5 4.5L19 7.5', 2.8);
 export const Warn = line(17, 'M12 4L2.8 20h18.4zM12 10v4.5M12 17.3v.1', 2.2);
+export const Plus = line(16, 'M12 5v14M5 12h14', 2.6);
 export const Pulse = line(17, 'M3 12h4l2.5-6 4 12 2.5-6h5', 2.3);
 export const Up = line(17, 'M12 19V5M6 11l6-6 6 6', 2.6);
 export const Undo = line(17, 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6', 2.4);

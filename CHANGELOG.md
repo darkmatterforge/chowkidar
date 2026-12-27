@@ -14,7 +14,7 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - One message per problem that changes as things happen, quiet nights and a daily summary
 - Pausing one app apart from pausing a whole check
 - A Restart button in the messages, and in Telegram one that works right in the chat
-- More than one person, in access groups that say what they may do: Admin and Read only to begin with, and your own
+- Several users, in groups that set what they can do: Admin and Read only to begin with, and your own
 - Single sign-on with any OpenID Connect server. Accounts are made the first time someone comes in, in the group their groups there are linked to
 - Keys for scripts and other apps
 - One line for every update: which version is next, which runs, who sets it, and how far it is

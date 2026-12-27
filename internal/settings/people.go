@@ -204,15 +204,15 @@ func (s SignIn) sameAs(p Person, may string) (own Person, ok bool) {
 func (s SignIn) problems(f *findings) {
 	groups, names := map[string]bool{}, map[string]bool{}
 	for _, g := range s.Groups {
-		f.say(g.Name == "", "Give every access group a name.")
-		f.say(groups[g.ID] || g.ID == "", "Two access groups share the ID %q.", g.ID)
+		f.say(g.Name == "", "Give every group of users a name.")
+		f.say(groups[g.ID] || g.ID == "", "Two groups of users share the ID %q.", g.ID)
 		f.oneOf("What "+g.Name+" may do", g.May, levels...)
 		groups[g.ID] = true
 	}
 	admin := false
 	for _, p := range s.People {
 		f.say(p.Name == "", "Give everyone a name.")
-		f.say(!groups[p.Group], "%s is in an access group that isn't there any more.", p.Name)
+		f.say(!groups[p.Group], "%s is in a group that isn't there any more. Move its users to another group first.", p.Name)
 		if p.Hash == "" && p.Issuer != "" {
 			continue
 		}
@@ -234,7 +234,7 @@ func (s SignIn) problems(f *findings) {
 }
 
 func (s SSO) problems(f *findings, groups map[string]bool) {
-	f.say(s.Newcomer != "" && !groups[s.Newcomer], "The access group for new people isn't there any more.")
+	f.say(s.Newcomer != "" && !groups[s.Newcomer], "The default group for new users isn't there any more.")
 	if !s.On {
 		return
 	}

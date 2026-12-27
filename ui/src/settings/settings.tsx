@@ -12,7 +12,7 @@ import { go, link, parts, path } from '../lib/router';
 import { narrow } from '../lib/screen';
 import { change, dirty, draft, edit, problems, save, saved, saving, undo } from '../lib/settings';
 import { attempt, confirm, say } from '../parts/controls';
-import { Back, Cross } from '../parts/icons';
+import { Back, Cross, Plus } from '../parts/icons';
 import { Groups } from './groups';
 import { LISTS, type List } from './lists';
 import { countOf, type Page, pages } from './pages';
@@ -25,6 +25,11 @@ const NEW = 'new';
 // the two halves of the Notifications page
 const AGENTS = 'Notification agents';
 const WHEN = 'When to message';
+// and those of Users
+const USERS = 'Users';
+const GROUPS = 'Groups';
+const SIGN_ON = 'Single sign-on';
+const TABS: Record<string, string[]> = { notifications: [AGENTS, WHEN], people: [USERS, GROUPS, SIGN_ON] };
 
 export function SettingsPage(): JSX.Element {
   const [, slug, item] = (void path.value, parts());
@@ -118,13 +123,15 @@ function Version(): JSX.Element {
 
 function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
   const s = draft.value!,
-    list = LISTS[page.slug],
-    base = `/settings/${page.slug}`,
-    up = item ? base : `/settings${page.parent ? `/${page.parent}` : ''}`;
-  const upName = item ? page.title : page.parent ? 'Advanced' : 'Settings';
-  const tabs = page.slug === 'notifications' ? [AGENTS, WHEN] : [],
+    tabs = TABS[page.slug] ?? [],
     [tab, openTab] = useTab(tabs);
-  const add = page.slug === 'checks' ? 'Add a check' : list?.add;
+  const shown = tab === GROUPS ? 'access' : page.slug, // the groups are a list of their own on that page
+    list = tab === SIGN_ON ? undefined : LISTS[shown],
+    base = `/settings/${shown}`,
+    parent = pages().find((p) => p.slug === page.parent);
+  const up = item ? base : parent ? `/settings/${parent.slug}` : '/settings',
+    upName = item ? page.title : (parent?.title ?? 'Settings');
+  const add = page.slug === 'checks' ? 'Add check' : list?.add;
   return (
     <section class="section" aria-label={page.title}>
       {canChange.value && (narrow.value || page.parent) && (
@@ -140,6 +147,7 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
         </div>
         {add && !item && (
           <a class="button main" {...link(`${base}/${NEW}`)}>
+            <Plus />
             {add}
           </a>
         )}
@@ -162,7 +170,7 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
           <Tabs names={tabs} at={tab} open={openTab} />
           {list && tab !== WHEN && <Cards list={list} base={base} />}
           {page.slug === 'groups' && <Groups />}
-          {page.blocks && tab !== AGENTS && <Blocks blocks={page.blocks(s)} />}
+          {page.blocks && (!tabs.length || tab === WHEN || tab === SIGN_ON) && <Blocks blocks={page.blocks(s)} />}
           {tab === WHEN && <Story level={s.messages.level} />}
         </>
       )}

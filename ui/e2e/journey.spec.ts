@@ -16,7 +16,7 @@ test('an app without a check offers one, already filled in', async ({ page }) =>
   await page.goto('/apps/local/e2e-good');
   await page.getByRole('button', { name: 'Setup' }).click();
   await page.getByRole('link', { name: 'Add a check for it' }).click();
-  await expect(page.getByRole('heading', { name: 'Add a check' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add check' })).toBeVisible();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('e2e-good');
 });
 
@@ -44,7 +44,7 @@ test('every page comes back after a refresh', async ({ page }) => {
   for (const [path, heading] of [
     ['/settings/image-updates', 'Image updates'],
     ['/settings/hosts/local', 'Hosts'],
-    ['/settings/registries/new', 'Add a registry'],
+    ['/settings/registries/new', 'Add registry'],
     ['/apps/local/e2e-good', 'e2e-good'],
   ] as const) {
     await page.goto(path);
@@ -125,16 +125,16 @@ test('an agent, a registry, a window and a login are added, changed and removed'
     await toast(page, `${name} 2 is removed`);
     await expect(page.locator('tbody tr', { hasText: name })).toHaveCount(0);
   };
-  await add('notifications', 'Add an agent', 'Hook', async (p) => {
+  await add('notifications', 'Add agent', 'Hook', async (p) => {
     await p.getByRole('radio', { name: /Webhook/ }).click();
     await p.getByLabel('Name', { exact: true }).fill('Hook');
     await p.getByLabel('Address').fill('http://127.0.0.1:1/');
     await p.getByRole('button', { name: 'Send a test' }).click();
     await expect(p.locator('.note.bad')).toBeVisible();
   });
-  await add('registries', 'Add a registry', 'Harbor', async (p) => p.getByLabel('Address').fill('harbor.example.com'));
-  await add('maintenance', 'Add a window', 'Backup', async (p) => p.getByLabel('Monday').check());
-  await add('logins', 'Add a login', 'orders', async (p) => p.getByLabel('Username').fill('reader'));
+  await add('registries', 'Add registry', 'Harbor', async (p) => p.getByLabel('Address').fill('harbor.example.com'));
+  await add('maintenance', 'Add window', 'Backup', async (p) => p.getByLabel('Monday').check());
+  await add('logins', 'Add login', 'orders', async (p) => p.getByLabel('Username').fill('reader'));
 });
 
 test('the search narrows the list and says how to get back', async ({ page }) => {
@@ -171,7 +171,7 @@ test('someone who may only look finds nothing to press', async ({ page, browser 
   await page.goto('/settings/people/new');
   await page.getByLabel('Username').fill('guest');
   await page.getByLabel('Password').fill('another long one');
-  await page.getByRole('button', { name: 'Add someone' }).click();
+  await page.getByRole('button', { name: 'Add user' }).click();
   await expect(page.getByRole('row', { name: /guest/ })).toContainText('Read only');
 
   const guest = await browser.newPage({ storageState: undefined });
@@ -188,7 +188,7 @@ test('someone who may only look finds nothing to press', async ({ page, browser 
 
   // turned off, out at once
   await page.getByRole('row', { name: /guest/ }).getByRole('button', { name: 'Turn off' }).click();
-  await expect(page.getByRole('row', { name: /guest/ })).toContainText('Turned off');
+  await expect(page.getByRole('row', { name: /guest/ })).toContainText('Disabled');
   expect((await guest.request.get('/api/apps')).status()).toBe(401);
   await guest.close();
 });

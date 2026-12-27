@@ -9,10 +9,10 @@ import { change, edit, saved } from '../lib/settings';
 import { ago, fromSpan, sayLength } from '../lib/time';
 import { PERIODS } from '../lib/uptime';
 import { attempt, confirm, copy, options } from '../parts/controls';
-import { agentOptions, LEVELS, PLACE_SECRET, savedSettings, WEEKDAYS, ZONES, zoneRow } from './fields';
+import { agentOptions, LEVELS, savedSettings, WEEKDAYS, ZONES, zoneRow } from './fields';
 import { Keys } from './keys';
 import { openPassword } from './password';
-import { newcomerRow } from './people';
+import { signOnBlocks } from './people';
 import { type Block, Cards, type Row } from './rows';
 
 export interface Page {
@@ -414,7 +414,6 @@ function account(s: Settings): Block[] {
         },
       ],
     },
-    { tab: 'Single sign-on', rows: signOn(s) },
     {
       tab: 'Keys',
       rows: [
@@ -429,77 +428,7 @@ function account(s: Settings): Block[] {
   ];
 }
 
-/** Any OpenID Connect server: where it is, and how it says who is in which group. */
-function signOn(s: Settings): Row[] {
-  const o = s.signIn.sso,
-    set = at('signIn');
-  return [
-    {
-      kind: 'switch',
-      label: 'Use my own sign-in server',
-      hint: 'Such as authentik, Keycloak or Authelia, over OpenID Connect. Passwords keep working too',
-      value: o.on,
-      set: (v) => set((x) => (x.sso.on = v)),
-    },
-    {
-      kind: 'text',
-      label: 'Its name',
-      hint: 'What the button on the sign-in page says',
-      value: o.name,
-      placeholder: 'authentik',
-      set: (v) => set((x) => (x.sso.name = v)),
-    },
-    {
-      kind: 'text',
-      type: 'url',
-      label: 'Its address',
-      hint: 'It calls this the issuer',
-      value: o.issuer,
-      placeholder: 'https://auth.example.com/',
-      set: (v) => set((x) => (x.sso.issuer = v.trim())),
-    },
-    { kind: 'text', label: 'Client ID', value: o.clientID, set: (v) => set((x) => (x.sso.clientID = v.trim())) },
-    {
-      kind: 'text',
-      type: 'password',
-      label: 'Client secret',
-      value: o.secret,
-      placeholder: PLACE_SECRET,
-      set: (v) => set((x) => (x.sso.secret = v)),
-    },
-    {
-      kind: 'button',
-      label: 'Address to send people back to',
-      hint: saved.value?.ssoBack,
-      button: 'Copy',
-      press: () => copy(saved.value?.ssoBack ?? ''),
-    },
-    newcomerRow(s, (v) => set((x) => (x.sso.newcomer = v))),
-    {
-      kind: 'button',
-      label: 'Link its groups',
-      hint: 'Each access group says which groups there belong to it',
-      button: 'Access groups',
-      press: () => go('/settings/access'),
-    },
-    {
-      kind: 'text',
-      label: 'Where it lists groups',
-      hint: 'The name of the claim. Keycloak’s roles are in realm_access.roles',
-      value: o.claim,
-      placeholder: 'groups',
-      set: (v) => set((x) => (x.sso.claim = v.trim())),
-    },
-    {
-      kind: 'text',
-      label: 'Scopes to ask for as well',
-      hint: 'Beside openid, profile and email. Some servers only send groups when asked',
-      value: (o.scopes ?? []).join(' '),
-      placeholder: 'groups',
-      set: (v) => set((x) => (x.sso.scopes = v.trim() ? v.split(' ') : [])),
-    },
-  ];
-}
+const users = (s: Settings): Block[] => signOnBlocks(s, at('signIn'), saved.value?.ssoBack ?? '', () => copy(saved.value?.ssoBack ?? ''));
 
 function advanced(s: Settings): Block[] {
   const v = s.server,
@@ -672,9 +601,9 @@ const PAGES: Page[] = [
   { slug: 'registries', title: 'Registries', intro: 'Where your images come from. Public ones work without being listed here.' },
   { slug: 'maintenance', title: 'Maintenance', intro: 'Times when Chowkidar leaves things alone.' },
   { slug: 'appearance', title: 'Appearance', intro: 'What the dashboard looks like when you open it.', blocks: appearance },
-  { slug: 'people', title: 'People', intro: 'Who may come in. People from your sign-in server are added the first time they do.' },
-  { slug: 'access', title: 'Access groups', intro: 'What people may do. Everyone is in one of these.' },
-  { slug: 'account', title: 'Account', intro: 'Your own sign-in, single sign-on, and keys for other apps.', blocks: account },
+  { slug: 'people', title: 'Users', intro: 'Who can sign in, and what they can do.', blocks: users },
+  { slug: 'access', title: 'User groups', intro: 'What the users in each group can do.', parent: 'people' },
+  { slug: 'account', title: 'Account', intro: 'Your own sign-in, and keys for other apps.', blocks: account },
   { slug: 'advanced', title: 'Advanced', intro: 'Most people never need these. The defaults are fine.', blocks: advanced },
   {
     slug: 'logins',
@@ -701,6 +630,5 @@ export function countOf(slug: string): number | undefined {
     registries: s.registries?.length ?? 0,
     maintenance: s.windows?.length ?? 0,
     people: s.signIn.people?.length ?? 0,
-    access: s.signIn.groups?.length ?? 0,
   }[slug];
 }

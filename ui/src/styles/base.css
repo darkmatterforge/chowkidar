@@ -343,7 +343,7 @@ b {
   padding: 0 16px;
   border: 1px solid var(--line-2);
   border-radius: var(--round-m);
-  background: transparent;
+  background: var(--panel);
   color: var(--text);
   font-size: var(--text-m);
   font-weight: 700;
@@ -384,6 +384,7 @@ a.button.main:hover {
 }
 
 .button.plain {
+  background: transparent;
   padding: 0 8px;
   border-color: transparent;
   color: var(--mute);

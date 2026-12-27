@@ -74,30 +74,30 @@ Everything is set on the page. These few are read when it starts:
 | `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` | | Your OpenID Connect server, instead of filling it in on the page. Set again on every start |
 | `SSO_NAME` | | What the button on the sign-in page says |
 | `SSO_ADMINS`, `SSO_READERS` | | Groups on that server, separated by commas, whose people get the Admin or the Read only group |
-| `SSO_NEWCOMERS` | `Read only` | The access group of anyone else that server lets through, or `nobody` to keep them out |
+| `SSO_NEWCOMERS` | `Read only` | The group of anyone else that server lets through, or `nobody` to keep them out |
 | `SSO_GROUPS_CLAIM`, `SSO_SCOPES` | `groups` | Where that server lists someone's groups, and scopes to ask for beside `openid profile email` |
 | `WATCH_ONLY` | `false` | `true` for a second copy beside the one in charge: it restarts, updates and sends nothing by itself. An update you press is still made, after asking |
 | `CONTAINER_NAME`, `CONTAINER_LABEL`, `CONTAINER_ENV_VAR` | | Make a first check for these containers, for the first start only |
 
-## People, single sign-on and keys
+## Users, single sign-on and keys
 
-The first account may do everything. Under Settings, People you add others, each in an access group that says what they may do. There are two to begin with, and you can add your own:
+The first account has full access. Under Settings, Users you add others, each in a group that sets what they can do. There are two groups to begin with, and you can add your own:
 
-| Group | May |
+| Group | Access level |
 |---|---|
-| Admin | Everything |
-| Read only | See the dashboard, every app and its history |
+| Admin | Full access |
+| Read only | View: the dashboard, every app and its history |
 
-A group of your own can also be allowed to look and act: restart, stop, pause and update apps, but not change the settings.
+A group of your own can also have the level Operate: restart, stop, pause and update apps, but not change the settings.
 
-**Single sign-on** works with any OpenID Connect server, such as authentik, Keycloak, Authelia, Entra ID or Google. Fill it in under Settings, Account, and give that server the address shown there to send people back to. The first time someone comes in, their account is made by itself:
+**Single sign-on** works with any OpenID Connect provider, such as authentik, Keycloak, Authelia, Entra ID or Google. Fill it in under Settings, Users, Single sign-on, and register the redirect URI shown there with your provider. An account is created the first time someone signs in:
 
-- Each access group can name groups on your server. Whoever is in one of them there gets that access group, and it follows along when it changes there. With several, the one that may do the most counts.
-- Anyone in none of them gets the group for new people, Read only unless you change it. Choose to keep them out when strangers can make an account on that server.
-- Someone who already has a password here under the same name becomes one person with it, as long as both may do the same. They then stay in the group you chose here, and both ways in keep working.
-- A server that keeps groups elsewhere, such as Keycloak's `realm_access.roles`, needs that name filled in.
+- **Group mapping** says which groups of your provider belong to which group here, and follows them when they change. With several, the one with the most access counts.
+- **Default group** is for everyone else. It is Read only unless you change it. Choose No access if anyone can register with your provider.
+- Someone who already has a password here under the same name becomes one user with it, as long as both have the same access. They then stay in the group you chose here, and both ways to sign in keep working.
+- A provider that keeps groups elsewhere, such as Keycloak's `realm_access.roles`, needs that name as the groups claim.
 
-Someone with a password must always be able to do everything, so that you aren't locked out when that server is away.
+At least one user with a password must have full access, so that you aren't locked out when the provider is away.
 
 **Keys** let a script or another app in. Make one under Settings, Account, and send it as `Authorization: Bearer <key>`. One that may only look can read, for example, `/api/apps`; one that may act can also restart, pause and update. No key can read or change the settings.
 

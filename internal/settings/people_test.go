@@ -56,7 +56,7 @@ func TestSignInProblems(t *testing.T) {
 		"Someone with a password must": func(s *SignIn) { s.People[0].Group = Readers },
 		"must be able to do everyth":   func(s *SignIn) { s.People[0].Off = true },
 		"isn't there any more":         func(s *SignIn) { s.Groups = s.Groups[1:] },
-		"for new people":               func(s *SignIn) { s.SSO.Newcomer = "gone" },
+		"for new users":                func(s *SignIn) { s.SSO.Newcomer = "gone" },
 		"both called":                  func(s *SignIn) { s.People = append(s.People, Owner("ME", "h")) },
 		"can be look":                  func(s *SignIn) { s.Groups[1].May = "fly" },
 	} {

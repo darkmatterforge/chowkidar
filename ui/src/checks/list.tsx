@@ -68,7 +68,7 @@ export function CheckList(): JSX.Element {
       <div class="panel nothing">
         <p>Nothing is watched yet. The first check can cover every container you have.</p>
         <a class="button main" {...link('/settings/checks/new')}>
-          Add a check
+          Add check
         </a>
       </div>
     );

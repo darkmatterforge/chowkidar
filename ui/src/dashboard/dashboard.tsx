@@ -121,7 +121,7 @@ export function Dashboard(): JSX.Element {
             <p>These are the apps Chowkidar found. Add a check to have them watched and fixed.</p>
           </div>
           <a class="button main" {...link('/settings/checks/new')}>
-            Add a check
+            Add check
           </a>
         </div>
       )}
@@ -292,7 +292,7 @@ function Empty(): JSX.Element {
             Hosts
           </a>
           <a class="button main" {...link('/settings/checks/new')}>
-            Add a check
+            Add check
           </a>
         </div>
       )}
