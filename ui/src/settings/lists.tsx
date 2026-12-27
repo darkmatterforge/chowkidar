@@ -1,12 +1,13 @@
 // The pages that hold a list: hosts, agents, registries, windows, logins and scripts.
 // Each is a list of cards, and a form that both makes a new one and changes an old one.
 
+import type { JSX } from 'preact';
 import type { Agent, Host, Login, Registry, Script, Settings, Trial, Window } from '../api/types';
 import { api } from '../api/client';
-import { apps, clock, lost, now, sent, trouble } from '../lib/live';
-import { newID } from '../lib/settings';
+import { alerts, apps, clock, lookSoon, lost, now, sent, trouble } from '../lib/live';
+import { loadSettings, newID } from '../lib/settings';
 import { DAY, HOUR, plural } from '../lib/time';
-import { options } from '../parts/controls';
+import { attempt, options } from '../parts/controls';
 import { agentOptions, PLACE_SECRET } from './fields';
 import { Cards, type Block, type Row } from './rows';
 import { SERVICES } from './services';
@@ -16,6 +17,7 @@ import { Templates } from './templates';
 export interface Card {
   id: string;
   title: string;
+  badge?: JSX.Element | null;
   text: string;
   note: string;
   on: boolean;
@@ -35,11 +37,24 @@ export interface List<T extends { id: string }> {
   test?: { label: string; run: (item: T) => Promise<Trial>; good: (t: Trial) => string };
   /** For a window: a button that turns it on or off at once. */
   flip?: (item: T) => void;
+  /** One more button on a card, for as long as it makes sense. */
+  more?: (item: T) => { label: string; press: () => void } | null;
 }
 
 const facts = (t: Trial) => (t.facts ?? []).map((f) => (f.name === 'Apps' ? plural(Number(f.value), 'app') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
 
-const BY = options({ socket: 'Local socket', tls: 'TCP with TLS', tcp: 'TCP without TLS' });
+/** Two letters on a colour, to know a choice by. */
+const Letters = (p: { text: string; colour: string }) => <span class="service" style={{ background: p.colour }} aria-hidden="true">{p.text}</span>;
+
+const KIND = [
+  { value: '', title: 'Docker', text: 'One server and its containers', badge: <Letters text="DO" colour="#2478C7" /> },
+  { value: 'kubernetes', title: 'Kubernetes', text: 'A cluster and its apps', badge: <Letters text="K8" colour="#4A5BC4" /> },
+];
+const BY = [
+  { value: 'socket', title: 'Socket', text: 'Docker on the same server', badge: <Letters text="SK" colour="#2478C7" /> },
+  { value: 'tls', title: 'TCP with TLS', text: 'Another server, with certificates', badge: <Letters text="TL" colour="#3A7D44" /> },
+  { value: 'tcp', title: 'TCP without TLS', text: 'A socket proxy', badge: <Letters text="TC" colour="#6B7F95" /> },
+];
 const bySocket = (h: Host) => h.address.startsWith('/') || h.address.startsWith('unix:') || h.address.startsWith('npipe:');
 const connectBy = (h: Host) => (bySocket(h) ? 'socket' : h.ca || h.cert || h.address.startsWith('https:') || h.skipVerify ? 'tls' : 'tcp');
 
@@ -92,34 +107,35 @@ const hosts: List<HostForm> = {
         rows: [
           { kind: 'text', label: 'Name', value: h.name, placeholder: 'For example Tower', set: (v) => set((x) => (x.name = v)) },
           {
-            kind: 'pick', label: 'What it is', value: h.kind, options: options({ '': 'Docker', kubernetes: 'Kubernetes' }),
-            set: (v) => set((x) => {
+            kind: 'wide', label: 'What it is', body: () => <Cards label="What it is" value={h.kind} options={KIND} pick={(v) => set((x) => {
               const k8s = v === 'kubernetes';
               Object.assign(x, { kind: v, by: undefined, address: k8s ? 'https://' : 'tcp://', ca: '', cert: '', key: '', token: '', skipVerify: false, handsOff: k8s, takeOver: false, lookEvery: k8s ? '30s' : '10s', lookTimeout: k8s ? '15s' : '5s' });
-            }),
+            })} />,
           },
           ...(h.kind ? cluster(h, set) : ([{
-            kind: 'pick', label: 'Connect by', value: by, options: BY, hint: 'A socket proxy is TCP without TLS',
-            set: (v) => set((x) => {
+            kind: 'wide', label: 'Connect by', body: () => <Cards label="Connect by" value={by} options={BY} pick={(v) => set((x) => {
               x.by = v;
               x.address = v === 'socket' ? '/var/run/docker.sock' : bySocket(x) ? 'tcp://' : x.address;
               if (v !== 'tls') Object.assign(x, { ca: '', cert: '', key: '', skipVerify: false });
-            }),
+            })} />,
           },
           { kind: 'text', label: 'Address', value: h.address, placeholder: by === 'tls' ? 'tcp://edge:2376' : 'tcp://socket-proxy:2375', set: (v) => set((x) => (x.address = v.trim())) },
           ...(by === 'tls' ? pasted(h, set, ['ca', 'cert', 'key']) : []),
           ...(by === 'tls' ? [{ kind: 'switch', label: 'Skip the certificate check', hint: 'Only for testing', value: h.skipVerify, set: (v) => set((x) => (x.skipVerify = v)) } as Row] : []),
           ] as Row[])),
+          { kind: 'many', label: 'Tell these agents', hint: 'When it goes offline, and when it’s back', none: 'Whoever its checks tell', value: h.tell ?? [], options: agentOptions(s), set: (v) => set((x) => (x.tell = v)) },
           { kind: 'switch', label: 'Watch this host', value: !h.off, set: (v) => set((x) => (x.off = !v)) },
-          { kind: 'length', label: 'Look at its apps every', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
-          { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, set: (v) => set((x) => (x.lookTimeout = v)) },
         ],
       },
+      { title: 'How often it looks', folded: true, rows: [
+          { kind: 'length', label: 'Look at its apps every', value: h.lookEvery, set: (v) => set((x) => (x.lookEvery = v)) },
+          { kind: 'length', label: 'Wait for an answer for', value: h.lookTimeout, set: (v) => set((x) => (x.lookTimeout = v)) },
+      ] },
       {
-        title: 'When it can’t be reached',
+        title: 'Messages when it can’t be reached',
+        folded: true,
         rows: [
           { kind: 'length', label: 'Call it offline after', hint: 'Avoids a message for a short blip', value: h.offlineAfter, set: (v) => set((x) => (x.offlineAfter = v)) },
-          { kind: 'many', label: 'Tell', hint: 'When it goes offline, and when it’s back', none: 'Whoever its checks tell', value: h.tell ?? [], options: agentOptions(s), set: (v) => set((x) => (x.tell = v)) },
           { kind: 'text', label: 'Message when it goes offline', value: h.downText, placeholder: '{{.HostName}} has gone offline', set: (v) => set((x) => (x.downText = v)) },
           { kind: 'text', label: 'Message when it’s back', value: h.backText, placeholder: '{{.HostName}} is back', set: (v) => set((x) => (x.backText = v)) },
         ],
@@ -139,6 +155,11 @@ function pauseEnd(kind: string): Date {
   return new Date(t.getTime() + ({ hour: HOUR, day: DAY, week: 7 * DAY }[kind] ?? HOUR));
 }
 
+const Badge = ({ service }: { service: string }) => {
+  const s = SERVICES[service];
+  return s ? <Letters text={s.badge} colour={s.colour} /> : null;
+};
+
 const pausedNow = (a: Agent) => day(a.pausedUntil) > Date.now();
 
 const agents: List<Agent> = {
@@ -155,9 +176,11 @@ const agents: List<Agent> = {
     s.messages.startTell = only(s.messages.startTell);
   },
   fresh: (s) => ({ id: newID(), name: '', service: 'telegram', details: {}, off: false, everyCheck: !(s.agents ?? []).length, level: '', burstLimit: 0, burstWindow: '5m', dailyLimit: 0, dropQuietly: false, pauseOnFull: true, pausedUntil: null, wording: null }),
+  more: (a) => (pausedNow(a) || trouble.value[a.id]?.startsWith('Paused') ? { label: 'Resume', press: () => attempt(async () => { alerts.value = await api.pauseAgent(a.id, null); await loadSettings(); }, `${a.name} can send again.`).then(lookSoon) } : null),
   card: (a, s) => {
+    const n = sent.value[a.id] ?? 0, usage = a.dailyLimit ? `${n} of ${plural(a.dailyLimit, 'message')} in the last day` : `${plural(n, 'message')} in the last day, no limit`;
     const used = (s.checks ?? []).filter((c) => c.tell?.includes(a.id)).length, service = SERVICES[a.service]?.name ?? a.service;
-    return { id: a.id, title: a.name, text: `${service}, used by ${a.everyCheck ? 'every check' : plural(used, 'check')}`, note: a.off ? 'Turned off' : (trouble.value[a.id] ?? (pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : `${plural(sent.value[a.id] ?? 0, 'message')} in the last day`)), on: !a.off && !trouble.value[a.id] && !pausedNow(a) };
+    return { id: a.id, title: a.name, badge: <Badge service={a.service} />, text: `${service}, used by ${a.everyCheck ? 'every check' : plural(used, 'check')}`, note: a.off ? 'Turned off' : (trouble.value[a.id] ?? (pausedNow(a) ? `Paused until ${clock.value.when(day(a.pausedUntil), now.value)}` : usage)), on: !a.off && !trouble.value[a.id] && !pausedNow(a) };
   },
   form: (a, set, _, isNew) => {
     const service = SERVICES[a.service];
@@ -173,7 +196,7 @@ const agents: List<Agent> = {
       {
         tab: 'Setup',
         rows: [
-          ...(isNew || !service ? [{ kind: 'wide', label: 'Service', hint: service ? '' : 'The one it had is no longer there, so pick another', body: () => <Cards label="Service" value={a.service} options={Object.entries(SERVICES).map(([value, x]) => ({ value, title: x.name, text: x.about }))} pick={(v) => set((x) => { x.service = v; x.details = {}; })} /> } as Row] : []),
+          ...(isNew || !service ? [{ kind: 'wide', label: 'Service', hint: service ? '' : 'The one it had is no longer there, so pick another', body: () => <Cards label="Service" value={a.service} options={Object.entries(SERVICES).map(([value, x]) => ({ value, title: x.name, text: x.about, badge: <Badge service={value} /> }))} pick={(v) => set((x) => { x.service = v; x.details = {}; })} /> } as Row] : []),
           { kind: 'text', label: 'Name', value: a.name, placeholder: `For example ${service?.name ?? 'Telegram'} – me`, set: (v) => set((x) => (x.name = v)) },
           ...fields,
           { kind: 'switch', label: 'Turned on', value: !a.off, set: (v) => set((x) => (x.off = !v)) },

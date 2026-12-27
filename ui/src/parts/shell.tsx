@@ -41,9 +41,11 @@ export function Shell(p: { page: 'dashboard' | 'settings'; children: ComponentCh
         <button type="button" class="tool" aria-label="Switch light or dark" onClick={flipTheme}>
           <Theme />
         </button>
-        <a class="tool" aria-label="Settings" title="Settings" aria-current={p.page === 'settings' ? 'page' : undefined} {...link('/settings')}>
-          <Cog />
-        </a>
+        {p.page !== 'settings' && (
+          <a class="tool" aria-label="Settings" title="Settings" {...link('/settings')}>
+            <Cog />
+          </a>
+        )}
         {!hello.value?.open && (
           <button type="button" class="tool" aria-label="Sign out" title="Sign out" onClick={signOut}>
             <Leave />
@@ -108,6 +110,9 @@ function Alerts(p: { close: () => void }): JSX.Element {
             Mark all as read
           </button>
         )}
+        <button type="button" class="tool" aria-label="Close alerts" title="Close" onClick={p.close}>
+          <Cross />
+        </button>
       </div>
       {!list.length && <p class="mute">Nothing needs you.</p>}
       {list.map((a) => (

@@ -29,6 +29,7 @@ export interface UpdateInfo {
   approved: string;
   past: Change[] | null;
   keeper: string; // the tool that would undo an update
+  database: boolean; // its data may not survive going back
   fixed: boolean; // it can't be updated from here
 }
 
@@ -109,6 +110,7 @@ export interface Alert {
 
 export interface Hello {
   version: string;
+  newer: { version: string; at: string } | null; // a later release
   signedIn: boolean;
   first: boolean;
   open: boolean;
@@ -202,7 +204,7 @@ export interface Check {
   paused: boolean;
   group: string;
   hosts: string[] | null;
-  match: { names: string[] | null; label: string; env: string };
+  match: { names: string[] | null; label: string; env: string; rest: boolean };
   healthScript: string;
   memoryBelow: number; // percent; 0: any
   action: string;

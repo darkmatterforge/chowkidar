@@ -22,6 +22,7 @@
 
 .dash-tools {
   display: flex;
+  margin-left: auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
@@ -35,73 +36,76 @@
 }
 
 .states {
-  display: flex;
-  flex-wrap: wrap;
-  margin-left: -14px;
+  display: grid;
+  flex: 1 1 100%;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 14px;
 }
 
+/* One number: a card with its colour along the top edge */
 .states button {
-  padding: 11px 16px 10px 14px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  text-align: left;
+  --mark: var(--up);
+  --ink: var(--mark);
+  position: relative;
+  min-width: 0;
+  padding: 19px 8px 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
 }
 
-.states button:hover,
+.states button::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--mark);
+}
+
+.states button:hover {
+  border-color: var(--line-2);
+}
+
 .states button[aria-pressed='true'] {
-  background: var(--panel-2);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
 }
 
 .states .number {
   display: block;
-  font-size: 30px;
+  color: var(--ink);
+  font-size: 34px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.05;
 }
 
 .states .name {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 7px;
+  display: block;
+  margin-top: 6px;
+  color: var(--mute);
   font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 700;
 }
 
-.states .name::before {
-  content: '';
-  width: 4px;
-  height: 12px;
-  background: var(--text);
+.states .down {
+  --mark: var(--down);
+  --ink: var(--down-text);
+}
+.states .warn {
+  --mark: var(--warn);
+}
+.states .ok {
+  --mark: var(--ok);
+  --ink: var(--ok-text);
+}
+.states .none {
+  --mark: var(--none);
+  --ink: var(--mute);
 }
 
-.states .down .name::before {
-  background: var(--down);
-}
-.states .warn .name::before {
-  background: var(--warn);
-}
-.states .ok .name::before {
-  background: var(--ok);
-}
-.states .none .name::before {
-  background: var(--none);
-}
-.states .up .name::before {
-  background: var(--up);
-}
-
-.states .down .number {
-  color: var(--down-text);
-}
-.states .warn .number {
-  color: var(--warn);
-}
-.states .up .number {
-  color: var(--up);
-}
 .states button.zero .number {
   color: var(--mute);
 }
@@ -853,7 +857,7 @@ p.nothing {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px;
   padding-bottom: 14px;
 }
@@ -861,8 +865,8 @@ p.nothing {
 .grid button {
   display: flex;
   flex-direction: column;
-  min-height: 104px;
-  padding: 9px 10px;
+  gap: 5px;
+  padding: 7px 9px 8px;
   border: 2px solid transparent;
   border-radius: 6px;
   background: var(--panel-2);
@@ -882,11 +886,22 @@ p.nothing {
   overflow-wrap: anywhere;
 }
 
-.grid .big {
+.grid .foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
   margin-top: auto;
-  font-size: 22px;
+}
+
+.grid .big {
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.3;
+}
+
+.text-button.all {
+  display: block;
+  margin: 0 0 4px auto;
 }
 
 .rest {
@@ -1315,25 +1330,22 @@ tbody th {
   }
 
   .states {
-    display: grid;
-    grid-auto-columns: 1fr;
-    grid-auto-flow: column;
-    width: calc(100% + 12px);
-    margin: 0 -6px;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: row;
+    gap: 8px;
   }
 
   .states button {
-    padding: 8px 2px;
-    text-align: center;
+    padding: 13px 4px 9px;
+  }
+
+  .states .number {
+    font-size: 25px;
   }
 
   .states .name {
-    justify-content: center;
+    margin-top: 2px;
     font-size: 12px;
-  }
-
-  .states .name::before {
-    display: none;
   }
 
   .dash-tools {

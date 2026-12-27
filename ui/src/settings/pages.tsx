@@ -9,7 +9,7 @@ import { change, edit, saved } from '../lib/settings';
 import { ago, fromSpan, sayLength } from '../lib/time';
 import { PERIODS } from '../lib/uptime';
 import { attempt, confirm, copy, options } from '../parts/controls';
-import { agentOptions, LEVELS, PLACE_SECRET, savedSettings, WEEKDAYS, ZONES } from './fields';
+import { agentOptions, LEVELS, PLACE_SECRET, savedSettings, WEEKDAYS, zoneRow, ZONES } from './fields';
 import { Keys } from './keys';
 import { openPassword } from './password';
 import { Cards, type Block, type Row } from './rows';
@@ -54,7 +54,8 @@ function updates(s: Settings): Block[] {
         ...day,
         u.install === 'cron'
           ? { kind: 'text', label: 'Cron schedule', hint: 'Minute, hour, day, month, weekday', value: u.cron, set: (v) => set((x) => (x.cron = v)) }
-          : { kind: 'text', type: 'time', label: 'At', hint: `In ${s.server.scheduleZone.replaceAll('_', ' ')} time`, value: u.at, set: (v) => set((x) => (x.at = v)) },
+          : { kind: 'text', type: 'time', label: 'At', value: u.at, set: (v) => set((x) => (x.at = v)) },
+        zoneRow(s),
         { kind: 'switch', label: 'Update databases too', hint: 'Off unless you turn it on. Going back isn’t always safe, so a copy of the data is taken first', value: u.databases, set: (v) => set((x) => (x.databases = v)) },
         { kind: 'pick', label: 'Big version jumps, like 4 to 5', value: u.major ? 'too' : 'wait', options: options({ wait: 'Wait for my OK', too: 'Install them too' }), set: (v) => set((x) => (x.major = v === 'too')) },
         { kind: 'switch', label: 'Go back if the new one isn’t healthy', hint: 'The old one is kept until the new one is healthy', value: !u.keepBroken, set: (v) => set((x) => (x.keepBroken = !v)) },
@@ -79,6 +80,7 @@ export function messages(s: Settings): Block[] {
           : []),
         { kind: 'switch', label: 'Daily summary', hint: 'Uptime, problems and image updates', value: m.summary, set: (v) => set((x) => (x.summary = v)) },
         ...(m.summary ? [{ kind: 'text', type: 'time', label: 'Summary at', value: m.summaryAt, set: (v) => set((x) => (x.summaryAt = v)) } as Row] : []),
+        ...(m.quiet || m.summary ? [zoneRow(s)] : []),
         { kind: 'pick', label: 'If several things fail together', value: m.separate ? 'each' : 'one', options: options({ one: 'Send one message for all of them', each: 'Send one for each' }), set: (v) => set((x) => (x.separate = v === 'each')) },
         { kind: 'length', label: 'Wait before the first message', hint: 'A blip that fixes itself stays quiet', value: m.waitFirst, none: 'No wait', set: (v) => set((x) => (x.waitFirst = v)) },
         { kind: 'length', label: 'Remind me while it’s still broken, every', value: m.remindEvery, none: 'Never', set: (v) => set((x) => (x.remindEvery = v)) },
@@ -195,7 +197,7 @@ function advanced(s: Settings): Block[] {
         { kind: 'text', type: 'url', label: 'Web address', hint: 'Used for the links in messages', value: v.webAddress, placeholder: 'https://chowkidar.example.com', set: (x) => set((y) => (y.webAddress = x.trim())) },
         { kind: 'button', label: 'Find the web address for me', hint: `It is ${location.origin} here`, button: 'Use this one', disabled: v.webAddress === location.origin, press: () => set((y) => (y.webAddress = location.origin)) },
         { kind: 'text', label: 'Name in messages', value: v.name, placeholder: 'Tower', set: (x) => set((y) => (y.name = x)) },
-        { kind: 'pick', label: 'Time zone for schedules', value: v.scheduleZone, options: ZONES, set: (x) => set((y) => (y.scheduleZone = x)) },
+        zoneRow(s),
         { kind: 'length', label: 'Give up on a web request after', value: v.webTimeout, set: (x) => set((y) => (y.webTimeout = x)) },
         { kind: 'count', label: 'Open connections kept ready', value: v.idleConns, min: 1, set: (x) => set((y) => (y.idleConns = x)) },
         { kind: 'count', label: 'Kept ready for each address', value: v.idlePerHost, min: 1, set: (x) => set((y) => (y.idlePerHost = x)) },

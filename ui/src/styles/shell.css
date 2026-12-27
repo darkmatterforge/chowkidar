@@ -59,7 +59,7 @@
 .tool:hover:enabled,
 a.tool:hover,
 .quiet-link:hover,
-.tool[aria-current] {
+.tool[aria-expanded='true'] {
   background: var(--panel-2);
 }
 
@@ -86,7 +86,7 @@ a.tool:hover,
   z-index: 12;
   width: min(400px, calc(100% - 28px));
   max-height: 70vh;
-  padding: 14px 16px 8px;
+  padding: 6px 8px 8px 16px;
   overflow: auto;
   border: 1px solid var(--line-2);
   border-radius: 8px;
@@ -95,6 +95,7 @@ a.tool:hover,
 }
 
 .alerts h2 {
+  flex: 1;
   font-size: 18px;
 }
 

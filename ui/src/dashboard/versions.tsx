@@ -31,8 +31,6 @@ const goBack = async (app: App, n: number, to: string) => {
   }
 };
 
-const isDatabase = (image: string) => /postgres|postgis|timescale|mysql|mariadb|mongo|redis|valkey|influx|clickhouse|elastic|opensearch/.test(image);
-
 /** The line under an app's name: what it runs, and the one thing to do about it. */
 export function VersionBar({ app }: { app: App }): JSX.Element {
   const u = app.update, runs = shortImage(app.image), bad = worse(app);
@@ -52,7 +50,7 @@ export function VersionBar({ app }: { app: App }): JSX.Element {
   if (to && u?.fixed) return bar('', `${shortImage(to)} is available. You’re on ${runs}`, 'Chowkidar may not change this app, so update it where it’s set up.');
   if (to && u?.keeper) {
     const anyway = async () => {
-      if (await confirm({ title: `Install ${shortImage(to)} anyway?`, text: `${u.keeper} sets the version of ${app.name}, so it may put the old one back.`, yes: 'Install it', red: false })) await install(app, to);
+      if (await confirm({ title: `Install ${shortImage(to)} anyway?`, text: `${u.keeper} sets the version of ${app.name}, so it may put the old one back.`, yes: 'Install it', red: false })) await install(app, to, true);
     };
     return bar('blue', `${shortImage(to)} is available. You’re on ${runs}`, `${u.keeper} sets its version, so change it there.`, <button type="button" class="button" onClick={anyway}>Install anyway</button>);
   }
@@ -60,8 +58,8 @@ export function VersionBar({ app }: { app: App }): JSX.Element {
     return bar('blue', shortImage(u.new) === runs ? `A newer ${runs} is available` : `${shortImage(u.new)} is available. You’re on ${runs}`, 'It goes back by itself if the new one isn’t healthy.', <button type="button" class="button blue" onClick={() => install(app, u.new)}>{updateWord(app)}</button>);
   if (u?.bigger) {
     const big = async () => {
-      const text = isDatabase(app.image) ? 'A database can’t always go back once a big version has touched its data. A copy of the data is taken first.' : 'Big versions can change how things work. Read its release notes first.';
-      if (await confirm({ title: `Install ${shortImage(u.bigger)}?`, text, yes: 'Install it', red: false })) await install(app, u.bigger);
+      const text = u.database ? 'A database can’t always go back once a big version has touched its data. A copy of the data is taken first.' : 'Big versions can change how things work. Read its release notes first.';
+      if (await confirm({ title: `Install ${shortImage(u.bigger)}?`, text, yes: 'Install it', red: false })) await install(app, u.bigger, true);
     };
     return bar('blue', `${shortImage(u.bigger)} is available. You’re on ${runs}`, 'A big version, so it waits for you.', <button type="button" class="button blue" onClick={big}>Install it</button>);
   }

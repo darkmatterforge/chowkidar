@@ -1,3 +1,4 @@
+import { shortIn } from '../lib/words';
 import { expect, it } from 'vitest';
 import type { App } from '../api/types';
 import { byTokens, byWords, countFacets, facetsOf, group } from './pick';
@@ -26,6 +27,12 @@ it('counts what each value would leave', () => {
   expect(rows.find((r) => r.facet === 'Host')!.rows).toEqual([{ value: 'edge', count: 1, on: false }]);
   expect(rows.find((r) => r.facet === 'Group')!.rows.map((r) => [r.value, r.count, r.on])).toEqual([['Network', 1, true], ['Media', 3, false]]);
   expect(countFacets(list, [], facets).find((r) => r.facet === 'Label')!.rows.map((r) => r.value)).toEqual(['team=tv']);
+});
+
+it('drops the namespace only inside its own group', () => {
+  expect(shortIn('media/plex', 'media')).toBe('plex');
+  expect(shortIn('media/plex', 'Films')).toBe('media/plex');
+  expect(shortIn('media', 'media')).toBe('media');
 });
 
 it('puts trouble first', () => {

@@ -6,6 +6,9 @@ import type { Saved, Settings } from '../api/types';
 import { checkNames, hostNames, look } from './live';
 import { wantedTheme } from './screen';
 
+/** The time zone of this browser. */
+export const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const saved = signal<Saved | null>(null);
 /** The settings as they are being changed on the page. */
 export const draft = signal<Settings | null>(null);
@@ -27,6 +30,8 @@ function take(s: Saved, keepDraft: boolean): void {
 export async function loadSettings(): Promise<void> {
   const keep = dirty.value;
   take(await api.settings(), keep);
+  // schedules follow the clock of the first person who looks, until a zone is chosen
+  if (!saved.value!.settings.server.scheduleZone) await change((s) => (s.server.scheduleZone = HERE)).catch(() => undefined);
 }
 
 /** Changes the draft. The change gets its own copy, so nothing else sees half of it. */

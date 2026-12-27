@@ -17,6 +17,8 @@ export interface ServiceField {
 export interface Service {
   name: string;
   about: string;
+  badge: string; // two letters on its own colour, to know it by
+  colour: string;
   edits: boolean; // it can change a message that was sent
   fields: ServiceField[];
 }
@@ -27,7 +29,7 @@ const SOUNDS = list([['', 'Pushover’s own'], ['pushover', 'Pushover'], ['bike'
 
 export const SERVICES: Record<string, Service> = {
   telegram: {
-    name: 'Telegram',
+    name: 'Telegram', badge: 'TG', colour: '#26A5E4',
     about: 'A bot that writes to a chat',
     edits: true,
     fields: [
@@ -38,9 +40,9 @@ export const SERVICES: Record<string, Service> = {
       { name: 'buttons', label: 'Restart right from the chat', hint: 'Anyone in the chat can press the button. Use a bot that nothing else listens to', yes: true },
     ],
   },
-  discord: { name: 'Discord', about: 'A channel’s webhook', edits: true, fields: [{ name: 'webhookurl', label: 'Webhook address', secret: true, hint: 'Channel settings, Integrations, Webhooks' }] },
+  discord: { name: 'Discord', badge: 'DC', colour: '#5865F2', about: 'A channel’s webhook', edits: true, fields: [{ name: 'webhookurl', label: 'Webhook address', secret: true, hint: 'Channel settings, Integrations, Webhooks' }] },
   slack: {
-    name: 'Slack',
+    name: 'Slack', badge: 'SL', colour: '#4A154B',
     about: 'An incoming webhook',
     edits: false,
     fields: [
@@ -51,7 +53,7 @@ export const SERVICES: Record<string, Service> = {
     ],
   },
   mailto: {
-    name: 'Email',
+    name: 'Email', badge: 'EM', colour: '#D23B2E',
     about: 'Through your mail server',
     edits: false,
     fields: [
@@ -74,7 +76,7 @@ export const SERVICES: Record<string, Service> = {
     ],
   },
   ntfy: {
-    name: 'ntfy',
+    name: 'ntfy', badge: 'NT', colour: '#317E93',
     about: 'ntfy.sh, or your own',
     edits: false,
     fields: [
@@ -89,7 +91,7 @@ export const SERVICES: Record<string, Service> = {
     ],
   },
   pover: {
-    name: 'Pushover',
+    name: 'Pushover', badge: 'PO', colour: '#2478C7',
     about: 'The Pushover app',
     edits: false,
     fields: [
@@ -103,7 +105,7 @@ export const SERVICES: Record<string, Service> = {
     ],
   },
   gotify: {
-    name: 'Gotify',
+    name: 'Gotify', badge: 'GO', colour: '#3A7D44',
     about: 'Your own Gotify server',
     edits: false,
     fields: [
@@ -111,5 +113,5 @@ export const SERVICES: Record<string, Service> = {
       { name: 'token', label: 'App token', secret: true, hint: 'Make an application in Gotify and copy its token' },
     ],
   },
-  webhook: { name: 'Webhook', about: 'JSON to any address', edits: false, fields: [{ name: 'url', label: 'Address', secret: true, placeholder: 'https://hooks.example.com/chowkidar' }] },
+  webhook: { name: 'Webhook', badge: 'WH', colour: '#6B7F95', about: 'JSON to any address', edits: false, fields: [{ name: 'url', label: 'Address', secret: true, placeholder: 'https://hooks.example.com/chowkidar' }] },
 };

@@ -2,9 +2,18 @@
 
 import type { Settings } from '../api/types';
 import { options, type Option } from '../parts/controls';
-import { saved } from '../lib/settings';
+import { edit, HERE, saved } from '../lib/settings';
+import { Clock } from '../lib/time';
+import type { Row } from './rows';
 
-export const ZONES: Option[] = ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')].map((z) => ({ value: z, label: z.replaceAll('_', ' ') }));
+/** Every time zone there is, with this browser's own on top. */
+export const ZONES: Option[] = [...new Set([HERE, 'UTC', ...Intl.supportedValuesOf('timeZone')])].map((z) => ({ value: z, label: z.replaceAll('_', ' ') + (z === HERE ? ', where you are' : '') }));
+
+/** The zone all schedules are in, wherever a time is set. */
+export const zoneRow = (s: Settings): Row => {
+  const zone = s.server.scheduleZone || 'UTC';
+  return { kind: 'pick', label: 'Time zone', hint: `For every schedule. It’s ${new Clock(zone).time(Date.now())} there now`, value: zone, options: ZONES, set: (v) => edit((x) => (x.server.scheduleZone = v)) };
+};
 
 export const agentOptions = (s: Settings): Option[] => (s.agents ?? []).map((a) => ({ value: a.id, label: a.name || 'No name yet' }));
 

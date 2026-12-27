@@ -21,9 +21,9 @@ import { FIX, HEALTH, OWN } from './templates';
 type Set = (f: (c: Check) => void) => void;
 
 function fresh(s: Settings): Check {
-  const n = s.newChecks, wanted = new URLSearchParams(location.search).get('for');
+  const n = s.newChecks, asked = new URLSearchParams(location.search), wanted = asked.get('for'), rest = asked.get('rest');
   return {
-    id: newID(), name: wanted ?? '', kind: '', off: false, paused: false, group: '', hosts: null, match: { names: wanted ? [wanted] : [], label: '', env: '' }, healthScript: '', memoryBelow: 0, action: 'restart', script: '',
+    id: newID(), name: wanted ?? (rest ? `Everything else on ${hostName(rest)}` : ''), kind: '', off: false, paused: false, group: '', hosts: rest ? [rest] : null, match: { names: wanted ? [wanted] : [], label: '', env: '', rest: !!rest }, healthScript: '', memoryBelow: 0, action: rest ? '' : 'restart', script: '',
     fixApp: { host: '', name: '' }, tell: [], every: n.every, badChecks: n.badChecks, goodChecks: n.goodChecks, maxTries: n.maxTries, giveUpAfter: '0s', wait: n.wait, timeout: n.timeout, forgetAfter: n.forgetAfter, stuckAfter: '5m0s', startStopped: false,
     target: { address: '', port: '', method: '', login: '', tls: '', skipVerify: false, database: '', query: '', record: '', server: '', script: '', expect: null },
   };
@@ -184,7 +184,7 @@ const groupNames = () => [...new Set(apps.value.map((a) => a.group).filter(Boole
 
 /** Which containers, and what healthy means for them. */
 function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Element {
-  const m = c.match, [by, setBy] = useState(m.label && !m.names?.length ? 'label' : m.env && !m.names?.length ? 'env' : 'names');
+  const m = c.match, [by, setBy] = useState(m.rest ? 'rest' : m.label && !m.names?.length ? 'label' : m.env && !m.names?.length ? 'env' : 'names');
   const boxes = by === 'all' ? ['names', 'label', 'env'] : [by];
   const names = (m.names ?? []).join(', ');
   const [typed, setTyped] = useState(names); // a trailing comma must survive typing
@@ -198,10 +198,10 @@ function Containers({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Ele
             <Select
               id={id}
               value={by}
-              options={options({ names: 'Container name', label: 'Label', env: 'Environment variable', all: 'All of these together' })}
+              options={options({ names: 'Container name', label: 'Label', env: 'Environment variable', all: 'All of these together', rest: 'Whatever no other check covers' })}
               pick={(v) => {
                 setBy(v);
-                if (v !== 'all') set((x) => (x.match = { names: v === 'names' ? x.match.names : [], label: v === 'label' ? x.match.label : '', env: v === 'env' ? x.match.env : '' }));
+                set((x) => (x.match = v === 'all' ? { ...x.match, rest: false } : { names: v === 'names' ? x.match.names : [], label: v === 'label' ? x.match.label : '', env: v === 'env' ? x.match.env : '', rest: v === 'rest' }));
               }}
             />
           )}
@@ -396,7 +396,7 @@ function Tell({ c, set, s }: { c: Check; set: Set; s: Settings }): JSX.Element {
 function plain(c: Check, kind: Kind, s: Settings): string {
   const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? ''));
   const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
-  const names = c.match.names ?? [], what = kind.key ? kind.what(c.target) : names.length ? `every container with ${names.length > 1 ? and(names).replace(/ and ([^ ]+)$/, ' or $1') : names[0]} in its name` : c.match.label || c.match.env ? `every container with ${c.match.label || c.match.env}` : 'nothing yet';
+  const names = c.match.names ?? [], what = kind.key ? kind.what(c.target) : c.match.rest ? 'every app no other check covers' : names.length ? `every container with ${names.length > 1 ? and(names).replace(/ and ([^ ]+)$/, ' or $1') : names[0]} in its name` : c.match.label || c.match.env ? `every container with ${c.match.label || c.match.env}` : 'nothing yet';
   const good = kind.key ? kind.rules.filter((r) => r.key in (c.target.expect ?? {})).map((r) => low(r.label) + (r.value === undefined ? '' : ` ${c.target.expect![r.key]}`)) : [c.healthScript ? 'your script says so' : 'Docker says so', ...(c.startStopped ? ['it is running'] : []), ...(c.memoryBelow ? [`it uses less than ${c.memoryBelow}% of its memory`] : [])];
   const told = (s.agents ?? []).filter((a) => a.everyCheck || c.tell?.includes(a.id)).map((a) => a.name);
   const act = { '': '', restart: `restart ${kind.key ? c.fixApp.name || 'a container' : 'it'}`, start: 'start it', stop: 'stop it', script: 'run your script' }[c.action] ?? '';

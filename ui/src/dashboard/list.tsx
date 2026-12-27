@@ -4,12 +4,13 @@ import type { JSX } from 'preact';
 import { signal } from '@preact/signals';
 import { api } from '../api/client';
 import type { App } from '../api/types';
-import { activity, checkNames, hostName, look, lookSoon } from '../lib/live';
+import { activity, checkNames, hostName, look, lookSoon, watchOnly } from '../lib/live';
 import { brief, plural } from '../lib/time';
 import { percentUp, sayPercent, strip, together } from '../lib/uptime';
-import { isBad, isHost, isUnwatched, kindOf, nameIn, OUTSIDE, shortImage, stateWord, toneOf } from '../lib/words';
-import { attempt, Select, Strip } from '../parts/controls';
+import { isBad, isHost, isUnwatched, kindOf, nameIn, OUTSIDE, shortImage, shortIn, stateWord, toneOf } from '../lib/words';
+import { attempt, confirm, Select, Strip } from '../parts/controls';
 import { Turn } from '../parts/icons';
+import { link } from '../lib/router';
 import { saved } from '../lib/settings';
 import { group } from './pick';
 import { Filters, GROUPS, Search } from './search';
@@ -21,10 +22,15 @@ import { Cursor } from './timeline';
 const rest = signal<Record<string, boolean>>({});
 
 const groupName = (a: App) => (by.value === 'host' ? hostName(a.host) : by.value === 'type' ? kindOf(a).many : a.group || kindOf(a).many);
+/** With more apps than this, groups where all is well start closed, or the page never ends. */
+const MANY = 40;
+const many = () => apps.value.length > MANY;
+
 const weight = (a: App) => (hurt(a) ? 10 : flagged(a) ? 1 : 0);
 
 export function List(): JSX.Element {
   const groups = group(shown.value, groupName, by.value === 'host' ? hosts.value.map(hostName) : (saved.value?.settings.groups.order ?? []), weight);
+  const closed = groups.some((g) => !isOpen(g.name, g.apps));
   return (
     <section class="list" aria-label="Apps">
       <div class="desk row">
@@ -48,6 +54,7 @@ export function List(): JSX.Element {
         </div>
       )}
       {activeState.value === 'Updates' && !back.value && <UpdateAll />}
+      {activeState.value === 'Not checked' && !back.value && <CheckAll />}
       {!groups.length && (
         <div class="nothing">
           <p class="mute">
@@ -59,6 +66,11 @@ export function List(): JSX.Element {
             Clear search and filters
           </button>
         </div>
+      )}
+      {groups.length > 1 && (
+        <button type="button" class="text-button all" onClick={() => (opened.value = Object.fromEntries(groups.map((g) => [g.name, closed])))}>
+          {closed ? 'Open all groups' : 'Close all groups'}
+        </button>
       )}
       {groups.map((g) => (
         <Group key={g.name} name={g.name} apps={g.apps} />
@@ -77,12 +89,17 @@ function groupNote(list: App[]): { text: string; tone: string } {
   return { text: idle === list.length ? 'Not checked' : `${list.length - idle} healthy`, tone: 'quiet' };
 }
 
+function isOpen(name: string, list: App[]): boolean {
+  const l = look.value;
+  return opened.value[name] ?? (list.some(hurt) || narrowed.value || l.openHealthy || (l.graph === 'grid' && !many()));
+}
+
 function Group(p: { name: string; apps: App[] }): JSX.Element {
   const graph = look.value.graph, red = p.apps.some(hurt), note = groupNote(p.apps);
-  const open = opened.value[p.name] ?? (red || narrowed.value || graph === 'grid' || look.value.openHealthy);
+  const open = isOpen(p.name, p.apps);
   // in a group with trouble, the healthy ones step back
-  const busy = p.apps.filter((a) => flagged(a) || (!back.value && (!!a.update?.new || isUnwatched(a))) || isPicked(a));
-  const hide = open && red && !narrowed.value && graph !== 'grid' && !look.value.openHealthy && busy.length < p.apps.length;
+  const busy = p.apps.filter((a) => flagged(a) || (!back.value && (!!a.update?.new || a.state === 'paused' || a.state === 'stopped')) || isPicked(a));
+  const hide = open && red && !narrowed.value && (graph !== 'grid' || many()) && !look.value.openHealthy && busy.length < p.apps.length;
   const list = hide && !rest.value[p.name] ? busy : p.apps;
   const bars = together(p.apps.map(stretches), slots.value);
   return (
@@ -95,12 +112,12 @@ function Group(p: { name: string; apps: App[] }): JSX.Element {
       </button>
       {open && (
         <div class={graph}>
-          {list.map((a) => (graph === 'cards' ? <Card key={a.host + a.name} app={a} /> : graph === 'table' ? <Row key={a.host + a.name} app={a} /> : <Tile key={a.host + a.name} app={a} />))}
+          {list.map((a) => (graph === 'cards' ? <Card key={a.host + a.name} app={a} group={p.name} /> : graph === 'table' ? <Row key={a.host + a.name} app={a} group={p.name} /> : <Tile key={a.host + a.name} app={a} group={p.name} />))}
         </div>
       )}
       {hide && (
         <button type="button" class="rest" onClick={() => (rest.value = { ...rest.value, [p.name]: !rest.value[p.name] })}>
-          {rest.value[p.name] ? 'Hide the healthy ones' : `Show ${p.apps.length - busy.length} more, all healthy`}
+          {rest.value[p.name] ? 'Show fewer' : `Show ${p.apps.length - busy.length} more`}
         </button>
       )}
     </div>
@@ -119,13 +136,18 @@ function view(a: App) {
 
 export const pausedWith = (a: App) => (a.held.includes('maintenance') ? 'In maintenance' : `Paused with ${checkNames.value[a.check] ?? 'its check'}`);
 
-function Card({ app }: { app: App }): JSX.Element {
+/** An app's name in its group. */
+const called = (a: App, group: string) => nameIn({ ...a, name: shortIn(a.name, group) });
+
+type Shown = { app: App; group: string };
+
+function Card({ app, group }: Shown): JSX.Element {
   const v = view(app), place = isHost(app) ? app.address || kindOf(app).one : app.kind ? (by.value === 'type' ? '' : kindOf(app).one) : by.value !== 'host' && hosts.value.filter((h) => h !== OUTSIDE).length > 1 ? `on ${hostName(app.host)}` : '';
   return (
     <div class={v.on ? 'card on' : 'card'}>
       <button type="button" aria-pressed={v.on} onClick={v.open}>
         <span class="line">
-          <strong>{nameIn(app)}</strong>
+          <strong>{called(app, group)}</strong>
           <span class={`note ${v.tone}`}>{v.word}</span>
           <span class="mute">{place}</span>
           <span class="grow" />
@@ -141,11 +163,11 @@ function Card({ app }: { app: App }): JSX.Element {
   );
 }
 
-function Row({ app }: { app: App }): JSX.Element {
+function Row({ app, group }: Shown): JSX.Element {
   const v = view(app);
   return (
     <button type="button" class={v.on ? 'on' : ''} aria-pressed={v.on} onClick={v.open}>
-      <strong>{nameIn(app)}</strong>
+      <strong>{called(app, group)}</strong>
       <span class={`note ${v.tone}`}>{v.word}</span>
       <span class="mute cut">{app.kind ? app.address : shortImage(app.image)}</span>
       <Strip bars={v.bars} slots={slots.value.count} height={15} />
@@ -154,14 +176,16 @@ function Row({ app }: { app: App }): JSX.Element {
   );
 }
 
-function Tile({ app }: { app: App }): JSX.Element {
+function Tile({ app, group }: Shown): JSX.Element {
   const v = view(app);
   return (
     <button type="button" class={`${v.on ? 'on' : ''} ${v.tone}`} aria-pressed={v.on} onClick={v.open}>
-      <strong>{nameIn(app)}</strong>
-      <span class={`note ${v.tone}`}>{v.word}</span>
-      <span class="big">{v.up}</span>
-      <Strip bars={v.bars} slots={slots.value.count} height={12} />
+      <strong>{called(app, group)}</strong>
+      <span class="foot">
+        <span class={`note ${v.tone}`}>{v.word}</span>
+        <span class="big">{v.up}</span>
+      </span>
+      <Strip bars={v.bars} slots={slots.value.count} height={8} />
     </button>
   );
 }
@@ -172,7 +196,13 @@ export function updateWord(a: App): string {
   return to === shortImage(u.image) ? 'Update' : `Update to ${to}`;
 }
 
-export const install = (a: App, image: string) => attempt(() => api.update(a.host, a.name, image), `${a.name} is next in line for ${shortImage(image)}.`).then(lookSoon);
+/** Installs a version, after asking when that is more than people may expect of one press. */
+export async function install(a: App, image: string, sure = false): Promise<void> {
+  const why = [watchOnly.value && 'This copy only watches, but an update you ask for is still made, on the real app.', a.update?.database && 'This is a database: everything that uses it stops while it’s replaced, and going back isn’t always safe. A copy of its data is taken first.'].filter(Boolean);
+  if (why.length && !sure && !(await confirm({ title: `Update ${a.name} to ${shortImage(image)}?`, text: why.join(' '), yes: 'Update it', red: !!a.update?.database }))) return;
+  await attempt(() => api.update(a.host, a.name, image), `${a.name} is next in line for ${shortImage(image)}.`);
+  lookSoon();
+}
 
 function UpdateButton({ app }: { app: App }): JSX.Element | null {
   const u = app.update;
@@ -193,23 +223,51 @@ function UpdateButton({ app }: { app: App }): JSX.Element | null {
   return null;
 }
 
-/** Over the list of updates: install every small one, one after another. */
+/** Over the list of apps without a check: one check for all of them on a host. */
+function CheckAll(): JSX.Element | null {
+  const count = new Map<string, number>();
+  for (const a of scoped.value) if (!a.state && !a.kind) count.set(a.host, (count.get(a.host) ?? 0) + 1);
+  if (!count.size) return null;
+  return (
+    <div class="bar blue">
+      <div class="grow">
+        <strong>These have no check</strong>
+        <p>You see how they do, but nobody is told when one goes down. One check can cover them all, and any you add later.</p>
+      </div>
+      {[...count].map(([host, n]) => (
+        <a key={host} class="button" {...link(`/settings/checks/new?rest=${encodeURIComponent(host)}`)}>
+          Check all {n} on {hostName(host)}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Over the list of updates: install every small one, one after another. Databases are left for a person to do one by one. */
 function UpdateAll(): JSX.Element | null {
+  if (watchOnly.value) return null;
   const mine = scoped.value.filter((a) => !a.update?.keeper && !a.update?.fixed);
-  const small = mine.filter((a) => a.update?.new && !a.update.approved && !a.doing), big = mine.filter((a) => a.update?.bigger);
-  if (!small.length && !big.length) return null;
+  const small = mine.filter((a) => a.update?.new && !a.update.database && !a.update.approved && !a.doing), big = mine.filter((a) => a.update?.bigger);
+  if (!small.length && !big.length && !mine.some((a) => a.update?.new && a.update.database)) return null;
+  const kept = mine.filter((a) => a.update?.new && a.update.database).map((a) => a.name);
+  const all = async () => {
+    if (!(await confirm({ title: `Update ${plural(small.length, 'app')}?`, text: `${small.map((a) => a.name).join(', ')}. Each one restarts when its turn comes.`, yes: 'Update them', red: false }))) return;
+    await attempt(async () => { for (const a of small) await api.update(a.host, a.name, a.update!.new); }, `${plural(small.length, 'app')} in line.`);
+    lookSoon();
+  };
   const names = big.map((a) => `${a.name} ${shortImage(a.update!.bigger)}`).join(' and ');
   return (
     <div class="bar blue">
       <div class="grow">
-        <strong>{small.length ? `${plural(small.length, 'small update')} can go together` : 'Only big versions left'}</strong>
+        <strong>{small.length ? `${plural(small.length, 'small update')} can go together` : 'The rest is for you to decide'}</strong>
         <p>
           {big.length > 0 && `${names} ${big.length > 1 ? 'are big versions, so they wait' : 'is a big version, so it waits'} for you. `}
+          {kept.length > 0 && `Databases are left out: ${kept.join(', ')}. `}
           One at a time, and any that fails goes back by itself.
         </p>
       </div>
       {small.length > 0 && (
-        <button type="button" class="button main" onClick={() => attempt(async () => { for (const a of small) await api.update(a.host, a.name, a.update!.new); }, `${plural(small.length, 'app')} in line.`).then(lookSoon)}>
+        <button type="button" class="button main" onClick={all}>
           Update all {small.length}
         </button>
       )}

@@ -4,13 +4,13 @@ import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { Settings, Trial } from '../api/types';
-import { problem } from '../lib/live';
+import { clock, hello, now, problem } from '../lib/live';
 import { go, link, parts, path } from '../lib/router';
 import { useLatest } from '../lib/latest';
 import { narrow } from '../lib/screen';
 import { change, dirty, draft, edit, problems, save, saved, saving, undo } from '../lib/settings';
 import { attempt, confirm, say } from '../parts/controls';
-import { Back } from '../parts/icons';
+import { Back, Cross } from '../parts/icons';
 import { CheckForm } from '../checks/form';
 import { CheckList } from '../checks/list';
 import { Groups } from './groups';
@@ -74,6 +74,27 @@ function Nav({ at }: { at?: Page }): JSX.Element {
           );
         })}
       </nav>
+      <Version />
+    </div>
+  );
+}
+
+/** Which Chowkidar this is, and a card when there is a later one. */
+function Version(): JSX.Element {
+  const h = hello.value, v = (n = '') => (/^\d+\./.test(n) ? `v${n}` : n), newer = h?.newer;
+  return (
+    <div class="about">
+      <p>
+        <span class="mute">App version</span>
+        <strong>{v(h?.version)}</strong>
+      </p>
+      {newer && (
+        <a class="newer" href={`https://github.com/darkmatterforge/chowkidar/releases/tag/v${newer.version}`} target="_blank" rel="noreferrer">
+          <strong>Update available</strong>
+          <span>{v(newer.version)}</span>
+          <span class="mute">Released {clock.value.day(Date.parse(newer.at), now.value)}. See what’s new</span>
+        </a>
+      )}
     </div>
   );
 }
@@ -85,7 +106,7 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
   const add = page.slug === 'checks' ? 'Add a check' : list?.add;
   return (
     <section class="section" aria-label={page.title}>
-      {(narrow.value || page.parent || item) && (
+      {(narrow.value || page.parent) && (
         <button type="button" class="go-back" onClick={() => go(up)}>
           <Back />
           {upName}
@@ -100,6 +121,11 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
           <a class="button main" {...link(`${base}/${NEW}`)}>
             {add}
           </a>
+        )}
+        {item && (
+          <button type="button" class="tool" aria-label="Close" title="Close" onClick={() => go(base)}>
+            <Cross />
+          </button>
         )}
       </div>
       {page.slug === 'checks' ? (
@@ -153,6 +179,7 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
   return (
     <div class="item">
       <span class={`dot ${c.on ? 'ok' : 'none'}`} aria-hidden="true" />
+      {c.badge}
       <div class="grow">
         <strong>{c.title}</strong>
         <p>{c.text}</p>
@@ -163,6 +190,11 @@ function CardRow({ list, item, base, s }: { list: List<{ id: string }>; item: { 
       {list.test && (
         <button type="button" class="button" disabled={busy} onClick={test}>
           {list.test.label}
+        </button>
+      )}
+      {list.more?.(item) && (
+        <button type="button" class="button" onClick={list.more(item)!.press}>
+          {list.more(item)!.label}
         </button>
       )}
       {list.flip && (
@@ -213,7 +245,7 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
     if (await attempt(() => change((x) => list.put(x, list.of(x).filter((y) => y.id !== id))), `${name} is removed.`)) go(base);
   };
   return (
-    <>
+    <div class="form">
       <Blocks blocks={list.form(item, set, s, !!fresh)} />
       {wrong && (
         <p role="alert" class="wrong">
@@ -221,24 +253,31 @@ function Item({ list, id, base }: { list: List<{ id: string }>; id?: string; bas
         </p>
       )}
       <div class="ends">
-        {!fresh && (
-          <button type="button" class="button red" onClick={remove}>
-            {list.remove}
+        {fresh && (
+          <button type="button" class="button main" onClick={add}>
+            {list.add}
           </button>
         )}
-        <span class="grow">{note && <span class={note.ok ? 'note good' : 'note bad'}>{note.text}</span>}</span>
         {list.test && (
           <button type="button" class="button" disabled={busy} onClick={test}>
             {busy ? 'Trying…' : list.test.label}
           </button>
         )}
         {fresh && (
-          <button type="button" class="button main" onClick={add}>
-            {list.add}
+          <button type="button" class="button" onClick={() => go(base)}>
+            Cancel
+          </button>
+        )}
+        <span class="grow" role="status">
+          {note && <span class={note.ok ? 'note good' : 'note bad'}>{note.text}</span>}
+        </span>
+        {!fresh && (
+          <button type="button" class="button red" onClick={remove}>
+            {list.remove}
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

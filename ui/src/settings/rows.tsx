@@ -4,6 +4,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import { Count, Length, Select, Switch, type Option } from '../parts/controls';
+import { Turn } from '../parts/icons';
 
 interface Common {
   label: string;
@@ -26,6 +27,7 @@ export type Row = Common &
 export interface Block {
   title?: string;
   tab?: string; // when a page has several
+  folded?: boolean; // closed until its title is pressed, for what most people never change
   rows: Row[];
 }
 
@@ -66,6 +68,18 @@ export function Blocks(p: { blocks: Block[] }): JSX.Element {
 }
 
 function BlockView({ block }: { block: Block }): JSX.Element {
+  if (block.folded)
+    return (
+      <details class="panel">
+        <summary>
+          <Turn />
+          {block.title}
+        </summary>
+        {block.rows.map((r) => (
+          <RowView key={r.label} row={r} />
+        ))}
+      </details>
+    );
   return (
     <div class="panel">
       {block.title && <h3>{block.title}</h3>}
@@ -89,7 +103,7 @@ export function RowView({ row }: { row: Row }): JSX.Element {
       </div>
     );
   return (
-    <div class="setting">
+    <div class={row.kind === 'switch' ? 'setting on-off' : 'setting'}>
       <div class="setting-label">
         <label for={id}>{row.label}</label>
         {row.hint && <p>{row.hint}</p>}
@@ -146,13 +160,16 @@ function Many(p: { id: string; value: string[]; options: Option[]; none?: string
 }
 
 /** Large choices with a line of explanation each, and maybe a picture. */
-export function Cards(p: { label: string; value: string; options: { value: string; title: string; text: string; picture?: JSX.Element }[]; pick: (v: string) => void }): JSX.Element {
+export function Cards(p: { label: string; value: string; options: { value: string; title: string; text: string; picture?: JSX.Element; badge?: JSX.Element | null }[]; pick: (v: string) => void }): JSX.Element {
   return (
     <div role="radiogroup" aria-label={p.label} class="cards">
       {p.options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === p.value} onClick={() => p.pick(o.value)}>
           {o.picture}
-          <span class="radio">{o.title}</span>
+          <span class="radio">
+            {o.badge}
+            {o.title}
+          </span>
           <span class="mute">{o.text}</span>
         </button>
       ))}
