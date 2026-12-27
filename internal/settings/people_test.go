@@ -85,3 +85,37 @@ func TestTheOneAccountOfBeforeIsAnAdmin(t *testing.T) {
 		t.Error("nobody signed up yet")
 	}
 }
+
+func TestTheSameNameBecomesOnePerson(t *testing.T) {
+	s := signIn()
+	id := s.People[0].ID
+	s.People = append(s.People, Person{ID: "two", Name: "Me", Issuer: "https://id", Subject: "7", Group: Admins, Linked: true})
+	came := Person{Name: "Me", Issuer: "https://id", Subject: "7"}
+
+	if _, may := s.Admit(came, []string{"ops"}); may != MayAct || len(s.People) != 2 {
+		t.Errorf("they may do less there, so it may be someone else: %+v", s.People)
+	}
+	p, may := s.Admit(came, []string{"admins"})
+	if len(s.People) != 1 || p.ID != id || p.Subject != "7" || p.Hash != "hash" || p.Name != "me" || may != MayAll {
+		t.Fatalf("%+v %s", s.People, may)
+	}
+	// both ways in keep working and may do the same, whatever happens on that server
+	if s.May(p, nil) != MayAll || s.May(p, []string{}) != MayAll {
+		t.Error("one person, one group")
+	}
+	if again, _ := s.Admit(came, []string{}); again != p || len(s.People) != 1 {
+		t.Errorf("%+v", s.People)
+	}
+	s.SSO.On = false
+	if s.May(p, nil) != MayAll || s.May(p, []string{}) != "" {
+		t.Error("only the password works while it is off")
+	}
+	if p := (Settings{SignIn: s}).Problems(); strings.Contains(strings.Join(p, " "), "password") {
+		t.Error(p)
+	}
+	s.SSO.On = true
+	// a second one there with that name is someone else
+	if other, _ := s.Admit(Person{Name: "me", Issuer: "https://id", Subject: "8"}, []string{"admins"}); other.ID == id {
+		t.Error("two people became one")
+	}
+}

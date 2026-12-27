@@ -94,6 +94,7 @@ A group of your own can also be allowed to look and act: restart, stop, pause an
 
 - Each access group can name groups on your server. Whoever is in one of them there gets that access group, and it follows along when it changes there. With several, the one that may do the most counts.
 - Anyone in none of them gets the group for new people, Read only unless you change it. Choose to keep them out when strangers can make an account on that server.
+- Someone who already has a password here under the same name becomes one person with it, as long as both may do the same. They then stay in the group you chose here, and both ways in keep working.
 - A server that keeps groups elsewhere, such as Keycloak's `realm_access.roles`, needs that name filled in.
 
 Someone with a password must always be able to do everything, so that you aren't locked out when that server is away.

@@ -125,6 +125,7 @@ export type May = 'look' | 'act' | 'everything';
 
 /** Who looks at the page. */
 export interface Me {
+  id: string;
   name: string;
   may: May;
   password: boolean; // has one here, which can be changed
@@ -173,8 +174,8 @@ export interface Person {
   group: string;
   off: boolean;
   made: string;
-  password: string; // a new one, on its way out
-  issuer: string; // empty: signs in with a password
+  password: string; // the mask when there is one, or a new one on its way out
+  issuer: string; // empty: has never come in through a sign-in server
   linked: boolean; // the group follows the sign-in server
 }
 

@@ -12,6 +12,7 @@ import (
 	"chowkidar/internal/maintenance"
 	"chowkidar/internal/probe"
 	"chowkidar/internal/rules"
+	"chowkidar/internal/secret"
 	"chowkidar/internal/settings"
 	"chowkidar/internal/store"
 	"chowkidar/internal/update"
@@ -29,6 +30,7 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) error {
 
 // me is the person who looks at the page.
 type me struct {
+	ID       string `json:"id"`
 	Name     string `json:"name"`
 	May      string `json:"may"`
 	Password bool   `json:"password"` // they have one here, which they can change
@@ -43,7 +45,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) error {
 	var who *me
 	if v.May != "" && !v.Key {
 		p, ok := set.SignIn.Person(v.ID)
-		who = &me{Name: v.Name, May: v.May, Password: ok && p.Issuer == ""}
+		who = &me{ID: v.ID, Name: v.Name, May: v.May, Password: ok && p.Hash != ""}
 	}
 	return answer(w, map[string]any{
 		"version": s.parts.Version, "newer": s.parts.Newer(), "me": who, "first": !set.SignIn.Off && len(set.SignIn.People) == 0,
@@ -251,6 +253,12 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) error {
 				"ssoBack":  "",
 			},
 		)
+	}
+	set.SignIn.People = slices.Clone(set.SignIn.People)
+	for i := range set.SignIn.People {
+		if p := &set.SignIn.People[i]; p.Hash != "" {
+			p.Password = secret.Mask // so the page knows there is one
+		}
 	}
 	beats := map[string]string{}
 	base := s.base(r)

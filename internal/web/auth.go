@@ -246,7 +246,7 @@ func (s *Server) password(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	me, ok := s.settings.Get().SignIn.Person(s.visitor(r).ID)
-	if !ok || me.Issuer != "" {
+	if !ok || me.Hash == "" {
 		return refuse(http.StatusBadRequest, "You sign in without a password here.")
 	}
 	from := caller(r)

@@ -42,7 +42,7 @@ type AccessGroup struct {
 	From []string `json:"from"` // groups of the sign-in server whose people belong here
 }
 
-// Person is someone who may sign in, with a password or through the sign-in server.
+// Person is someone who may sign in, with a password, through the sign-in server, or both.
 type Person struct {
 	ID       string      `json:"id"`
 	Name     string      `json:"name"`
@@ -101,7 +101,7 @@ func (s SignIn) Person(id string) (Person, bool) {
 
 // ByName finds someone with a password by name, in capitals or not.
 func (s SignIn) ByName(name string) (Person, bool) {
-	return first(s.People, func(p Person) bool { return p.Issuer == "" && strings.EqualFold(p.Name, strings.TrimSpace(name)) })
+	return first(s.People, func(p Person) bool { return p.Hash != "" && strings.EqualFold(p.Name, strings.TrimSpace(name)) })
 }
 
 // BySubject finds someone the sign-in server knows.
@@ -119,9 +119,10 @@ func first[T any](list []T, is func(T) bool) (none T, ok bool) {
 // Place says which group someone belongs to, and whether that follows the sign-in server.
 // theirs are the groups they have there. A linked group wins, the one that may do the
 // most first; without one, someone who had a linked group is a newcomer again, and
-// everyone else stays where a person put them.
+// everyone else stays where a person put them. So does whoever has a password here: it
+// must open the same doors as the sign-in server does.
 func (s SignIn) Place(p Person, theirs []string) (group AccessGroup, linked bool) {
-	if p.Issuer != "" {
+	if p.Hash == "" && p.Issuer != "" {
 		var best AccessGroup
 		for _, g := range s.Groups {
 			if g.has(theirs) && slices.Index(levels, g.May) > slices.Index(levels, best.May) {
@@ -145,9 +146,11 @@ func (g AccessGroup) has(theirs []string) bool {
 	})
 }
 
-// May says what someone may do right now, or nothing when they may not come in.
+// May says what someone may do right now, or nothing when they may not come in. theirs is
+// nil for someone who came in with a password.
 func (s SignIn) May(p Person, theirs []string) string {
-	if p.Off || p.Issuer != "" && (!s.SSO.On || p.Issuer != s.SSO.Issuer) {
+	through := theirs != nil || p.Hash == "" && p.Issuer != ""
+	if p.Off || through && (!s.SSO.On || p.Issuer != s.SSO.Issuer) {
 		return ""
 	}
 	g, _ := s.Place(p, theirs)
@@ -155,11 +158,14 @@ func (s SignIn) May(p Person, theirs []string) string {
 }
 
 // Admit writes down who came in through the sign-in server: a new person, or an old one
-// whose name or group is another now. It says who that is, and what they may do.
+// whose name or group is another now. Someone who has a password here under the same name
+// becomes one person with it. It says who that is, and what they may do.
 func (s *SignIn) Admit(p Person, theirs []string) (Person, string) {
 	was, known := s.BySubject(p.Issuer, p.Subject)
 	if known {
-		was.Name = p.Name
+		if was.Hash == "" { // with a password, the name is what they type to sign in
+			was.Name = p.Name
+		}
 		p = was
 	} else {
 		p.ID, p.Made = NewID(), time.Now().UTC()
@@ -170,12 +176,28 @@ func (s *SignIn) Admit(p Person, theirs []string) (Person, string) {
 	}
 	g, linked := s.Place(p, theirs)
 	p.Group, p.Linked = g.ID, linked
+	if own, ok := s.sameAs(p, may); ok {
+		own.Issuer, own.Subject = p.Issuer, p.Subject
+		s.People = slices.DeleteFunc(s.People, func(o Person) bool { return o.ID == p.ID })
+		p = own
+	}
 	if i := slices.IndexFunc(s.People, func(o Person) bool { return o.ID == p.ID }); i >= 0 {
 		s.People[i] = p
 	} else {
 		s.People = append(s.People, p)
 	}
 	return p, may
+}
+
+// sameAs finds the account with a password that belongs to someone from the sign-in
+// server: the one with their name. Anyone can pick a name on some servers, so it counts
+// only when both may do the same, and nobody gets further by being taken for another.
+func (s SignIn) sameAs(p Person, may string) (own Person, ok bool) {
+	if p.Hash != "" {
+		return Person{}, false
+	}
+	own, ok = s.ByName(p.Name)
+	return own, ok && own.Issuer != p.Issuer && s.May(own, nil) == may
 }
 
 // problems of who may come in, and of what they may do.
@@ -191,7 +213,7 @@ func (s SignIn) problems(f *findings) {
 	for _, p := range s.People {
 		f.say(p.Name == "", "Give everyone a name.")
 		f.say(!groups[p.Group], "%s is in an access group that isn't there any more.", p.Name)
-		if p.Issuer != "" {
+		if p.Hash == "" && p.Issuer != "" {
 			continue
 		}
 		name := strings.ToLower(p.Name)

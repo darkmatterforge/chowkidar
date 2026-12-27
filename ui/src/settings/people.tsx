@@ -5,6 +5,7 @@ import { hello } from '../lib/live';
 import { newID } from '../lib/settings';
 import { plural } from '../lib/time';
 import { options } from '../parts/controls';
+import { savedSettings } from './fields';
 import type { List, Status } from './lists';
 import { Cards, type Row } from './rows';
 
@@ -22,9 +23,12 @@ const nameOfGroup = (s: Settings, id: string) => groupsOf(s).find((g) => g.id ==
 const status = (p: Person): Status =>
   p.off
     ? { text: 'Turned off', tone: 'quiet' }
-    : p.name === hello.value?.me?.name
+    : p.id === hello.value?.me?.id
       ? { text: 'You', tone: 'good' }
       : { text: 'May come in', tone: 'good' };
+
+const hasPassword = (id: string) => !!savedSettings().signIn.people?.find((p) => p.id === id)?.password;
+const waysIn = (p: Person, s: Settings) => [p.password && 'A password', p.issuer && signOn(s)].filter(Boolean).join(' and ');
 
 export const people: List<Person> = {
   add: 'Add someone',
@@ -47,24 +51,23 @@ export const people: List<Person> = {
     issuer: '',
     linked: false,
   }),
-  card: (p, s) => ({ id: p.id, title: p.name, cells: [nameOfGroup(s, p.group), p.issuer ? signOn(s) : 'A password'], status: status(p) }),
+  card: (p, s) => ({ id: p.id, title: p.name, cells: [nameOfGroup(s, p.group), waysIn(p, s)], status: status(p) }),
   flip: (p) => (p.off = !p.off),
   form: (p, set, s, isNew) => {
-    const own: Row[] = p.issuer
-      ? []
-      : [
-          { kind: 'text', label: 'Username', value: p.name, set: (v) => set((x) => (x.name = v)) },
-          {
-            kind: 'text',
-            type: 'password',
-            label: isNew ? 'Password' : 'New password',
-            hint: isNew
-              ? 'At least 8 characters. They can change it themselves'
-              : 'Leave it empty to keep the one they have. A new one signs them out',
-            value: p.password,
-            set: (v) => set((x) => (x.password = v)),
-          },
-        ];
+    const own: Row[] =
+      !isNew && !hasPassword(p.id)
+        ? []
+        : [
+            { kind: 'text', label: 'Username', value: p.name, set: (v) => set((x) => (x.name = v)) },
+            {
+              kind: 'text',
+              type: 'password',
+              label: isNew ? 'Password' : 'New password',
+              hint: isNew ? 'At least 8 characters. They can change it themselves' : 'A new one signs them out',
+              value: p.password,
+              set: (v) => set((x) => (x.password = v)),
+            },
+          ];
     const group: Row = p.linked
       ? {
           kind: 'button',

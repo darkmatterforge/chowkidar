@@ -135,7 +135,11 @@ func (s *Server) newcomer(r *http.Request, who sso.Person) (settings.Person, err
 		}
 		return nil
 	})
-	if err == nil && !known {
+	switch {
+	case err != nil:
+	case is.Hash != "":
+		s.parts.Log.Info("COMBINED with the account that has a password", "name", is.Name)
+	case !known:
 		s.parts.Log.Info("NEW PERSON", "name", is.Name, "may", may)
 	}
 	return is, err

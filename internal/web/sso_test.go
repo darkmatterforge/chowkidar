@@ -130,19 +130,33 @@ func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 	r.want(200, "plex", "GET", "/api/apps", "")
 	r.want(403, "may not", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
 
-	person["preferred_username"], person["groups"] = "Ashish", []string{"family", "admins"}
+	person["preferred_username"], person["groups"] = "Boss", []string{"family", "admins"}
 	r.want(200, "Signed in", "GET", "/api/sso/start", "")
 	r.want(200, `"may":"everything"`, "GET", "/api/hello", "")
 	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
 	<-r.did
-	r.want(200, "asked for by Ashish", "GET", "/api/history", "")
-	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Ashish" || in.People[1].Group != settings.Admins ||
+	r.want(200, "asked for by Boss", "GET", "/api/history", "")
+	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Boss" || in.People[1].Group != settings.Admins ||
 		!in.People[1].Linked {
 		t.Errorf("the same person, with a new name and group: %+v", in.People)
 	}
 
 	r.useSSO(idp.URL, "", "others") // no longer linked, out at once
 	r.want(401, "Sign in", "GET", "/api/apps", "")
+}
+
+func TestSingleSignOnJoinsTheAccountWithAPassword(t *testing.T) {
+	r := newRig(t)
+	r.want(200, "ok", "POST", "/api/sign-in", good)
+	r.want(200, "ok", "POST", "/api/sign-out", "")
+	r.useSSO(signInServer(t, map[string]any{"preferred_username": "Ashish", "groups": []string{"admins"}}).URL, "", "admins")
+	r.want(200, "Signed in", "GET", "/api/sso/start", "")
+	r.want(200, `"password":true`, "GET", "/api/hello", "")
+	if people := r.keep.Get().SignIn.People; len(people) != 1 || people[0].Subject == "" {
+		t.Errorf("%+v", people)
+	}
+	r.want(200, "ok", "POST", "/api/sign-out", "")
+	r.want(200, "ok", "POST", "/api/sign-in", good)
 }
 
 func TestSomeoneTurnedOffStaysOut(t *testing.T) {
