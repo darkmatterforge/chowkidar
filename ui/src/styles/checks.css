@@ -67,52 +67,65 @@
   gap: 16px;
 }
 
-.kinds {
-  flex: 1 1 210px;
-  padding: 14px 10px;
+/* Choosing what to check */
+
+.gallery-title {
+  margin-bottom: 14px;
+  font-size: var(--text-xl);
 }
 
-.kinds-pick {
-  flex: 1 1 100%;
-  margin: 0;
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 10px;
 }
 
-.kinds div + div {
-  margin-top: 12px;
-}
-
-.kinds h3 {
-  padding: 0 10px 3px;
-  color: var(--mute);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
-.kinds button,
-.kinds a {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: 5px 10px;
-  border: 0;
-  border-radius: var(--round-m);
-  background: transparent;
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--panel);
   color: var(--text);
-  text-align: left;
   text-decoration: none;
 }
 
-.kinds button:hover,
-.kinds a:hover,
-.kinds button[aria-pressed='true'] {
+.option:hover {
+  border-color: var(--line-2);
   background: var(--panel-2);
 }
 
-.kinds span {
+.option strong,
+.option .mute {
   display: block;
-  color: var(--mute);
+}
+
+.option .mute {
   font-size: var(--text-s);
   line-height: 1.35;
+}
+
+.option .service,
+.chosen .service {
+  width: 38px;
+  height: 38px;
+  font-size: var(--text-s);
+}
+
+.panel.chosen {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  margin: 0;
+  padding: 14px 22px;
+}
+
+.chosen strong {
+  font-size: var(--text-l);
 }
 
 .panel.body {

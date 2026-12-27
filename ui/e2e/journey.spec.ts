@@ -23,7 +23,11 @@ test('an app without a check offers one, already filled in', async ({ page }) =>
 test('a check finds containers, and fixes the one that is sick', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/settings/checks/new');
+  await page.getByRole('link', { name: /^Website or API/ }).click();
   await page.getByLabel('Name', { exact: true }).fill('Everything');
+  await page.getByRole('link', { name: 'Change type' }).click();
+  await page.getByRole('link', { name: /^Container/ }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Everything'); // changing the type keeps it
   await page.getByLabel('Names, separated by commas').fill('e2e-');
   await page.getByRole('button', { name: 'Try it now' }).click();
   await expect(page.getByRole('main').getByText('e2e-sick')).toBeVisible();

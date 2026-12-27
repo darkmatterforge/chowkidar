@@ -9,6 +9,7 @@ import { alerts, apps, clock, lookSoon, lost, now, sent, trouble } from '../lib/
 import { loadSettings, newID } from '../lib/settings';
 import { DAY, HOUR, plural } from '../lib/time';
 import { attempt, options } from '../parts/controls';
+import { Letters } from '../parts/letters';
 import { agentOptions, PLACE_SECRET } from './fields';
 import { access, people } from './people';
 import { type Block, Cards, type Row } from './rows';
@@ -55,13 +56,6 @@ const ON: Status = { text: 'On', tone: 'good' },
 
 const facts = (t: Trial) =>
   (t.facts ?? []).map((f) => (f.name === 'Apps' ? plural(Number(f.value), 'app') : `${f.name.toLowerCase()} ${f.value}`)).join(', ');
-
-/** Two letters on a colour, to know a choice by. */
-const Letters = (p: { text: string; colour: string }) => (
-  <span class="service" style={{ background: p.colour }} aria-hidden="true">
-    {p.text}
-  </span>
-);
 
 /** A word with its two letters in front. */
 const Marked = (p: { badge: JSX.Element; children: string }) => (

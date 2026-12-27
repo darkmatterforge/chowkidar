@@ -25,6 +25,7 @@ test('no page is wider than the screen', async ({ page }) => {
     '/settings',
     '/settings/checks',
     '/settings/checks/new',
+    '/settings/checks/new/container',
     '/settings/groups',
     '/settings/notifications',
     '/settings/notifications/new',

@@ -24,6 +24,7 @@ export interface Rule {
 
 export interface Kind {
   key: string;
+  badge: [letters: string, colour: string];
   group: string;
   title: string;
   about: string;
@@ -46,6 +47,7 @@ const fast = (value: string, on = true): Rule => ({ key: 'faster', label: 'It an
 export const CHECK_KINDS: Kind[] = [
   {
     key: '',
+    badge: ['CO', '#2478C7'],
     group: 'Apps',
     title: 'Container',
     about: 'One, or every one that matches, on Docker or Kubernetes',
@@ -56,6 +58,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'http',
+    badge: ['WE', '#1F7F72'],
     group: 'Websites',
     title: 'Website or API',
     about: 'A page or an address, on Docker or not',
@@ -76,6 +79,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'certificate',
+    badge: ['CE', '#2F7D45'],
     group: 'Websites',
     title: 'Certificate',
     about: 'Warns you before it runs out',
@@ -89,6 +93,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'domain',
+    badge: ['DN', '#5A6C80'],
     group: 'Websites',
     title: 'Domain name',
     about: 'Warns you before it runs out',
@@ -107,6 +112,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'postgres',
+    badge: ['PG', '#336791'],
     group: 'Databases',
     title: 'PostgreSQL',
     about: 'Also standby lag and connections',
@@ -129,6 +135,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'mysql',
+    badge: ['MY', '#A35A00'],
     group: 'Databases',
     title: 'MySQL or MariaDB',
     about: 'Also replica lag',
@@ -151,6 +158,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'redis',
+    badge: ['RE', '#C0392B'],
     group: 'Databases',
     title: 'Redis',
     about: 'Also memory and evictions',
@@ -166,6 +174,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'mongo',
+    badge: ['MO', '#2F7D45'],
     group: 'Databases',
     title: 'MongoDB',
     about: 'Also the replica set',
@@ -177,6 +186,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'tcp',
+    badge: ['TC', '#5A6C80'],
     group: 'Network',
     title: 'Open port',
     about: 'Any TCP service, such as SSH or mail',
@@ -190,6 +200,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'ping',
+    badge: ['PI', '#7A4FB5'],
     group: 'Network',
     title: 'Ping',
     about: 'Routers, printers, anything with an address',
@@ -203,6 +214,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'dns',
+    badge: ['NS', '#2478C7'],
     group: 'Network',
     title: 'DNS record',
     about: 'A name still points where it should',
@@ -217,6 +229,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'script',
+    badge: ['SH', '#4A4F78'],
     group: 'Anything else',
     title: 'Your own script',
     about: 'Shell script: exit 0 is healthy',
@@ -231,6 +244,7 @@ export const CHECK_KINDS: Kind[] = [
   },
   {
     key: 'heartbeat',
+    badge: ['HB', '#B8336A'],
     group: 'Anything else',
     title: 'Heartbeat',
     about: 'Backups and cron jobs report in',
@@ -246,6 +260,9 @@ export const CHECK_KINDS: Kind[] = [
 ];
 
 export const kindBy = (key: string) => CHECK_KINDS.find((k) => k.key === key) ?? CHECK_KINDS[0]!;
+/** A kind in the address: containers have no key of their own. */
+export const slugOf = (k: Kind) => k.key || 'container';
+export const kindOfSlug = (slug?: string) => CHECK_KINDS.find((k) => slugOf(k) === slug);
 /** The rules a new check of this kind begins with. */
 export const startRules = (k: Kind) => Object.fromEntries(k.rules.filter((r) => r.on).map((r) => [r.key, r.value ?? '']));
 

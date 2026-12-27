@@ -17,6 +17,7 @@ Version 1.0 is written anew. An existing setup and its history come across on th
 - Several users, in groups that set what they can do: Admin and Read only to begin with, and your own
 - Single sign-on with any OpenID Connect server. Accounts are made the first time someone comes in, in the group their groups there are linked to
 - Keys for scripts and other apps
+- A new check starts with what to look at, as options, and the form follows
 - One line for every update: which version is next, which runs, who sets it, and how far it is
 - An icon in its own colour for everything that happened, and one line for a whole pause
 - Checks of how much memory an app uses, and of domain names about to run out

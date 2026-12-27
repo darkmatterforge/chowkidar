@@ -2,19 +2,19 @@
 // it isn't, and who to tell. At the side it says the same in plain words, and tries it.
 
 import type { JSX } from 'preact';
-import { useId, useState } from 'preact/hooks';
+import { useEffect, useId, useState } from 'preact/hooks';
 import { api, Refusal } from '../api/client';
 import type { Check, Settings, Trial } from '../api/types';
 import { useLatest } from '../lib/latest';
 import { apps, hostName, lookSoon } from '../lib/live';
-import { go, link } from '../lib/router';
-import { narrow } from '../lib/screen';
+import { go, link, parts } from '../lib/router';
 import { change, newID, saved } from '../lib/settings';
 import { fromSpan, plural, sayEvery } from '../lib/time';
 import { keyOf } from '../lib/uptime';
 import { OUTSIDE } from '../lib/words';
 import { attempt, Choice, Count, confirm, Length, options, Select, say } from '../parts/controls';
-import { ACTIONS, ACTIONS_OUTSIDE, CHECK_KINDS, type Kind, kindBy, type Rule, startRules } from './kinds';
+import { Chosen, Gallery } from './gallery';
+import { ACTIONS, ACTIONS_OUTSIDE, type Kind, kindBy, kindOfSlug, type Rule, startRules } from './kinds';
 import { ScriptBox } from './script';
 import { FIX, HEALTH, OWN } from './templates';
 
@@ -67,6 +67,9 @@ function fresh(s: Settings): Check {
   };
 }
 
+/** Whether a link asked for a check of certain containers, so there is no kind to choose. */
+const prefilled = () => /[?&](for|rest)=/.test(location.search);
+
 export function CheckForm({ id }: { id?: string }): JSX.Element {
   const s = saved.value!.settings,
     old = s.checks?.find((c) => c.id === id);
@@ -75,18 +78,23 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
     [wrong, setWrong] = useState<string[]>([]),
     [tried, setTried] = useState<Trial | null>(null),
     [busy, setBusy] = useState(false);
-  if (id && !old) return <p class="mute">That check isn’t here any more.</p>;
-  const kind = kindBy(c.kind);
+  const asked = old ? undefined : kindOfSlug(parts()[3]),
+    kind = asked ?? kindBy(c.kind);
   const set: Set = (f) => {
     form.change(f);
     setTried(null);
   };
-  const pickKind = (k: Kind) =>
-    set((x) => {
-      x.kind = k.key;
-      x.action = k.key ? '' : 'restart';
-      x.target = { ...x.target, expect: startRules(k), script: k.key === 'script' ? OWN[0]!.text : '' };
-    });
+  // the address says which kind it is, so a refresh and the back button keep it
+  useEffect(() => {
+    if (asked && asked.key !== form.get().kind)
+      set((x) => {
+        x.kind = asked.key;
+        x.action = asked.key ? '' : 'restart';
+        x.target = { ...x.target, expect: startRules(asked), script: asked.key === 'script' ? OWN[0]!.text : '' };
+      });
+  }, [asked]);
+  if (id && !old) return <p class="mute">That check isn’t here any more.</p>;
+  if (!old && !asked && !prefilled()) return <Gallery />;
   const test = async () => {
     setBusy(true);
     try {
@@ -123,9 +131,9 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
   };
   return (
     <div class="check-form">
-      {!old && <Kinds at={kind} pick={pickKind} />}
+      {!old && <Chosen kind={kind} />}
       <section class="panel body" aria-label="Set it up">
-        <h3 class="title">{kind.title}</h3>
+        {old && <h3 class="title">{kind.title}</h3>}
         {kind.key ? <Outside c={c} kind={kind} set={set} s={s} beat={saved.value!.beats[c.id]} /> : <Containers c={c} set={set} s={s} />}
         <Fix c={c} set={set} />
         <Timing c={c} set={set} />
@@ -167,37 +175,6 @@ export function CheckForm({ id }: { id?: string }): JSX.Element {
         )}
       </aside>
     </div>
-  );
-}
-
-function Kinds({ at, pick }: { at: Kind; pick: (k: Kind) => void }): JSX.Element {
-  if (narrow.value)
-    return (
-      <label class="stack kinds-pick">
-        What do you want to check?
-        <Select value={at.key} options={CHECK_KINDS.map((k) => ({ value: k.key, label: k.title }))} pick={(v) => pick(kindBy(v))} />
-      </label>
-    );
-  return (
-    <section class="panel kinds" aria-label="Kind of check">
-      {[...new Set(CHECK_KINDS.map((k) => k.group))].map((g) => (
-        <div key={g}>
-          <h3>{g}</h3>
-          {CHECK_KINDS.filter((k) => k.group === g).map((k) => (
-            <button key={k.key} type="button" aria-pressed={k === at} onClick={() => pick(k)}>
-              <strong>{k.title}</strong>
-              <span>{k.about}</span>
-            </button>
-          ))}
-          {g === 'Apps' && (
-            <a {...link('/settings/hosts/new')}>
-              <strong>Host</strong>
-              <span>Whether Docker or a Kubernetes cluster answers</span>
-            </a>
-          )}
-        </div>
-      ))}
-    </section>
   );
 }
 
