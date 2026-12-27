@@ -9,6 +9,8 @@ test('an app slides over the list and goes back to where it was', async ({ page 
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole('button', { name: 'Filters' }).click();
   await expect(page.getByRole('button', { name: /^Show \d+ app/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Close filters' }).click();
+  await expect(page.getByRole('button', { name: /^Show \d+ app/ })).toHaveCount(0);
 });
 
 test('no page is wider than the screen', async ({ page }) => {

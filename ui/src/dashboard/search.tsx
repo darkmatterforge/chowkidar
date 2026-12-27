@@ -133,10 +133,13 @@ export function Filters(): JSX.Element | null {
     <>
       <div class="shade phone-only" aria-hidden="true" onClick={() => openFilters(false)} />
       <div class="filters" role="group" aria-label="Filters">
-        <div class="phone-only row">
+        <div class="phone-only filters-head">
           <h2>Filters</h2>
           <button type="button" class="text-button" onClick={clearFilters}>
             Clear all
+          </button>
+          <button type="button" class="tool" aria-label="Close filters" title="Close" onClick={() => openFilters(false)}>
+            <Cross />
           </button>
         </div>
         <label class="phone-only facet">

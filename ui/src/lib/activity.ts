@@ -20,7 +20,14 @@ export interface Happening {
   said: string; // what the fix scripts printed, one try after another
 }
 
-const ACTIONS: Record<string, [string, string]> = { restart: ['Restarted', 'Restarting it'], start: ['Started', 'Starting it'], stop: ['Stopped', 'Stopping it'], script: ['Ran the script', 'Running the script'] };
+/** Each action when it is done, while it goes on, and by name. */
+const ACTIONS: Record<string, [string, string, string]> = {
+  restart: ['Restarted', 'Restarting it', 'Restart'],
+  start: ['Started', 'Starting it', 'Start'],
+  stop: ['Stopped', 'Stopping it', 'Stop'],
+  script: ['Ran the script', 'Running the script', 'The script'],
+};
+const FAILED = 'the action failed: ';
 
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
@@ -63,7 +70,8 @@ export function happenings(entries: readonly Entry[]): Happening[] {
         break;
       }
       case 'waiting':
-        if (now) now.happening.text = now.asked ? capital(e.why) : `${done(now.action)} ${times(Math.max(now.tries, 1))}, waiting to see if it helped`;
+        if (now?.asked && e.why.startsWith(FAILED)) now.happening.title = `${ACTIONS[now.action]?.[2] ?? 'That'} failed, asked for by ${now.asked}`;
+        if (now) now.happening.text = now.asked ? capital(e.why.replace(FAILED, '')) : `${done(now.action)} ${times(Math.max(now.tries, 1))}, waiting to see if it helped`;
         break;
       case 'recovered':
         close(!now?.tries ? 'Came back by itself' : now.asked ? 'Healthy again' : `${done(now.action)}${now.tries === 1 ? ', recovered first time' : ` ${times(now.tries)}, recovered`}`);

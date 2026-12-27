@@ -4,7 +4,7 @@ import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { api } from '../api/client';
 import type { App, Check } from '../api/types';
-import { activity, apps, checkNames, clock, hostName, lookSoon, now, trouble } from '../lib/live';
+import { activity, apps, checkNames, clock, hostName, lookSoon, now, trouble, watchOnly } from '../lib/live';
 import { link } from '../lib/router';
 import { narrow } from '../lib/screen';
 import { hostOf, loadSettings, onCluster, saved } from '../lib/settings';
@@ -36,6 +36,7 @@ export function Detail(): JSX.Element {
     <>
       <Head app={app} />
       <HeldBar app={app} />
+      <AloneBar app={app} />
       {isHost(app) ? null : app.kind ? <AnswerBar app={app} /> : <VersionBar app={app} />}
       {tabs.length > 1 && <div role="group" aria-label="Section" class="tabs">
         {tabs.map((t) => (
@@ -176,6 +177,27 @@ function HeldBar({ app }: { app: App }): JSX.Element | null {
   );
 }
 
+/** Says why nobody brings a broken app back, or it looks as if Chowkidar forgot about it. */
+function AloneBar({ app }: { app: App }): JSX.Element | null {
+  const broken = isBad(app) || app.result === 'bad' || app.result === 'restarting';
+  if (!broken || back.value || isHost(app) || app.kind || app.held || (app.state && !watchOnly.value)) return null;
+  return (
+    <div class="held" role="status">
+      <div class="grow">
+        <strong>Chowkidar won’t restart it by itself</strong>
+        <p>{app.state ? 'This copy only watches: it restarts nothing and tells nobody.' : 'No check covers it, so you see how it is, but nothing restarts it and nobody is told.'}</p>
+      </div>
+      {!app.state && (
+        <a class="button" {...link(newCheckFor(app))}>
+          Add a check for it
+        </a>
+      )}
+    </div>
+  );
+}
+
+const newCheckFor = (app: App) => `/settings/checks/new?for=${encodeURIComponent(app.name)}`;
+
 /** For something outside Docker: what its last answer was. */
 function AnswerBar({ app }: { app: App }): JSX.Element {
   return (
@@ -294,7 +316,7 @@ function Setup({ app }: { app: App }): JSX.Element {
           </div>
         ))}
       </dl>
-      <a class="button" {...link(c ? `/settings/checks/${c.id}` : `/settings/checks/new?for=${encodeURIComponent(app.name)}`)}>
+      <a class="button" {...link(c ? `/settings/checks/${c.id}` : newCheckFor(app))}>
         {c ? 'Change this check' : 'Add a check for it'}
       </a>
     </div>
