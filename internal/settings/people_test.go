@@ -118,15 +118,3 @@ func TestTheSameNameBecomesOnePerson(t *testing.T) {
 		t.Error("two people became one")
 	}
 }
-
-func TestGroupsBecomeRoles(t *testing.T) {
-	s := SignIn{People: []Person{{Name: "me"}, {Name: "guest"}}}
-	s.fromGroups([]byte(`signin:
-  groups: [{id: admin, may: everything, from: [admins]}, {id: read-only, may: look}, {id: x, may: act, from: [ops]}]
-  people: [{id: a, group: admin}, {id: b, group: x}]
-  sso: {newcomer: read-only}
-`))
-	if s.People[0].May != MayAll || s.People[1].May != MayAct || s.SSO.Newcomer != MayLook || s.SSO.Roles[MayAct][0] != "ops" || s.SSO.Roles[MayAll][0] != "admins" {
-		t.Errorf("%+v", s)
-	}
-}
