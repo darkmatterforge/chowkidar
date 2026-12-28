@@ -8,36 +8,35 @@ import (
 func signIn() SignIn {
 	s := defaultSignIn()
 	s.SSO.On, s.SSO.Issuer = true, "https://id"
-	s.Groups = append(s.Groups, AccessGroup{ID: "ops", Name: "Operators", May: MayAct, From: []string{"ops"}})
-	s.Groups[0].From = []string{"admins"}
+	s.SSO.Roles = map[string][]string{MayAct: {"ops"}, MayAll: {"admins"}}
 	s.People = []Person{Owner("me", "hash")}
 	return s
 }
 
-func TestTheStrongestLinkedGroupWins(t *testing.T) {
-	s, ann := signIn(), Person{Issuer: "https://id", Subject: "1", Group: Readers}
-	for theirs, want := range map[string]string{"": Readers, "x": Readers, "ops": "ops", "ops admins": Admins, "ADMINS": Admins} {
-		if g, linked := s.Place(ann, strings.Fields(theirs)); g.ID != want || linked != (want != Readers) {
-			t.Errorf("%q: %s %v, want %s", theirs, g.ID, linked, want)
+func TestTheStrongestMappedRoleWins(t *testing.T) {
+	s, ann := signIn(), Person{Issuer: "https://id", Subject: "1", May: MayLook}
+	for theirs, want := range map[string]string{"": MayLook, "x": MayLook, "ops": MayAct, "ops admins": MayAll, "ADMINS": MayAll} {
+		if role, linked := s.Role(ann, strings.Fields(theirs)); role != want || linked != (want != MayLook) {
+			t.Errorf("%q: %s %v, want %s", theirs, role, linked, want)
 		}
 	}
 	// chosen by a person it stays, but one that came from there goes with it
-	ann.Group = "ops"
-	if g, _ := s.Place(ann, nil); g.ID != "ops" {
-		t.Error(g)
+	ann.May = MayAct
+	if role, _ := s.Role(ann, nil); role != MayAct {
+		t.Error(role)
 	}
 	ann.Linked = true
-	if g, _ := s.Place(ann, nil); g.ID != Readers {
-		t.Error("left the group there, and still in it here:", g)
+	if role, _ := s.Role(ann, nil); role != MayLook {
+		t.Error("left the group there, and still has its role here:", role)
 	}
 	// the groups of someone with a password are nobody else's business
-	if g, _ := s.Place(s.People[0], []string{"ops"}); g.ID != Admins {
-		t.Error(g)
+	if role, _ := s.Role(s.People[0], []string{"ops"}); role != MayAll {
+		t.Error(role)
 	}
 }
 
 func TestNobodyComesInWhenSignOnIsOffOrMoved(t *testing.T) {
-	s, ann := signIn(), Person{Issuer: "https://id", Subject: "1", Group: Admins}
+	s, ann := signIn(), Person{Issuer: "https://id", Subject: "1", May: MayAll}
 	if s.May(ann, nil) != MayAll {
 		t.Error("she may")
 	}
@@ -53,12 +52,12 @@ func TestNobodyComesInWhenSignOnIsOffOrMoved(t *testing.T) {
 
 func TestSignInProblems(t *testing.T) {
 	for want, spoil := range map[string]func(*SignIn){
-		"with a password needs full access": func(s *SignIn) { s.People[0].Group = Readers },
+		"with a password needs full access": func(s *SignIn) { s.People[0].May = MayLook },
 		"needs full access, so that":        func(s *SignIn) { s.People[0].Off = true },
-		"no longer exists":                  func(s *SignIn) { s.Groups = s.Groups[1:] },
-		"for new users":                     func(s *SignIn) { s.SSO.Newcomer = "gone" },
+		"The role of me":                    func(s *SignIn) { s.People[0].May = "" },
+		"groups map to":                     func(s *SignIn) { s.SSO.Roles["fly"] = nil },
+		"The default role":                  func(s *SignIn) { s.SSO.Newcomer = "gone" },
 		"already in use":                    func(s *SignIn) { s.People = append(s.People, Owner("ME", "h")) },
-		"can be look":                       func(s *SignIn) { s.Groups[1].May = "fly" },
 	} {
 		s := full()
 		s.SignIn = signIn()
@@ -89,7 +88,7 @@ func TestTheOneAccountOfBeforeIsAnAdmin(t *testing.T) {
 func TestTheSameNameBecomesOnePerson(t *testing.T) {
 	s := signIn()
 	id := s.People[0].ID
-	s.People = append(s.People, Person{ID: "two", Name: "Me", Issuer: "https://id", Subject: "7", Group: Admins, Linked: true})
+	s.People = append(s.People, Person{ID: "two", Name: "Me", Issuer: "https://id", Subject: "7", May: MayAll, Linked: true})
 	came := Person{Name: "Me", Issuer: "https://id", Subject: "7"}
 
 	if _, may := s.Admit(came, []string{"ops"}); may != MayAct || len(s.People) != 2 {
@@ -101,7 +100,7 @@ func TestTheSameNameBecomesOnePerson(t *testing.T) {
 	}
 	// both ways in keep working and may do the same, whatever happens on that server
 	if s.May(p, nil) != MayAll || s.May(p, []string{}) != MayAll {
-		t.Error("one person, one group")
+		t.Error("one person, one role")
 	}
 	if again, _ := s.Admit(came, []string{}); again != p || len(s.People) != 1 {
 		t.Errorf("%+v", s.People)
@@ -117,5 +116,17 @@ func TestTheSameNameBecomesOnePerson(t *testing.T) {
 	// a second one there with that name is someone else
 	if other, _ := s.Admit(Person{Name: "me", Issuer: "https://id", Subject: "8"}, []string{"admins"}); other.ID == id {
 		t.Error("two people became one")
+	}
+}
+
+func TestGroupsBecomeRoles(t *testing.T) {
+	s := SignIn{People: []Person{{Name: "me"}, {Name: "guest"}}}
+	s.fromGroups([]byte(`signin:
+  groups: [{id: admin, may: everything, from: [admins]}, {id: read-only, may: look}, {id: x, may: act, from: [ops]}]
+  people: [{id: a, group: admin}, {id: b, group: x}]
+  sso: {newcomer: read-only}
+`))
+	if s.People[0].May != MayAll || s.People[1].May != MayAct || s.SSO.Newcomer != MayLook || s.SSO.Roles[MayAct][0] != "ops" || s.SSO.Roles[MayAll][0] != "admins" {
+		t.Errorf("%+v", s)
 	}
 }

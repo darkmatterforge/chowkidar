@@ -9,44 +9,29 @@ import (
 	"chowkidar/internal/secret"
 )
 
-// What a group, or a key, may do.
+// The roles: what a person, or a key, may do.
 const (
-	MayLook = "look"       // see the dashboard
-	MayAct  = "act"        // restart, pause and update as well
-	MayAll  = "everything" // change the settings too
+	MayLook = "look"       // Read only: see the dashboard
+	MayAct  = "act"        // Operator: restart, pause and update as well
+	MayAll  = "everything" // Admin: change the settings too
 )
 
-// levels are what a group may do, from the least to the most.
-var levels = []string{MayLook, MayAct, MayAll}
-
-// IDs of the two groups a new install has.
-const (
-	Admins  = "admin"
-	Readers = "read-only"
-)
+// roles go from the one that may do the least to the one that may do the most.
+var roles = []string{MayLook, MayAct, MayAll}
 
 // SignIn guards the web page.
 type SignIn struct {
-	Off    bool          `json:"off"`
-	Groups []AccessGroup `json:"groups"`
-	People []Person      `json:"people"`
-	SSO    SSO           `json:"sso"`
-	Keys   []Key         `json:"keys"`
-}
-
-// AccessGroup says what the people in it may do.
-type AccessGroup struct {
-	ID   string   `json:"id"`
-	Name string   `json:"name"`
-	May  string   `json:"may"`
-	From []string `json:"from"` // groups of the sign-in server whose people belong here
+	Off    bool     `json:"off"`
+	People []Person `json:"people"`
+	SSO    SSO      `json:"sso"`
+	Keys   []Key    `json:"keys"`
 }
 
 // Person is someone who may sign in, with a password, through the sign-in server, or both.
 type Person struct {
 	ID       string      `json:"id"`
 	Name     string      `json:"name"`
-	Group    string      `json:"group"`
+	May      string      `json:"may"`
 	Off      bool        `json:"off"` // may not come in for now
 	Made     time.Time   `json:"made"`
 	Password secret.Text `json:"password" yaml:"-"` // a new one, on its way in from a form
@@ -54,19 +39,20 @@ type Person struct {
 	// The sign-in server and the name it knows someone by, which unlike the one shown never changes.
 	Issuer  string `json:"issuer"`
 	Subject string `json:"-"`
-	Linked  bool   `json:"linked"` // the group came from the sign-in server, and follows it
+	Linked  bool   `json:"linked"` // the role came from the sign-in server, and follows it
 }
 
 // SSO is signing in through a person's own sign-in server, over OpenID Connect.
 type SSO struct {
-	On       bool        `json:"on"`
-	Name     string      `json:"name"` // on the button
-	Issuer   string      `json:"issuer"`
-	ClientID string      `json:"clientID"`
-	Secret   secret.Text `json:"secret"`
-	Scopes   []string    `json:"scopes"`   // to ask for beside the usual ones
-	Claim    string      `json:"claim"`    // where the server lists someone's groups; empty: groups
-	Newcomer string      `json:"newcomer"` // the group for anyone no other group is linked to; empty: they stay out
+	On       bool                `json:"on"`
+	Name     string              `json:"name"` // on the button
+	Issuer   string              `json:"issuer"`
+	ClientID string              `json:"clientID"`
+	Secret   secret.Text         `json:"secret"`
+	Scopes   []string            `json:"scopes"`   // to ask for beside the usual ones
+	Claim    string              `json:"claim"`    // where the server lists someone's groups; empty: groups
+	Roles    map[string][]string `json:"roles"`    // for each role, the groups there whose people get it
+	Newcomer string              `json:"newcomer"` // the role of anyone in none of those groups; empty: they stay out
 }
 
 // Key lets a script or another app in, without a sign-in.
@@ -78,17 +64,12 @@ type Key struct {
 	Hash string    `json:"-"`
 }
 
-// defaultSignIn has the two groups most people need, and lets newcomers only look.
-func defaultSignIn() SignIn {
-	return SignIn{
-		Groups: []AccessGroup{{ID: Admins, Name: "Admin", May: MayAll}, {ID: Readers, Name: "Read only", May: MayLook}},
-		SSO:    SSO{Newcomer: Readers},
-	}
-}
+// defaultSignIn lets newcomers only look.
+func defaultSignIn() SignIn { return SignIn{SSO: SSO{Newcomer: MayLook}} }
 
 // Owner is the first person: an admin with a password.
 func Owner(name, hash string) Person {
-	return Person{ID: NewID(), Name: name, Group: Admins, Hash: hash, Made: time.Now().UTC()}
+	return Person{ID: NewID(), Name: name, May: MayAll, Hash: hash, Made: time.Now().UTC()}
 }
 
 // NewID makes a short ID that nothing else has.
@@ -116,33 +97,30 @@ func first[T any](list []T, is func(T) bool) (none T, ok bool) {
 	return none, false
 }
 
-// Place says which group someone belongs to, and whether that follows the sign-in server.
-// theirs are the groups they have there. A linked group wins, the one that may do the
-// most first; without one, someone who had a linked group is a newcomer again, and
-// everyone else stays where a person put them. So does whoever has a password here: it
-// must open the same doors as the sign-in server does.
-func (s SignIn) Place(p Person, theirs []string) (group AccessGroup, linked bool) {
-	if p.Hash == "" && p.Issuer != "" {
-		var best AccessGroup
-		for _, g := range s.Groups {
-			if g.has(theirs) && slices.Index(levels, g.May) > slices.Index(levels, best.May) {
-				best = g
-			}
-		}
-		if best.ID != "" {
-			return best, true
-		}
-		if p.Linked || p.Group == "" {
-			p.Group = s.SSO.Newcomer
+// Role says what someone may do, and whether that follows the sign-in server. theirs are
+// the groups they have there. Of the roles those map to, the strongest wins; without any,
+// someone who had such a role is a newcomer again, and everyone else keeps the role a
+// person gave them. So does whoever has a password here: it must open the same doors as
+// the sign-in server does.
+func (s SignIn) Role(p Person, theirs []string) (role string, linked bool) {
+	if p.Hash != "" || p.Issuer == "" {
+		return p.May, false
+	}
+	for _, r := range slices.Backward(roles) {
+		if anyOf(s.SSO.Roles[r], theirs) {
+			return r, true
 		}
 	}
-	group, _ = first(s.Groups, func(g AccessGroup) bool { return g.ID == p.Group })
-	return group, false
+	if p.Linked || p.May == "" {
+		return s.SSO.Newcomer, false
+	}
+	return p.May, false
 }
 
-func (g AccessGroup) has(theirs []string) bool {
-	return slices.ContainsFunc(g.From, func(f string) bool {
-		return slices.ContainsFunc(theirs, func(t string) bool { return t != "" && strings.EqualFold(strings.TrimSpace(f), t) })
+// anyOf says whether someone in the groups theirs is in one of ours, in capitals or not.
+func anyOf(ours, theirs []string) bool {
+	return slices.ContainsFunc(ours, func(o string) bool {
+		return slices.ContainsFunc(theirs, func(t string) bool { return t != "" && strings.EqualFold(strings.TrimSpace(o), t) })
 	})
 }
 
@@ -153,12 +131,12 @@ func (s SignIn) May(p Person, theirs []string) string {
 	if p.Off || through && (!s.SSO.On || p.Issuer != s.SSO.Issuer) {
 		return ""
 	}
-	g, _ := s.Place(p, theirs)
-	return g.May
+	role, _ := s.Role(p, theirs)
+	return role
 }
 
 // Admit writes down who came in through the sign-in server: a new person, or an old one
-// whose name or group is another now. Someone who has a password here under the same name
+// whose name or role is another now. Someone who has a password here under the same name
 // becomes one person with it. It says who that is, and what they may do.
 func (s *SignIn) Admit(p Person, theirs []string) (Person, string) {
 	was, known := s.BySubject(p.Issuer, p.Subject)
@@ -174,8 +152,7 @@ func (s *SignIn) Admit(p Person, theirs []string) (Person, string) {
 	if may == "" {
 		return p, "" // nobody who stays out is written down
 	}
-	g, linked := s.Place(p, theirs)
-	p.Group, p.Linked = g.ID, linked
+	p.May, p.Linked = s.Role(p, theirs)
 	if own, ok := s.sameAs(p, may); ok {
 		own.Issuer, own.Subject = p.Issuer, p.Subject
 		s.People = slices.DeleteFunc(s.People, func(o Person) bool { return o.ID == p.ID })
@@ -202,17 +179,11 @@ func (s SignIn) sameAs(p Person, may string) (own Person, ok bool) {
 
 // problems of who may come in, and of what they may do.
 func (s SignIn) problems(f *findings) {
-	groups, names := map[string]bool{}, map[string]bool{}
-	for _, g := range s.Groups {
-		f.say(g.Name == "", "Give every group of users a name.")
-		f.say(groups[g.ID] || g.ID == "", "Two user groups share the ID %q.", g.ID)
-		f.oneOf("What "+g.Name+" may do", g.May, levels...)
-		groups[g.ID] = true
-	}
+	names := map[string]bool{}
 	admin := false
 	for _, p := range s.People {
 		f.say(p.Name == "", "Each user needs a username.")
-		f.say(!groups[p.Group], "%s is in a group that no longer exists. Move its users to another group first.", p.Name)
+		f.oneOf("The role of "+p.Name, p.May, roles...)
 		if p.Hash == "" && p.Issuer != "" {
 			continue
 		}
@@ -226,15 +197,18 @@ func (s SignIn) problems(f *findings) {
 		!s.Off && len(s.People) > 0 && !admin,
 		"At least one user with a password needs full access, so that settings stay available when the identity provider is offline.",
 	)
-	s.SSO.problems(f, groups)
+	s.SSO.problems(f)
 	for _, k := range s.Keys {
 		f.say(k.Name == "", "Each API key needs a name.")
 		f.oneOf("What the key "+k.Name+" may do", k.May, MayLook, MayAct)
 	}
 }
 
-func (s SSO) problems(f *findings, groups map[string]bool) {
-	f.say(s.Newcomer != "" && !groups[s.Newcomer], "The default group for new users no longer exists.")
+func (s SSO) problems(f *findings) {
+	f.oneOf("The default role", s.Newcomer, append([]string{""}, roles...)...)
+	for role := range s.Roles {
+		f.oneOf("A role that groups map to", role, roles...)
+	}
 	if !s.On {
 		return
 	}
@@ -257,7 +231,7 @@ func (s *SignIn) keepSecrets(old SignIn) {
 		if !known {
 			p.Made = time.Now().UTC()
 		}
-		p.Linked = was.Linked && p.Group == was.Group
+		p.Linked = was.Linked && p.May == was.May
 	}
 	// Only Chowkidar makes keys, so a form can rename or drop one but never add one.
 	s.Keys = slices.DeleteFunc(s.Keys, func(k Key) bool {

@@ -100,8 +100,8 @@ func signInServer(t *testing.T, person map[string]any) *httptest.Server {
 func (r *rig) useSSO(issuer, newcomer string, admins ...string) {
 	r.t.Helper()
 	err := r.keep.Change(r.t.Context(), func(s *settings.Settings) error {
-		s.SignIn.SSO = settings.SSO{On: true, Name: "authentik", Issuer: issuer, ClientID: "chowkidar", Secret: "hush", Newcomer: newcomer}
-		s.SignIn.Groups[0].From = admins
+		s.SignIn.SSO = settings.SSO{On: true, Name: "authentik", Issuer: issuer, ClientID: "chowkidar", Secret: "hush", Newcomer: newcomer,
+			Roles: map[string][]string{settings.MayAll: admins}}
 		return nil
 	})
 	if err != nil {
@@ -109,7 +109,7 @@ func (r *rig) useSSO(issuer, newcomer string, admins ...string) {
 	}
 }
 
-func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
+func TestSingleSignOnMakesAnAccountWithTheRightRole(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	r.want(200, "ok", "POST", "/api/sign-out", "")
@@ -124,7 +124,7 @@ func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 		t.Errorf("%d people, but nobody new came in", n)
 	}
 
-	r.useSSO(idp.URL, settings.Readers, "admins")
+	r.useSSO(idp.URL, settings.MayLook, "admins")
 	r.want(200, "url=/apps/local/plex", "GET", "/api/sso/start?to=/apps/local/plex", "")
 	r.want(200, `"may":"look"`, "GET", "/api/hello", "")
 	r.want(200, "plex", "GET", "/api/apps", "")
@@ -136,7 +136,7 @@ func TestSingleSignOnMakesAnAccountInTheRightGroup(t *testing.T) {
 	r.want(200, "ok", "POST", "/api/act", `{"host":"local","app":"plex","action":"restart"}`)
 	<-r.did
 	r.want(200, "asked for by Boss", "GET", "/api/history", "")
-	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Boss" || in.People[1].Group != settings.Admins ||
+	if in := r.keep.Get().SignIn; len(in.People) != 2 || in.People[1].Name != "Boss" || in.People[1].May != settings.MayAll ||
 		!in.People[1].Linked {
 		t.Errorf("the same person, with a new name and group: %+v", in.People)
 	}
@@ -163,7 +163,7 @@ func TestSomeoneTurnedOffStaysOut(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
 	r.want(200, "ok", "POST", "/api/sign-out", "")
-	r.useSSO(signInServer(t, map[string]any{"name": "Guest"}).URL, settings.Readers)
+	r.useSSO(signInServer(t, map[string]any{"name": "Guest"}).URL, settings.MayLook)
 	r.want(200, "Signed in", "GET", "/api/sso/start", "")
 	r.want(400, "use a password", "POST", "/api/password", `{"now":"x","next":"long enough"}`)
 	_ = r.keep.Change(t.Context(), func(s *settings.Settings) error { s.SignIn.People[1].Off = true; return nil })

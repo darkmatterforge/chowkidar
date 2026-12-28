@@ -602,7 +602,6 @@ const PAGES: Page[] = [
   { slug: 'maintenance', title: 'Maintenance', intro: 'Scheduled periods when monitoring and recovery actions are paused.' },
   { slug: 'appearance', title: 'Appearance', intro: 'Default display options for the dashboard.', blocks: appearance },
   { slug: 'people', title: 'Users', intro: 'Who can sign in, and what they can do.', blocks: users },
-  { slug: 'access', title: 'User groups', intro: 'What the users in each group can do.', parent: 'people' },
   { slug: 'account', title: 'Account', intro: 'Your sign-in settings and API keys.', blocks: account },
   { slug: 'advanced', title: 'Advanced', intro: 'System settings. The defaults suit most installations.', blocks: advanced },
   {

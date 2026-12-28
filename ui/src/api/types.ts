@@ -157,26 +157,19 @@ export interface SSO {
   secret: string;
   scopes: string[] | null;
   claim: string; // where the server lists someone's groups; empty: groups
-  newcomer: string; // the access group of new people; empty: they stay out
-}
-
-/** What the people in it may do. */
-export interface AccessGroup {
-  id: string;
-  name: string;
-  may: May;
-  from: string[] | null; // groups of the sign-in server
+  roles: Partial<Record<May, string[]>> | null; // for each role, the groups there whose people get it
+  newcomer: May | ''; // the role of anyone in none of those; empty: they stay out
 }
 
 export interface Person {
   id: string;
   name: string;
-  group: string;
+  may: May;
   off: boolean;
   made: string;
   password: string; // the mask when there is one, or a new one on its way out
   issuer: string; // empty: has never come in through a sign-in server
-  linked: boolean; // the group follows the sign-in server
+  linked: boolean; // the role follows the sign-in server
 }
 
 /** What lets a script or another app in. */
@@ -332,7 +325,7 @@ export interface Settings {
     idleFor: Span;
   };
   look: Look;
-  signIn: { off: boolean; groups: AccessGroup[] | null; people: Person[] | null; sso: SSO; keys: Key[] | null };
+  signIn: { off: boolean; people: Person[] | null; sso: SSO; keys: Key[] | null };
   hosts: Host[];
   checks: Check[] | null;
   newChecks: { every: Span; badChecks: number; goodChecks: number; maxTries: number; wait: Span; timeout: Span; forgetAfter: Span };

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"chowkidar/internal/secret"
@@ -44,33 +43,30 @@ func obeySSO(in *settings.SignIn, issuer string, getenv func(string) string) err
 	if v := list(getenv("SSO_SCOPES")); v != nil {
 		sso.Scopes = v
 	}
-	for name, id := range map[string]string{"SSO_ADMINS": settings.Admins, "SSO_READERS": settings.Readers} {
-		theirs := list(getenv(name))
-		i := slices.IndexFunc(in.Groups, func(g settings.AccessGroup) bool { return g.ID == id })
-		if theirs != nil && i < 0 {
-			return fmt.Errorf("%s links to an access group that was removed", name)
-		}
-		if theirs != nil {
-			in.Groups[i].From = theirs
+	for name, role := range map[string]string{"SSO_ADMINS": settings.MayAll, "SSO_OPERATORS": settings.MayAct, "SSO_READERS": settings.MayLook} {
+		if theirs := list(getenv(name)); theirs != nil {
+			if sso.Roles == nil {
+				sso.Roles = map[string][]string{}
+			}
+			sso.Roles[role] = theirs
 		}
 	}
 	return newcomers(in, getenv("SSO_NEWCOMERS"))
 }
 
-// newcomers says which group new people get, by its name.
+// roleNames are the roles as the page calls them, for SSO_NEWCOMERS.
+var roleNames = map[string]string{"admin": settings.MayAll, "operator": settings.MayAct, "read only": settings.MayLook, "nobody": ""}
+
+// newcomers says which role new people get, by its name.
 func newcomers(in *settings.SignIn, name string) error {
-	switch {
-	case name == "":
-		return nil
-	case strings.EqualFold(name, "nobody"):
-		in.SSO.Newcomer = ""
+	if name == "" {
 		return nil
 	}
-	i := slices.IndexFunc(in.Groups, func(g settings.AccessGroup) bool { return strings.EqualFold(g.Name, name) })
-	if i < 0 {
-		return fmt.Errorf("there is no access group called %q for SSO_NEWCOMERS", name)
+	role, ok := roleNames[strings.ToLower(name)]
+	if !ok {
+		return fmt.Errorf("SSO_NEWCOMERS must be Admin, Operator, Read only or nobody, not %q", name)
 	}
-	in.SSO.Newcomer = in.Groups[i].ID
+	in.SSO.Newcomer = role
 	return nil
 }
 

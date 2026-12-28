@@ -56,7 +56,7 @@ func hashed(token string) string {
 }
 
 // visitor finds out who is asking. What a person may do is looked up every time, so a
-// change of their group works at once.
+// change of their role works at once.
 func (s *Server) visitor(r *http.Request) visitor {
 	set := s.settings.Get().SignIn
 	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {

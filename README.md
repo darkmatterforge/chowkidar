@@ -73,28 +73,27 @@ Everything is set on the page. These few are read when it starts:
 | `WEB_ADDRESS` | | The address people open, for links and single sign-on. Set again on every start |
 | `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` | | Your OpenID Connect server, instead of filling it in on the page. Set again on every start |
 | `SSO_NAME` | | What the button on the sign-in page says |
-| `SSO_ADMINS`, `SSO_READERS` | | Groups on that server, separated by commas, whose people get the Admin or the Read only group |
-| `SSO_NEWCOMERS` | `Read only` | The group of anyone else that server lets through, or `nobody` to keep them out |
+| `SSO_ADMINS`, `SSO_OPERATORS`, `SSO_READERS` | | Groups on that server, separated by commas, whose people get the Admin, Operator or Read only role |
+| `SSO_NEWCOMERS` | `Read only` | The role of anyone else that server lets through, or `nobody` to keep them out |
 | `SSO_GROUPS_CLAIM`, `SSO_SCOPES` | `groups` | Where that server lists someone's groups, and scopes to ask for beside `openid profile email` |
 | `WATCH_ONLY` | `false` | `true` for a second copy beside the one in charge: it restarts, updates and sends nothing by itself. An update you press is still made, after asking |
 | `CONTAINER_NAME`, `CONTAINER_LABEL`, `CONTAINER_ENV_VAR` | | Make a first check for these containers, for the first start only |
 
 ## Users, single sign-on and keys
 
-The first account has full access. Under Settings, Users you add others, each in a group that sets what they can do. There are two groups to begin with, and you can add your own:
+The first account has full access. Under Settings, Users you add others, each with a role that sets what they can do:
 
-| Group | Access level |
+| Role | Access |
 |---|---|
 | Admin | Full access |
+| Operator | View, and restart, stop, pause and update apps, but not change the settings |
 | Read only | View: the dashboard, every app and its history |
-
-A group of your own can also have the level Operate: restart, stop, pause and update apps, but not change the settings.
 
 **Single sign-on** works with any OpenID Connect provider, such as authentik, Keycloak, Authelia, Entra ID or Google. Fill it in under Settings, Users, Single sign-on, and register the redirect URI shown there with your provider. An account is created the first time someone signs in:
 
-- **Group mapping** says which groups of your provider belong to which group here, and follows them when they change. With several, the one with the most access counts.
-- **Default group** is for everyone else. It is Read only unless you change it. Choose No access if anyone can register with your provider.
-- Someone who already has a password here under the same name becomes one user with it, as long as both have the same access. They then stay in the group you chose here, and both ways to sign in keep working.
+- **Role mapping** says which groups of your provider give which role, and follows them when they change. With several, the one with the most access counts.
+- **Default role** is for everyone else. It is Read only unless you change it. Choose No access if anyone can register with your provider.
+- Someone who already has a password here under the same name becomes one user with it, as long as both have the same access. They then keep the role you chose here, and both ways to sign in keep working.
 - A provider that keeps groups elsewhere, such as Keycloak's `realm_access.roles`, needs that name as the groups claim.
 
 At least one user with a password must have full access, so that you aren't locked out when the provider is away.

@@ -1,5 +1,5 @@
 // The pages that hold a list: hosts, agents, registries, windows, logins, scripts, people and
-// access groups.
+// roles.
 // Each is a list of cards, and a form that both makes a new one and changes an old one.
 
 import type { JSX } from 'preact';
@@ -11,7 +11,7 @@ import { DAY, HOUR, plural } from '../lib/time';
 import { attempt, options } from '../parts/controls';
 import { Letters } from '../parts/letters';
 import { agentOptions, PLACE_SECRET } from './fields';
-import { access, people } from './people';
+import { people } from './people';
 import { type Block, Cards, type Row } from './rows';
 import { SERVICES } from './services';
 import { Templates } from './templates';
@@ -749,7 +749,6 @@ export const runFile = (path: string) => `#!/usr/bin/env bash\nexec '${path.repl
 /** Every list page, by its address. */
 export const LISTS = {
   people,
-  access,
   hosts,
   notifications: agents,
   registries,

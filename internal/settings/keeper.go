@@ -52,6 +52,7 @@ func Load(ctx context.Context, f File, box *secret.Box) (k *Keeper, ok bool, err
 		return nil, false, fmt.Errorf("the settings can't be read: %w", err)
 	}
 	s.SignIn.fromOne([]byte(plain))
+	s.SignIn.fromGroups([]byte(plain))
 	k.now.Store(&s)
 	return k, true, nil
 }

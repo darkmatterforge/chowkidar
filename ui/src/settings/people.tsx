@@ -1,24 +1,21 @@
-// The users, their groups, and how single sign-on puts people into those.
+// The users, their roles, and how single sign-on gives people those.
 
-import type { AccessGroup, May, Person, Settings } from '../api/types';
+import type { May, Person, Settings } from '../api/types';
 import { hello } from '../lib/live';
 import { newID } from '../lib/settings';
-import { plural } from '../lib/time';
 import { options } from '../parts/controls';
 import { PLACE_SECRET, savedSettings } from './fields';
 import type { List, Status } from './lists';
 import { type Block, Cards, type Row } from './rows';
 
-const LEVELS: { value: May; title: string; text: string }[] = [
-  { value: 'look', title: 'View', text: 'See the dashboard, every app and its history.' },
-  { value: 'act', title: 'Operate', text: 'View, and restart, stop, pause and update apps.' },
-  { value: 'everything', title: 'Full access', text: 'Operate, and change the settings and the users.' },
+const ROLES: { value: May; title: string; text: string }[] = [
+  { value: 'everything', title: 'Admin', text: 'Full access, including settings and users.' },
+  { value: 'act', title: 'Operator', text: 'View, and restart, stop, pause and update apps.' },
+  { value: 'look', title: 'Read only', text: 'View the dashboard, every app and its history.' },
 ];
+const roleName = (may: May) => ROLES.find((r) => r.value === may)?.title ?? may;
 
 const signOn = (s: Settings) => s.signIn.sso.name || 'Single sign-on';
-const groupsOf = (s: Settings) => s.signIn.groups ?? [];
-const groupOptions = (s: Settings) => groupsOf(s).map((g) => ({ value: g.id, label: g.name || 'Unnamed' }));
-const nameOfGroup = (s: Settings, id: string) => groupsOf(s).find((g) => g.id === id)?.name ?? 'No group';
 
 const status = (p: Person): Status =>
   p.off
@@ -33,7 +30,7 @@ const waysIn = (p: Person, s: Settings) => [p.password && 'Password', p.issuer &
 export const people: List<Person> = {
   add: 'Add user',
   empty: 'No users yet.',
-  heads: ['Group', 'Sign-in method'],
+  heads: ['Role', 'Sign-in method'],
   remove: 'Delete user',
   removeText: (p) =>
     p.issuer
@@ -41,17 +38,17 @@ export const people: List<Person> = {
       : 'The user is signed out immediately and can no longer sign in.',
   of: (s) => s.signIn.people ?? [],
   put: (s, l) => (s.signIn.people = l),
-  fresh: (s) => ({
+  fresh: () => ({
     id: newID(),
     name: '',
-    group: groupsOf(s).find((g) => g.may === 'look')?.id ?? groupsOf(s)[0]?.id ?? '',
+    may: 'look',
     off: false,
     made: new Date().toISOString(),
     password: '',
     issuer: '',
     linked: false,
   }),
-  card: (p, s) => ({ id: p.id, title: p.name, cells: [nameOfGroup(s, p.group), waysIn(p, s)], status: status(p) }),
+  card: (p, s) => ({ id: p.id, title: p.name, cells: [roleName(p.may), waysIn(p, s)], status: status(p) }),
   flip: (p) => (p.off = !p.off),
   form: (p, set, s, isNew) => {
     const own: Row[] =
@@ -68,76 +65,38 @@ export const people: List<Person> = {
               set: (v) => set((x) => (x.password = v)),
             },
           ];
-    const group: Row = p.linked
+    const role: Row = p.linked
       ? {
           kind: 'button',
-          label: 'Group',
-          hint: `Managed by ${signOn(s)}, through the group mapping`,
-          button: nameOfGroup(s, p.group),
+          label: 'Role',
+          hint: `Managed by ${signOn(s)}, through the role mapping`,
+          button: roleName(p.may),
           press: () => undefined,
           disabled: true,
         }
       : {
-          kind: 'pick',
-          label: 'Group',
-          hint: 'Determines the user’s access level',
-          value: p.group,
-          options: groupOptions(s),
-          set: (v) => set((x) => (x.group = v)),
+          kind: 'wide',
+          label: 'Role',
+          body: () => <Cards label="Role" value={p.may} options={ROLES} pick={(v) => set((x) => (x.may = v as May))} />,
         };
-    return [{ rows: [...own, group, { kind: 'switch', label: 'Active', value: !p.off, set: (v) => set((x) => (x.off = !v)) }] }];
+    return [{ rows: [...own, role, { kind: 'switch', label: 'Active', value: !p.off, set: (v) => set((x) => (x.off = !v)) }] }];
   },
 };
 
-export const access: List<AccessGroup> = {
-  add: 'Add group',
-  heads: ['Access level', 'SSO groups'],
-  remove: 'Delete group',
-  removeText: () => 'Move its users to another group first.',
-  of: groupsOf,
-  put: (s, l) => (s.signIn.groups = l),
-  fresh: () => ({ id: newID(), name: '', may: 'look', from: [] }),
-  card: (g, s) => ({
-    id: g.id,
-    title: g.name,
-    cells: [LEVELS.find((l) => l.value === g.may)?.title ?? g.may, g.from?.join(', ') || 'None'],
-    status: {
-      text: plural((s.signIn.people ?? []).filter((p) => p.group === g.id).length, 'user'),
-      tone: 'quiet',
-    },
-  }),
-  form: (g, set) => [
-    {
-      rows: [
-        { kind: 'text', label: 'Name', value: g.name, placeholder: 'For example Family', set: (v) => set((x) => (x.name = v)) },
-        {
-          kind: 'wide',
-          label: 'Access level',
-          body: () => <Cards label="Access level" value={g.may} options={LEVELS} pick={(v) => set((x) => (x.may = v as May))} />,
-        },
-      ],
-    },
-  ],
-};
-
-/** One line for each group: which groups of the identity provider belong to it. */
+/** One line for each role: which groups of the identity provider give it. */
 const mappingRows = (s: Settings, set: Change): Row[] =>
-  groupsOf(s).map((g) => ({
+  ROLES.map((r) => ({
     kind: 'text',
-    label: g.name,
-    hint: 'Provider groups that map to this one, separated by commas',
-    value: (g.from ?? []).join(','),
-    placeholder: 'admins',
-    set: (v) =>
-      set((x) => {
-        const it = x.groups?.find((y) => y.id === g.id);
-        if (it) it.from = v.trim() ? v.split(',') : [];
-      }),
+    label: `${r.title} groups`,
+    hint: r.text,
+    value: (s.signIn.sso.roles?.[r.value] ?? []).join(','),
+    placeholder: 'Comma-separated',
+    set: (v) => set((x) => (x.sso.roles = { ...x.sso.roles, [r.value]: v.trim() ? v.split(',') : [] })),
   }));
 
 type Change = (f: (x: Settings['signIn']) => void) => void;
 
-/** Any OpenID Connect provider: where it is, and which of its groups belong to which of ours. */
+/** Any OpenID Connect provider: where it is, and which of its groups give which role. */
 export function signOnBlocks(s: Settings, set: Change, back: string, copyBack: () => void): Block[] {
   const o = s.signIn.sso;
   return [
@@ -180,16 +139,16 @@ export function signOnBlocks(s: Settings, set: Change, back: string, copyBack: (
       ],
     },
     {
-      title: 'Group mapping',
+      title: 'Role mapping',
       rows: [
         ...mappingRows(s, set),
         {
           kind: 'pick',
-          label: 'Default group',
+          label: 'Default role',
           hint: 'For new users in none of the groups above. Choose No access if anyone can register with the provider',
           value: o.newcomer,
-          options: [...groupOptions(s), ...options({ '': 'No access' })],
-          set: (v) => set((x) => (x.sso.newcomer = v)),
+          options: [...ROLES.map((r) => ({ value: r.value, label: r.title })), ...options({ '': 'No access' })],
+          set: (v) => set((x) => (x.sso.newcomer = v as May | '')),
         },
         {
           kind: 'text',

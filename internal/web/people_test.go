@@ -33,13 +33,13 @@ func (r *rig) addPerson(code int, holds string, p map[string]any) {
 	r.want(code, holds, "PUT", "/api/settings", string(raw))
 }
 
-func TestEveryoneDoesOnlyWhatTheirGroupMay(t *testing.T) {
+func TestEveryoneDoesOnlyWhatTheirRoleAllows(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "ok", "POST", "/api/sign-in", good)
-	r.addPerson(400, "at least 8", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers, "password": "short"})
-	r.addPerson(400, "Guest needs a password", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers})
-	r.addPerson(400, "already in use", map[string]any{"id": "p2", "name": "ASHISH", "group": settings.Readers, "password": "long enough"})
-	r.addPerson(200, "Guest", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers, "password": "long enough"})
+	r.addPerson(400, "at least 8", map[string]any{"id": "p2", "name": "Guest", "may": settings.MayLook, "password": "short"})
+	r.addPerson(400, "Guest needs a password", map[string]any{"id": "p2", "name": "Guest", "may": settings.MayLook})
+	r.addPerson(400, "already in use", map[string]any{"id": "p2", "name": "ASHISH", "may": settings.MayLook, "password": "long enough"})
+	r.addPerson(200, "Guest", map[string]any{"id": "p2", "name": "Guest", "may": settings.MayLook, "password": "long enough"})
 	admin := r.client.Jar
 
 	r.client.Jar, _ = cookiejar.New(nil)
@@ -60,13 +60,13 @@ func TestEveryoneDoesOnlyWhatTheirGroupMay(t *testing.T) {
 	}
 	r.want(200, "ok", "POST", "/api/password", `{"now":"long enough","next":"even longer"}`)
 
-	// what the group may do counts at once, and a new password signs the person out
+	// what the role allows counts at once, and a new password signs the person out
 	r.client.Jar = admin
-	r.addPerson(200, "", map[string]any{"id": "p2", "name": "Guest", "group": settings.Admins})
+	r.addPerson(200, "", map[string]any{"id": "p2", "name": "Guest", "may": settings.MayAll})
 	r.client.Jar = guest
 	r.want(200, `"may":"everything"`, "GET", "/api/hello", "")
 	r.client.Jar = admin
-	r.addPerson(200, "", map[string]any{"id": "p2", "name": "Guest", "group": settings.Readers, "password": "from the admin"})
+	r.addPerson(200, "", map[string]any{"id": "p2", "name": "Guest", "may": settings.MayLook, "password": "from the admin"})
 	r.want(200, `"may":"everything"`, "GET", "/api/hello", "")
 	r.client.Jar = guest
 	r.want(401, "Sign in", "GET", "/api/apps", "")
@@ -76,12 +76,12 @@ func TestAFormCantForgeAPerson(t *testing.T) {
 	old := settings.Defaults()
 	old.SignIn.People = []settings.Person{
 		settings.Owner("me", "hash"),
-		{ID: "x", Name: "Ann", Group: settings.Readers, Issuer: "https://id", Subject: "7", Linked: true},
+		{ID: "x", Name: "Ann", May: settings.MayLook, Issuer: "https://id", Subject: "7", Linked: true},
 	}
 	n := old
 	n.SignIn.People = []settings.Person{
 		{ID: old.SignIn.People[0].ID, Name: "me", Issuer: "https://evil"},
-		{ID: "x", Name: "Ann", Group: settings.Admins, Linked: true},
+		{ID: "x", Name: "Ann", May: settings.MayAll, Linked: true},
 		{ID: "new", Issuer: "https://id", Linked: true},
 	}
 	n.KeepSecrets(old)

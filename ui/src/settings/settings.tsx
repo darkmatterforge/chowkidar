@@ -27,9 +27,8 @@ const AGENTS = 'Notification agents';
 const WHEN = 'Notification rules';
 // and those of Users
 const USERS = 'Users';
-const GROUPS = 'Groups';
 const SIGN_ON = 'Single sign-on';
-const TABS: Record<string, string[]> = { notifications: [AGENTS, WHEN], people: [USERS, GROUPS, SIGN_ON] };
+const TABS: Record<string, string[]> = { notifications: [AGENTS, WHEN], people: [USERS, SIGN_ON] };
 
 export function SettingsPage(): JSX.Element {
   const [, slug, item] = (void path.value, parts());
@@ -125,9 +124,8 @@ function Section({ page, item }: { page: Page; item?: string }): JSX.Element {
   const s = draft.value!,
     tabs = TABS[page.slug] ?? [],
     [tab, openTab] = useTab(tabs);
-  const shown = tab === GROUPS ? 'access' : page.slug, // the groups are a list of their own on that page
-    list = tab === SIGN_ON ? undefined : LISTS[shown],
-    base = `/settings/${shown}`,
+  const list = tab === SIGN_ON ? undefined : LISTS[page.slug],
+    base = `/settings/${page.slug}`,
     parent = pages().find((p) => p.slug === page.parent);
   const up = item ? base : parent ? `/settings/${parent.slug}` : '/settings',
     upName = item ? page.title : (parent?.title ?? 'Settings');
