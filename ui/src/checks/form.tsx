@@ -649,6 +649,8 @@ function plain(c: Check, kind: Kind, s: Settings): string {
     }[c.action] ?? '';
   const tell = told.length ? `notify ${and(told)}` : 'show it on the dashboard only';
   const failed = `After ${plural(c.badChecks, 'failed check')}${c.badChecks > 1 ? ' in a row' : ''}`;
-  const then = act ? `${act}${c.maxTries ? `, up to ${plural(c.maxTries, 'time')}` : ''}. If that fails, ${tell}` : tell;
+  const endless = !c.maxTries && !fromSpan(c.giveUpAfter),
+    limit = c.maxTries ? `, up to ${plural(c.maxTries, 'time')}` : endless ? ' until it recovers' : '';
+  const then = act ? `${act}${limit}. ${endless ? 'After 3 failed attempts' : 'If that fails'}, ${tell}` : tell;
   return `Checks ${what} every ${sayEvery(fromSpan(c.every))}. Healthy when: ${good.join(', ') || 'it responds'}. ${failed}, ${then}.`;
 }

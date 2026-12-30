@@ -102,6 +102,32 @@ func TestOnlyWhenNeeded(t *testing.T) {
 	c.want() // it fixed itself
 }
 
+func TestACheckWithoutALimitStillAsksForHelp(t *testing.T) {
+	c := newScene(t, settings.OnlyWhenNeeded, true)
+	c.s.Checks = []settings.Check{settings.NewCheck("", "Everything")}
+	c.s.Checks[0].MaxTries = 0
+	c.hear("local", "sonarr", rules.SawFailing, "unhealthy", 0)
+	for i := 1; i <= 6; i++ {
+		c.hear("local", "sonarr", rules.Fix, "unhealthy", i)
+		c.wait(time.Minute)
+		if i == 3 {
+			c.want() // the third one may still help
+		}
+	}
+	c.want("new: sonarr needs attention") // once, however often it is tried again
+	c.hear("local", "sonarr", rules.Recovered, "", 6)
+	c.wait(time.Minute)
+	c.want("new: sonarr needs attention", "change: sonarr recovered")
+
+	c = newScene(t, settings.OnlyWhenNeeded, true)
+	c.s.Checks = []settings.Check{settings.NewCheck("", "Patient")}
+	c.s.Checks[0].MaxTries = 9
+	c.hear("local", "sonarr", rules.SawFailing, "unhealthy", 0)
+	c.hear("local", "sonarr", rules.Fix, "unhealthy", 5)
+	c.wait(time.Hour)
+	c.want() // it says so itself when its tries are used up
+}
+
 func TestEveryProblem(t *testing.T) {
 	c := newScene(t, settings.EveryProblem, true)
 	c.stubborn()

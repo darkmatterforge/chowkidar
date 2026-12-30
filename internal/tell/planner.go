@@ -4,6 +4,7 @@
 package tell
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -80,6 +81,7 @@ type Notice struct {
 const (
 	gather  = 10 * time.Second // time for problems that belong together to arrive
 	giveUp  = 12               // sending tries
+	enough  = 3                // failed fixes before a check without a limit asks for help
 	keepFor = 24 * time.Hour
 )
 
@@ -118,6 +120,11 @@ func (d *Planner) Hear(e store.Entry, checkID string, s settings.Settings) {
 		p.Phase, p.Ended = Fixed, e.At
 	case e.Kind == rules.SawStopped || e.Kind == rules.Held:
 		p.Phase, p.Why, p.Ended = Halted, e.Why, e.At
+	case e.Kind == rules.Fix && e.Try > enough && endless(checkID, s):
+		if p.Phase != Needs {
+			start(Needs, 0)
+			p.Why = fmt.Sprintf("%s, still failing after %d attempts", e.Why, enough)
+		}
 	case e.Kind == rules.Fix:
 		p.Phase = Trying
 	}
@@ -138,6 +145,13 @@ func (d *Planner) leave(k string) {
 			t.Problems[i] = old
 		}
 	}
+}
+
+// endless says whether a check goes on fixing for ever. It never gives up, so it must
+// ask for help while it is still trying.
+func endless(checkID string, s settings.Settings) bool {
+	i := slices.IndexFunc(s.Checks, func(c settings.Check) bool { return c.ID == checkID })
+	return i >= 0 && s.Checks[i].MaxTries == 0 && s.Checks[i].GiveUpAfter == 0
 }
 
 func offlineAfter(host string, s settings.Settings) settings.Span {
