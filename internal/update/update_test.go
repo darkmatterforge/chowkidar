@@ -1,9 +1,9 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -86,6 +86,7 @@ type rig struct {
 	file *store.Store
 	said []string
 	now  time.Time
+	log  bytes.Buffer
 }
 
 func newRig(t *testing.T, runs map[string]string) *rig {
@@ -114,7 +115,7 @@ func (r *rig) start() {
 		func() settings.Settings { return r.s },
 		func(m send.Message) { r.said = append(r.said, m.Title) },
 		nil,
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		slog.New(slog.NewTextHandler(&r.log, nil)),
 		r.h,
 	)
 	if err != nil {
@@ -345,5 +346,18 @@ func TestAnotherToolsAppsWaitForAPerson(t *testing.T) {
 	a.Approved, a.Fixed = "web:2", true
 	if to := a.next("k/web", u, true, now); to != "" {
 		t.Error("it can't be done", to)
+	}
+}
+
+func TestTheLogNamesTheHostAsThePageDoes(t *testing.T) {
+	r := newRig(t, map[string]string{"web": "web:1.0"})
+	r.s.Hosts = []settings.Host{settings.NewHost("tower", "Edge box", "")}
+	r.at("12:00", 0)
+	if err := r.Install(rules.App{Host: "tower", Name: "web"}, "web:1.1", "ann"); err != nil {
+		t.Fatal(err)
+	}
+	r.at("12:01", 0)
+	if log := r.log.String(); strings.Contains(log, "host=tower") || strings.Count(log, `host="Edge box"`) != 3 {
+		t.Error(log)
 	}
 }

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -163,4 +164,9 @@ func (s Settings) GroupOf(a rules.App, f rules.Facts, checkID string) string {
 	}
 	word, _, _ := strings.Cut(strings.ReplaceAll(a.Name, "_", "-"), "-")
 	return word
+}
+
+// HostName is what a host is called, for logs and messages; an ID nothing has is its own name.
+func (s Settings) HostName(id string) string {
+	return cmp.Or(find(s.Hosts, func(h Host) bool { return h.ID == id }).Name, id)
 }

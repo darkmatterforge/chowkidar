@@ -149,7 +149,7 @@ func (u *Updater) Install(a rules.App, image, who string) error {
 	if d := u.state.Doing; image == k.Image && k.New != image || k.Approved == image || d != nil && d.App == a && d.To == image {
 		return nil // it runs that already, or someone pressed twice
 	}
-	u.log.Info("UPDATE ASKED", "app", a.Name, "host", a.Host, "to", image, "by", who)
+	u.log.Info("UPDATE ASKED", "app", a.Name, "host", u.settings().HostName(a.Host), "to", image, "by", who)
 	k.Approved, k.UseID = image, ""
 	u.poke()
 	return nil
@@ -433,7 +433,7 @@ func (u *Updater) install(ctx context.Context, d Doing, s settings.Settings) {
 		return
 	}
 	u.setDoing(ctx, &d)
-	u.log.Info("UPDATING", "app", d.App.Name, "host", d.App.Host, "from", d.From, "to", d.To)
+	u.log.Info("UPDATING", "app", d.App.Name, "host", s.HostName(d.App.Host), "from", d.From, "to", d.To)
 	err = h.Replace(ctx, d.App.Name, d.To, IsDatabase(d.From))
 	if err == nil && !s.Updates.KeepBroken {
 		err = u.settle(ctx, h, d.App.Name)
@@ -560,7 +560,7 @@ func (u *Updater) done(ctx context.Context, d Doing, c Change) {
 		}
 		u.state.Old = append(u.state.Old, OldImage{Host: d.App.Host, ID: d.OldID, At: c.At})
 	}
-	u.log.Info(strings.ToUpper(string(e.Kind)), "app", d.App.Name, "host", d.App.Host, "why", e.Why)
+	u.log.Info(strings.ToUpper(string(e.Kind)), "app", d.App.Name, "host", u.settings().HostName(d.App.Host), "why", e.Why)
 	if err := u.file.Note(ctx, e); err != nil {
 		u.log.Error("could not save the update", "err", err)
 	}
@@ -590,7 +590,7 @@ func (u *Updater) Tidy(ctx context.Context, now time.Time) {
 	u.mu.Unlock()
 	for id, h := range u.hosts {
 		if err := h.Clean(ctx, before, gone[id]); err != nil {
-			u.log.Warn("could not tidy up after updates", "host", id, "err", err)
+			u.log.Warn("could not tidy up after updates", "host", u.settings().HostName(id), "err", err)
 		}
 	}
 }
